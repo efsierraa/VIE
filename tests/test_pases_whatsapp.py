@@ -41,7 +41,7 @@ def test_qr_de_visita_lleva_leyenda_incrustada(client):
     )
     j = r.json()
     assert j["formato_codigo"] == "barras"  # formato por defecto
-    assert _alto_qr(j["qr_data_uri"]) > 124  # barras (124 px) + leyenda
+    assert _alto_qr(j["qr_data_uri"]) > 148  # barras (148 px) + leyenda
 
     # administración puede reemitir el pase como QR; la imagen compuesta mide
     # más que un QR cuadrado del mismo token
@@ -53,7 +53,7 @@ def test_qr_de_visita_lleva_leyenda_incrustada(client):
         pase = r.json()
         assert pase["formato_codigo"] == "qr"
         import qrcode
-        desnudo = qrcode.make(pase["token"], box_size=6, border=2)
+        desnudo = qrcode.make(pase["token"], box_size=8, border=4)
         assert _alto_qr(pase["qr_data_uri"]) > desnudo.height
     finally:
         client.patch("/api/perfil", json={"formato_codigo": "barras"})
@@ -75,7 +75,7 @@ def test_qr_manual_lleva_validez_1_hora_en_la_leyenda(client):
         pase = r.json()
         assert pase["formato_codigo"] == "qr"
         import qrcode
-        desnudo = qrcode.make(pase["token"], box_size=6, border=2)
+        desnudo = qrcode.make(pase["token"], box_size=8, border=4)
         assert _alto_qr(pase["qr_data_uri"]) > desnudo.height  # tres líneas de leyenda
     finally:
         client.patch("/api/perfil", json={"formato_codigo": "barras"})
@@ -113,7 +113,7 @@ def test_paquete_tercero_genera_qr_de_reclamo(client):
     assert j["qr_data_uri"].startswith("data:image/png")
     assert j["token"]
     assert j["formato_codigo"] == "barras"
-    assert _alto_qr(j["qr_data_uri"]) > 124  # barras + leyenda incrustada
+    assert _alto_qr(j["qr_data_uri"]) > 148  # barras + leyenda incrustada
 
     # entrega por código corto digitado: el flujo con cédula
     r = client.post("/api/packages/scan", json={"code": p["short_code"]})

@@ -160,8 +160,11 @@ from app.codigos import (
     FORMATO_DEFECTO,
     CodigoCortoRequerido,
     codigo_pase_data_uri,
+    codigo_pase_png_bytes,
     formato_codigo_valido,
     formato_efectivo,
+    lineas_leyenda_visita,
+    nombre_archivo_pase,
     qr_data_uri,
     qr_pase_data_uri,
     separar_codigo_barras,
@@ -285,6 +288,19 @@ def imagen_codigo_pase(usuario, token: str, short_code: str | None, lineas: list
     """
     try:
         return codigo_pase_data_uri(usuario, token, short_code, lineas)
+    except CodigoCortoRequerido as exc:
+        raise HTTPException(409, "error.api.registro_sin_codigo") from exc
+
+
+def imagen_codigo_pase_bytes(
+    usuario,
+    token: str,
+    short_code: str | None,
+    lineas: list[str],
+) -> tuple[bytes, str]:
+    """Genera los bytes PNG del pase con el mismo manejo 409 de `imagen_codigo_pase`."""
+    try:
+        return codigo_pase_png_bytes(usuario, token, short_code, lineas)
     except CodigoCortoRequerido as exc:
         raise HTTPException(409, "error.api.registro_sin_codigo") from exc
 
@@ -994,10 +1010,8 @@ def create_visit(
     aviso_email = _programar_aviso_visita(background, visit, user, db)
 
     token = sign_visit(visit.uuid)
-    lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
     destino = texto_destino(user, visit.tower, visit.apartment)
-    if destino:
-        lineas.append(destino)
+    lineas = lineas_leyenda_visita(visit, user, destino=destino)
     codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
     return {
         "ok": True,
@@ -1041,17 +1055,12 @@ def cancel_visit(
     return {"ok": True, "visit": visit_dict(visit, incluir_email=True)}
 
 
-@router.get("/visits/{visit_uuid}/pass")
-def visit_pass(
+def _obtener_visita_pase_activo(
+    db: Session,
     visit_uuid: str,
-    user: User = Depends(require_api("residente", "guarda", "admin")),
-    db: Session = Depends(get_db),
-):
-    """Vuelve a mostrar el pase (QR + código corto) de una visita pendiente o dentro.
-
-    El residente solo las suyas; el guarda y administración, cualquier visita activa —
-    para re-mostrar el pase cuando el visitante lo perdió. Una visita 'dentro'
-    conserva el pase: el QR sirve para marcar la salida."""
+    user: User,
+) -> Visit:
+    """Valida acceso, estado y vigencia de una visita antes de emitir su pase."""
     visit = db.query(Visit).filter(Visit.uuid == visit_uuid).first()
     if visit is None or visit.conjunto_id != exigir_conjunto(user):
         raise HTTPException(404, "Visita no encontrada")
@@ -1064,11 +1073,24 @@ def visit_pass(
     asignado = asegurar_codigo_visita(db, visit)
     if asignado:
         db.commit()
+    return visit
+
+
+@router.get("/visits/{visit_uuid}/pass")
+def visit_pass(
+    visit_uuid: str,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Vuelve a mostrar el pase (QR + código corto) de una visita pendiente o dentro.
+
+    El residente solo las suyas; el guarda y administración, cualquier visita activa —
+    para re-mostrar el pase cuando el visitante lo perdió. Una visita 'dentro'
+    conserva el pase: el QR sirve para marcar la salida."""
+    visit = _obtener_visita_pase_activo(db, visit_uuid, user)
     token = sign_visit(visit.uuid)
-    lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
     destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
-    if destino:
-        lineas.append(destino)
+    lineas = lineas_leyenda_visita(visit, user, destino=destino)
     codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
     conjunto = db.get(Conjunto, visit.conjunto_id)
     return {
@@ -1082,6 +1104,35 @@ def visit_pass(
             visit, incluir_email=_puede_ver_email_visita(visit, user)
         ),
     }
+
+
+@router.get("/visits/{visit_uuid}/pass/imagen")
+def visit_pass_imagen(
+    request: Request,
+    visit_uuid: str,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Descarga el PNG del pase de visita como adjunto autenticado sin caché."""
+    origen.exigir_origen(request, db)
+    verificar_limite(request, "pase-visita-imagen", 40, 60)
+    registrar_intento(request, "pase-visita-imagen")
+    visit = _obtener_visita_pase_activo(db, visit_uuid, user)
+    token = sign_visit(visit.uuid)
+    destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
+    lineas = lineas_leyenda_visita(visit, user, destino=destino)
+    png_bytes, _formato = imagen_codigo_pase_bytes(user, token, visit.short_code, lineas)
+    nombre = nombre_archivo_pase(visit.short_code)
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Cross-Origin-Resource-Policy": "same-origin",
+        },
+    )
 
 
 class ContactoVisitaIn(BaseModel):
@@ -1859,11 +1910,8 @@ def manual_entry(
         idioma=i18n.idioma_de_destinatario(guard.idioma, None),
     )
     token = sign_visit(visit.uuid)
-    lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
     destino = texto_destino(guard, visit.tower, visit.apartment)
-    if destino:
-        lineas.append(destino)
-    lineas.append(i18n.t("api.msg.vigente_1hora"))
+    lineas = lineas_leyenda_visita(visit, guard, destino=destino)
     codigo_uri, formato = imagen_codigo_pase(guard, token, visit.short_code, lineas)
     return {
         "ok": True,

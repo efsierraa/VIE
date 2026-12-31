@@ -17,11 +17,14 @@ from functools import lru_cache
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
+from app import i18n
 from app.models import ROLE_SUPERADMIN, Conjunto, User
+from app.paises import perfil_seguro, zona_horaria_de, zona_horaria_efectiva
 
 FORMATOS_CODIGO = ("qr", "barras")
 FORMATO_DEFECTO = "barras"
 _MARGEN_TIMESTAMP_MS = 300_000
+_PATRON_CODIGO_CORTO = re.compile(r"^[A-Z0-9]{4,12}$")
 log = logging.getLogger("vie")
 
 # Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
@@ -170,13 +173,18 @@ def _lienzo_con_leyenda(imagen: Image.Image, lineas: list[str]) -> Image.Image:
     anchos = []
     for linea in lineas:
         caja = medida.textbbox((0, 0), linea, font=fuente)
-        anchos.append(caja[2] - caja[0] + 16)
+        anchos.append(caja[2] - caja[0] + 32)
     ancho = max([qr.width] + anchos)
+    margen_superior = 8
     alto_leyenda = 34 * len(lineas) + 16
-    lienzo = Image.new("RGB", (ancho, qr.height + alto_leyenda), "white")
-    lienzo.paste(qr, ((ancho - qr.width) // 2, 0))
+    lienzo = Image.new(
+        "RGB",
+        (ancho, margen_superior + qr.height + alto_leyenda),
+        "white",
+    )
+    lienzo.paste(qr, ((ancho - qr.width) // 2, margen_superior))
     dibujo = ImageDraw.Draw(lienzo)
-    y = qr.height + 12
+    y = margen_superior + qr.height + 12
     for linea in lineas:
         caja = dibujo.textbbox((0, 0), linea, font=fuente)
         dibujo.text(((ancho - (caja[2] - caja[0])) // 2, y), linea, fill="black", font=fuente)
@@ -184,16 +192,84 @@ def _lienzo_con_leyenda(imagen: Image.Image, lineas: list[str]) -> Image.Image:
     return lienzo
 
 
-def _data_uri_png(imagen: Image.Image) -> str:
+def _png_bytes(imagen: Image.Image) -> bytes:
     buf = io.BytesIO()
     imagen.save(buf, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    return buf.getvalue()
+
+
+def _data_uri_png(imagen: Image.Image) -> str:
+    return "data:image/png;base64," + base64.b64encode(_png_bytes(imagen)).decode()
+
+
+def nombre_archivo_pase(short_code: str | None, prefijo: str = "pase-vie") -> str:
+    """Nombre de archivo PNG seguro para Content-Disposition."""
+    codigo = str(short_code or "").strip().upper()
+    if _PATRON_CODIGO_CORTO.fullmatch(codigo):
+        return f"{prefijo}-{codigo}.png"
+    return f"{prefijo}.png"
+
+
+def _conjunto_de(usuario_o_conjunto) -> Conjunto | None:
+    if isinstance(usuario_o_conjunto, Conjunto):
+        return usuario_o_conjunto
+    return getattr(usuario_o_conjunto, "conjunto", None)
+
+
+def _vigencia_pase_local(visit, conjunto: Conjunto | None) -> str:
+    valor = getattr(visit, "expires_at", None)
+    if valor is None:
+        return ""
+    zona = (
+        zona_horaria_efectiva(conjunto)
+        if conjunto is not None
+        else zona_horaria_de(perfil_seguro(None))
+    )
+    momento = valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc)
+    return momento.astimezone(zona).strftime("%d/%m/%Y %H:%M")
+
+
+def lineas_leyenda_visita(
+    visit,
+    usuario_o_conjunto,
+    *,
+    destino: str = "",
+    idioma: str | None = None,
+) -> list[str]:
+    """Leyenda mínima sin PII para imágenes de pases de visita.
+
+    Incluye únicamente código corto, destino y vigencia en la zona horaria
+    efectiva del conjunto; nunca nombre, documento, contacto, asunto ni rol
+    libre, porque la imagen puede compartirse en apps de terceros.
+    """
+    traducir = (
+        (lambda clave: i18n.traducir(idioma, clave))
+        if idioma
+        else i18n.t
+    )
+    lineas: list[str] = []
+    short_code = getattr(visit, "short_code", None)
+    if short_code:
+        lineas.append(f"{traducir('comun.codigo')}: {short_code}")
+    if destino:
+        lineas.append(destino)
+    vigencia = _vigencia_pase_local(visit, _conjunto_de(usuario_o_conjunto))
+    if vigencia:
+        lineas.append(f"{traducir('guarda.pase_vigencia')}: {vigencia}")
+    return lineas
+
+
+def qr_pase_png_bytes(token: str, lineas: list[str]) -> bytes:
+    """Bytes PNG del QR del pase con quiet zone de 4 módulos y leyenda."""
+    qr = qrcode.make(token, box_size=8, border=4).convert("RGB")
+    return _png_bytes(_lienzo_con_leyenda(qr, lineas))
 
 
 def qr_pase_data_uri(token: str, lineas: list[str]) -> str:
     """QR del pase con leyenda incrustada debajo: la imagen sola identifica el pase."""
-    qr = qrcode.make(token, box_size=6, border=2).convert("RGB")
-    return _data_uri_png(_lienzo_con_leyenda(qr, lineas))
+    return "data:image/png;base64," + base64.b64encode(
+        qr_pase_png_bytes(token, lineas)
+    ).decode()
 
 
 def _bits_code128_b(texto: str) -> list[int]:
@@ -211,11 +287,11 @@ def _bits_code128_b(texto: str) -> list[int]:
     return bits
 
 
-def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
-    """Code128B del texto con zona de silencio y leyenda, para pases y reclamos."""
+def barcode_pase_png_bytes(texto: str, lineas: list[str]) -> bytes:
+    """Bytes PNG de Code128B con módulo 3 px, zona de silencio y leyenda."""
     bits = _bits_code128_b(texto)
-    modulo = 2
-    alto_barras = 96
+    modulo = 3
+    alto_barras = 120
     margen_modulos = 12
     ancho = (len(bits) + 2 * margen_modulos) * modulo
     alto = alto_barras + 28
@@ -225,7 +301,14 @@ def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
     for i, bit in enumerate(bits):
         if bit:
             dibujo.rectangle([x0 + i * modulo, 14, x0 + (i + 1) * modulo - 1, 14 + alto_barras], fill="black")
-    return _data_uri_png(_lienzo_con_leyenda(imagen, lineas))
+    return _png_bytes(_lienzo_con_leyenda(imagen, lineas))
+
+
+def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
+    """Code128B del texto con zona de silencio y leyenda, para pases y reclamos."""
+    return "data:image/png;base64," + base64.b64encode(
+        barcode_pase_png_bytes(texto, lineas)
+    ).decode()
 
 
 class CodigoCortoRequerido(Exception):
@@ -237,10 +320,16 @@ class CodigoCortoRequerido(Exception):
     """
 
 
-def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: list[str], momento=None):
-    """Imagen del pase según el formato efectivo del conjunto.
+def codigo_pase_png_bytes(
+    usuario,
+    token: str,
+    short_code: str | None,
+    lineas: list[str],
+    momento=None,
+) -> tuple[bytes, str]:
+    """Bytes PNG del pase según el formato efectivo del conjunto.
 
-    Devuelve `(data_uri, formato)`. En modo `barras` el contenido es el código
+    Devuelve `(png_bytes, formato)`. En modo `barras` el contenido es el código
     corto con marca de tiempo (base36); si falta el código corto se levanta
     `CodigoCortoRequerido` en lugar de generar un QR que contradiga la
     configuración.
@@ -254,5 +343,13 @@ def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: li
             from app.utils import utcnow
             momento = utcnow()
         contenido = codigo_barras_unico(codigo, momento)
-        return barcode_pase_data_uri(contenido, lineas), "barras"
-    return qr_pase_data_uri(token, lineas), "qr"
+        return barcode_pase_png_bytes(contenido, lineas), "barras"
+    return qr_pase_png_bytes(token, lineas), "qr"
+
+
+def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: list[str], momento=None):
+    """Imagen del pase en data URI según el formato efectivo del conjunto."""
+    png_bytes, formato = codigo_pase_png_bytes(
+        usuario, token, short_code, lineas, momento=momento
+    )
+    return "data:image/png;base64," + base64.b64encode(png_bytes).decode(), formato

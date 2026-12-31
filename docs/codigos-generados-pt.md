@@ -33,9 +33,9 @@ independentemente do papel que os crie, reemita, compartilhe ou baixe:
 
 | Tela / ação | Papel que gera | Formato efetivo | Ponto de geração |
 |---|---|---|---|
-| Residente cria ou mostra um passe de visita | Residente | O do conjunto | `POST /api/visits`, `GET /api/visits/{uuid}/pass` |
-| Guarda registra uma entrada manual ou reenvia um passe | Guarda | O do conjunto | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass` |
-| Administração reemite um passe de visita | Admin | O do conjunto | `GET /api/visits/{uuid}/pass` |
+| Residente cria, mostra ou baixa um passe de visita | Residente | O do conjunto | `POST /api/visits`, `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
+| Guarda registra uma entrada manual, reenvia ou baixa um passe | Guarda | O do conjunto | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
+| Administração reemite ou baixa um passe de visita | Admin | O do conjunto | `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
 | Residente vê o código de um pacote na portaria | Residente | O do conjunto | `GET /api/packages/mine` e `/residente` |
 | Residente, guarda ou administração mostra a retirada de um pacote | Residente, guarda ou admin | O do conjunto | `GET /api/packages/{uuid}/pass` |
 | Guarda registra um pacote de não registrado | Guarda | O do conjunto | `POST /api/packages/manual` |
@@ -82,15 +82,17 @@ flowchart TD
   de ambos os formatos não depende do valor atual de `conjuntos.formato_codigo`: um QR já
   emitido continua sendo validado mesmo que o conjunto tenha mudado para barras, e
   vice-versa.
-- **Imagem**: o PNG mede `404`–`448` px de largura aproximadamente, conforme o
-  comprimento do código de barras, e leva as mesmas linhas de legenda do QR (código e
-  destino com as etiquetas configuradas do conjunto). A legenda é desenhada com a fonte
-  `DejaVuSans-Bold.ttf` empacotada em `app/static/fonts/` (cobertura latina completa,
-  licença em `LICENSE-DejaVu.txt`), para que letras acentuadas não virem quadros quando o
-  servidor não tem fontes do sistema; a etiqueta da primeira linha vem do catálogo
-  (`comun.codigo`): "Código" em espanhol e português, "Code" em inglês e francês. Na
-  interface, é exibido em largura total do cartão (`formato-barras`) e os botões dizem
-  "Ver código" ou "Descargar código".
+- **Imagem e download PNG**: o código de barras usa módulo de `3` px e `120` px de altura
+  (`606`–`672` px de largura aprox.), e o QR usa `box_size=8` com zona de silêncio de `4`
+  módulos para manter a leitura após a recompressão JPEG de apps de entrega e mensagens.
+  A legenda de visitas traz apenas código curto, destino com as etiquetas configuradas e
+  vigência local (`Válido até`), sem PII (nome, documento, contato, assunto ou papel
+  livre); em pacotes mantém código e destino. A legenda usa `DejaVuSans-Bold.ttf`
+  empacotada em `app/static/fonts/` (cobertura latina completa, licença em
+  `LICENSE-DejaVu.txt`). `GET /api/visits/{uuid}/pass/imagen` devolve o PNG autenticado com
+  `Content-Disposition: attachment` (nome sanitizado), `Cache-Control: private, no-store`,
+  `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin`, rejeição
+  de requisições `cross-site` e limite de `40` downloads por minuto por IP.
 - **Sem código curto**: se o formato for `barras` e um registro não tiver código curto, o
   gerador não recorre ao QR: levanta um erro. Os pacotes históricos recebem seu código
   curto na limpeza de inicialização (`asignar_codigos_faltantes`).
