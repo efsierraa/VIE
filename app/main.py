@@ -3409,7 +3409,7 @@ def suscripcion_vencida_handler(request: Request, exc: SuscripcionVencida):
     return web.templates.TemplateResponse(
         request,
         "suscripcion_vencida.html",
-        {"user": exc.user, "tabs": []},
+        {"user": exc.user, "tabs": [], "ocultar_asistente": True},
         status_code=402,
     )
 

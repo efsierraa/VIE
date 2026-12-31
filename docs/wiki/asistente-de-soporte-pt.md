@@ -4,7 +4,7 @@
 
 **Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
 
-O botão flutuante do aplicativo inclui **Assistente de suporte**, disponível para qualquer conta com sessão nas telas que mostram o menu flutuante (não aparece no login, convite, `/soporte` nem `/admin/soporte`). Abre um diálogo para resolver dúvidas de uso sem sair do aplicativo.
+O botão flutuante do aplicativo inclui **Assistente de suporte**, disponível para qualquer conta com sessão nas telas que mostram o menu flutuante (não aparece no login, convite, `/soporte` nem `/admin/soporte`). Abre um diálogo para resolver dúvidas de uso sem sair do aplicativo. O menu flutuante aparece em toda tela com sessão e acesso vigente (ou superadministração), exceto `/soporte`, os códigos de backup do segundo fator e as telas bloqueadas por assinatura vencida; em `/admin/soporte` o menu continua disponível sem o assistente.
 
 ![Diálogo Assistente de suporte com resposta, referências da wiki e uma imagem de exemplo do app.](asistente-dialogo-pt.webp)
 
