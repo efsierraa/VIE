@@ -40,9 +40,9 @@
 </section>
 {% endif %}
 
-<h2>{{ t('residente.nueva_visita') }}</h2>
+<h2 id="nueva-visita-titulo">{{ t('residente.nueva_visita') }}</h2>
 <section class="card">
-  <form id="visit-form" class="form">
+  <form id="visit-form" class="form" aria-labelledby="nueva-visita-titulo">
     <div class="row">
       <label>{{ t('comun.nombres') }} <input id="visit-nombres" name="visitor_nombres" required maxlength="80" placeholder="{{ t('residente.ej_nombres') }}"></label>
       <label>{{ t('comun.apellidos') }} <input id="visit-apellidos" name="visitor_apellidos" required maxlength="80" placeholder="{{ t('residente.ej_apellidos') }}"></label>
@@ -101,8 +101,8 @@
   </div>
   <p id="result-accion-estado" class="hint pase-accion-estado" role="status" aria-live="polite" aria-atomic="true"></p>
   <details>
-    <summary>{{ t('residente.corregir_contacto') }}</summary>
-    <form id="visit-contacto-form" class="form">
+    <summary id="visit-contacto-titulo">{{ t('residente.corregir_contacto') }}</summary>
+    <form id="visit-contacto-form" class="form" aria-labelledby="visit-contacto-titulo">
       <p id="visit-contacto-ayuda-otro" class="hint" data-ayuda-contacto data-ayuda-rol="otro">{{ t('residente.contacto_ayuda') }}</p>
       <p id="visit-contacto-ayuda-domiciliario" class="hint" data-ayuda-contacto data-ayuda-rol="domiciliario" hidden>{{ t('residente.domiciliario_contacto_correccion_ayuda') }}</p>
       <div class="campo">
