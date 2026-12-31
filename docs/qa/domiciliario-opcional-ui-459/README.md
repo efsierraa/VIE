@@ -68,11 +68,11 @@ Las capturas de wiki se actualizaron en `docs/wiki/residente-{es,en,pt,fr}.webp`
 - `ariaSnapshot` de Chromium en el formulario: los campos se anuncian como
   `Celular (WhatsApp)` y `Correo del visitante`; la marca visual Opcional queda con
   `aria-hidden="true"` y la ayuda vive fuera del `<label>` referenciada por
-  `aria-describedby`. La ayuda dinámica no contamina el nombre accesible. En
-  **Corregir contacto**, dos párrafos independientes guardan la ayuda por rol y el
-  `aria-describedby` de ambos campos apunta al visible
-  (`visit-contacto-ayuda-domiciliario` o `visit-contacto-ayuda-otro`), sin referenciar
-  el texto oculto.
+  `aria-describedby`. La ayuda dinámica no contamina el nombre accesible. Tanto en
+  **Nueva visita** como en **Corregir contacto**, el `aria-describedby` de cada campo
+  apunta a la variante visible de la ayuda y no al contenedor con las dos versiones
+  (`residente-celular-ayuda-*`, `residente-email-ayuda-*`,
+  `visit-contacto-ayuda-domiciliario` o `visit-contacto-ayuda-otro`).
 - La región `#residente-rol-estado` tiene `role="status"`, `aria-live="polite"` y
   `aria-atomic="true"`; se anuncia solo en el evento `change` del usuario y se limpia
   en la carga inicial y al reiniciar el formulario tras crear el pase.
@@ -112,13 +112,14 @@ E2E_TELEMETRY_DISABLED=1 PYTHON=.venv/Scripts/python.exe bun run test:e2e
 - **Bun:** en el worktree limpio de la PR, `bun run precommit` pasó (`fmt:check` 55
   archivos, `lint`, `check` y `bun test` 13/13). `tests/e2e/vie.e2e.ts` añade la
   cobertura de los campos opcionales, la alternancia de rol, la limpieza del anuncio
-  tras crear el pase y la reapertura del pase en **Corregir contacto**.
+  tras crear el pase, la reapertura de pases de distinto rol en **Corregir contacto** y
+  el `aria-describedby` activo de cada campo.
 - **Pytest focalizado:** en el worktree limpio,
   `test_descarga_pase_visita.py`, `test_roles_visitante.py`, `test_sintaxis_js.py`,
   `test_wiki.py`, `test_idiomas.py`, `test_celular.py` y `test_paises.py` → **183 passed**
   (incluye la actualización de las dos aserciones que exigían el texto anterior de la
   ayuda del celular).
--- **E2E:** `E2E_TELEMETRY_DISABLED=1 bun run test:e2e` → **6/6 pruebas en verde**,
+- **E2E:** `E2E_TELEMETRY_DISABLED=1 bun run test:e2e` → **6/6 pruebas en verde**,
   incluidas las 5 de `tests/e2e/vie.e2e.ts` (alta, alternancia, corrección y reapertura
   de pases de distinto rol) y el test de developer.
 - **Idiomas:** la paridad, los marcadores y las claves usadas de los cuatro catálogos

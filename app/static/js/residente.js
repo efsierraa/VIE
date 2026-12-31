@@ -27,47 +27,51 @@ if (vigenciaSelect) {
   });
 }
 
+function esRolDomiciliario(rol) {
+  return rol === "domiciliario";
+}
+
 function aplicarContactoPorRol(formulario, rol) {
   if (!formulario) return;
-  const esDomiciliario = rol === "domiciliario";
+  const rolActivo = esRolDomiciliario(rol) ? "domiciliario" : "otro";
   formulario.querySelectorAll("[data-marca-opcional]").forEach((marca) => {
-    marca.hidden = !esDomiciliario;
+    marca.hidden = rolActivo !== "domiciliario";
   });
   formulario.querySelectorAll("[data-ayuda-rol]").forEach((ayuda) => {
-    ayuda.hidden =
-      ayuda.dataset.ayudaRol !== (esDomiciliario ? "domiciliario" : "otro");
+    ayuda.hidden = ayuda.dataset.ayudaRol !== rolActivo;
   });
-  const ayudaActiva = formulario.querySelector(
-    `[data-ayuda-contacto][data-ayuda-rol="${esDomiciliario ? "domiciliario" : "otro"}"]`,
+  const ayudasRol = new Set(
+    [...formulario.querySelectorAll("[data-ayuda-rol]")]
+      .map((ayuda) => ayuda.id)
+      .filter(Boolean),
   );
-  if (ayudaActiva) {
-    const ayudasRol = new Set(
-      [...formulario.querySelectorAll("[data-ayuda-contacto]")].map(
-        (ayuda) => ayuda.id,
-      ),
-    );
-    formulario.querySelectorAll("[data-campo-contacto]").forEach((campo) => {
-      // Conserva descripciones ajenas a la ayuda de rol si el campo las añade
-      // en data-descripcion-base; las ayudas de rol se sustituyen por la activa.
-      const base = (
-        campo.dataset.descripcionBase ??
-        campo.getAttribute("aria-describedby") ??
-        ""
-      )
-        .split(/\s+/)
-        .filter((id) => id && !ayudasRol.has(id));
-      campo.dataset.descripcionBase = base.join(" ");
-      campo.setAttribute(
-        "aria-describedby",
-        [...base, ayudaActiva.id].join(" "),
+  formulario.querySelectorAll("[data-campo-contacto]").forEach((campo) => {
+    const ayudaActiva =
+      campo
+        .closest(".campo")
+        ?.querySelector(`[data-ayuda-rol="${rolActivo}"]`) ||
+      formulario.querySelector(
+        `[data-ayuda-contacto][data-ayuda-rol="${rolActivo}"]`,
       );
-    });
-  }
+    if (!ayudaActiva || !ayudaActiva.id) return;
+    // Conserva descripciones ajenas a la ayuda de rol si el campo las añade
+    // en data-descripcion-base; las ayudas de rol se sustituyen por la activa.
+    const base = (
+      campo.dataset.descripcionBase ??
+      campo.getAttribute("aria-describedby") ??
+      ""
+    )
+      .split(/\s+/)
+      .filter((id) => id && !ayudasRol.has(id));
+    if (base.length) campo.dataset.descripcionBase = base.join(" ");
+    else delete campo.dataset.descripcionBase;
+    campo.setAttribute("aria-describedby", [...base, ayudaActiva.id].join(" "));
+  });
 }
 
 function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
   if (!rolSelect) return;
-  const esDomiciliario = rolSelect.value === "domiciliario";
+  const esDomiciliario = esRolDomiciliario(rolSelect.value);
   if (ayudaDomiciliario) ayudaDomiciliario.hidden = !esDomiciliario;
   aplicarContactoPorRol(form, rolSelect.value);
   if (vigenciaSelect && !vigenciaModificada) {

@@ -6,6 +6,11 @@ type ContextoWeb = Pick<
   "app" | "screen" | "browser"
 >;
 
+// Textos visibles que reflejan las claves de app/i18n/es.json
+// (residente.contacto_opcional, residente.celular_ayuda*,
+// residente.correo_ayuda*, residente.domiciliario_contacto_correccion_ayuda
+// y js.residente.rol_*_anuncio). Si cambia el copy en español, actualiza
+// estas constantes y las aserciones.
 const ANUNCIO_DOMICILIARIO =
   "Domiciliario o mensajero: el celular y el correo son opcionales.";
 const ANUNCIO_REQUERIDO = "Se necesita al menos un contacto: celular o correo.";
@@ -20,6 +25,21 @@ async function expectContacto(
     visible: true,
   });
   await expect(marcas).toHaveCount(opcional ? 2 : 0);
+  const sufijo = opcional ? "domiciliario" : "otro";
+  const prefijo = tipo === "alta" ? "residente" : "visit-contacto-ayuda";
+  const campoCelular = tipo === "alta" ? "celular" : "";
+  await expect(formulario.getByLabel("Celular (WhatsApp)")).toHaveAttribute(
+    "aria-describedby",
+    tipo === "alta"
+      ? `${prefijo}-${campoCelular}-ayuda-${sufijo}`
+      : `${prefijo}-${sufijo}`,
+  );
+  await expect(formulario.getByLabel("Correo del visitante")).toHaveAttribute(
+    "aria-describedby",
+    tipo === "alta"
+      ? `${prefijo}-email-ayuda-${sufijo}`
+      : `${prefijo}-${sufijo}`,
+  );
   if (tipo === "alta") {
     const ayudaOpcional = formulario.getByText(/Puedes dejarlo vacío/, {
       visible: true,
@@ -217,14 +237,6 @@ test("Corregir contacto sigue el rol guardado al reabrir pases distintos", async
   await filaDomicilio.getByRole("button", "Ver código").tap();
   await screen.getByText("Corregir contacto").tap();
   const contacto = screen.getByRole("form", { name: "Corregir contacto" });
-  await expect(contacto.getByLabel("Correo del visitante")).toHaveAttribute(
-    "aria-describedby",
-    "visit-contacto-ayuda-domiciliario",
-  );
-  await expect(contacto.getByLabel("Celular (WhatsApp)")).toHaveAttribute(
-    "aria-describedby",
-    "visit-contacto-ayuda-domiciliario",
-  );
   await expectContacto(contacto, true, "correccion");
 
   await browser.goto("/residente");
@@ -233,14 +245,6 @@ test("Corregir contacto sigue el rol guardado al reabrir pases distintos", async
     .filter({ hasText: "Visitante Sincronizado" });
   await filaVisitante.getByRole("button", "Ver código").tap();
   await screen.getByText("Corregir contacto").tap();
-  await expect(contacto.getByLabel("Correo del visitante")).toHaveAttribute(
-    "aria-describedby",
-    "visit-contacto-ayuda-otro",
-  );
-  await expect(contacto.getByLabel("Celular (WhatsApp)")).toHaveAttribute(
-    "aria-describedby",
-    "visit-contacto-ayuda-otro",
-  );
   await expectContacto(contacto, false, "correccion");
 });
 
