@@ -2801,14 +2801,20 @@ def _asegurar_columnas_busqueda_catalogo() -> None:
                 conn.exec_driver_sql(
                     f"ALTER TABLE organizations {agregar} name_norm VARCHAR(200)"
                 )
-        while True:
+        ultimo_org_id = 0
+        for _ in range(10000):
             with engine.begin() as conn:
-                filas = conn.exec_driver_sql(
-                    "SELECT id, name FROM organizations WHERE name_norm IS NULL "
-                    "ORDER BY id LIMIT 500"
+                filas = conn.execute(
+                    text(
+                        "SELECT id, name FROM organizations "
+                        "WHERE id > :ultimo_id AND name_norm IS NULL "
+                        "ORDER BY id LIMIT 500"
+                    ),
+                    {"ultimo_id": ultimo_org_id},
                 ).all()
                 if not filas:
                     break
+                ultimo_org_id = int(filas[-1][0])
                 for oid, nombre in filas:
                     conn.execute(
                         text("UPDATE organizations SET name_norm = :norm WHERE id = :id"),
@@ -2832,15 +2838,20 @@ def _asegurar_columnas_busqueda_catalogo() -> None:
                 conn.exec_driver_sql(
                     f"ALTER TABLE conjuntos {agregar} code_norm VARCHAR(80)"
                 )
-        while True:
+        ultimo_conj_id = 0
+        for _ in range(10000):
             with engine.begin() as conn:
-                filas = conn.exec_driver_sql(
-                    "SELECT id, name, code FROM conjuntos "
-                    "WHERE name_norm IS NULL OR code_norm IS NULL "
-                    "ORDER BY id LIMIT 500"
+                filas = conn.execute(
+                    text(
+                        "SELECT id, name, code FROM conjuntos "
+                        "WHERE id > :ultimo_id AND (name_norm IS NULL OR code_norm IS NULL) "
+                        "ORDER BY id LIMIT 500"
+                    ),
+                    {"ultimo_id": ultimo_conj_id},
                 ).all()
                 if not filas:
                     break
+                ultimo_conj_id = int(filas[-1][0])
                 for cid, nombre, codigo in filas:
                     conn.execute(
                         text(

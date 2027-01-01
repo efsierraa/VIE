@@ -37,7 +37,9 @@ CONJUNTOS_POR_ORG = 2
 @pytest.fixture(scope="module")
 def escala():
     """60 organizaciones, 120 conjuntos y cinco invitaciones pendientes."""
-    sufijo = uuid4().hex[:6]
+    # Evita dígitos "5" en el sufijo para que la búsqueda por token "55"
+    # no coincida por azar dentro del sufijo aleatorio de las 60 organizaciones.
+    sufijo = uuid4().hex[:6].replace("5", "a")
     with SessionLocal() as db:
         superadmin = User(
             username=f"jefeescala{sufijo}",
