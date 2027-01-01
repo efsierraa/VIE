@@ -321,8 +321,10 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     assert "scripts/sync_wiki.py" in agents
     assert "docs/wiki-publicacion.md" in agents
     assert "UX/UI" in agents
+    assert "toda PR que tenga un cambio que lo amerite" in agents
     publicacion = (ROOT / "docs" / "wiki-publicacion.md").read_text(encoding="utf-8")
     assert "UX/UI" in publicacion
+    assert "toda PR que tenga un cambio que lo amerite" in publicacion
     assert "*-en.md" not in publicacion or "<pagina>-en.md" in publicacion
     assert "README.en.md" in publicacion
     assert "README.pt.md" in publicacion

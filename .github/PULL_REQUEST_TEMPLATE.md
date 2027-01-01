@@ -36,6 +36,8 @@ no hubo una mejora segura, deja la línea base y explica el motivo.
 <!--
 Revisa README.md, docs/ y .env.example si el cambio toca comportamiento,
 configuración, interfaz o despliegue (regla en AGENTS.md, "Documentación por PR").
+Si el cambio amerita actualización de la wiki, incluye en esta PR la página de
+`docs/wiki/` y sus copias en inglés, portugués y francés; si no lo amerita, dilo aquí.
 Si es un cambio mayor (datos, roles, autenticación, API, entorno, despliegue,
 respaldos, retención o flujos de usuario), actualiza toda la documentación
 afectada en esta PR. Si no aplica, escribe: "Documentación: no aplica" y el motivo.
@@ -49,4 +51,5 @@ afectada en esta PR. Si no aplica, escribe: "Documentación: no aplica" y el mot
 - [ ] Ejecuté la pasada de optimización de tests y dejé el antes y el después en **Optimización de tests**.
 - [ ] OpenCodeReview no tiene hallazgos pendientes: los corregí o justifiqué en esta PR.
 - [ ] La sección de documentación está completa: archivos actualizados o “no aplica” con motivo.
+- [ ] Si el cambio amerita actualización de la wiki, la PR incluye `docs/wiki/` en español, inglés, portugués y francés; si no, explica por qué no aplica.
 - [ ] Si es un cambio mayor, actualicé toda la documentación afectada en esta PR.

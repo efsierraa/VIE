@@ -224,12 +224,13 @@ coordinación.
 
 Todo cambio que afecte UX/UI —pantallas, diálogos, menús, formularios, flujos de
 interacción, textos visibles o accesibilidad— se documenta en la misma PR: actualiza
-`docs/`, `docs/wiki/` cuando sea relevante para usuarios, `README.md` y
+`docs/`, `docs/wiki/` según la regla de actualización de la wiki, `README.md` y
 `app/templates/acerca.html` según aplique, con capturas o QA cuando corresponda. El
-cambio no se considera terminado sin su documentación. La regla de wiki exige que todo
-cambio de flujo, estado, requisito, pantalla o texto visible actualice `docs/wiki/` en
-la misma PR y que la wiki se sincronice desde `docs/wiki/`, nunca editando directo en
-GitHub.
+cambio no se considera terminado sin su documentación. Como regla, toda PR que tenga un
+cambio que lo amerite incluye una actualización de la wiki en la misma PR: todo cambio
+de flujo, estado, requisito, pantalla, texto visible u operación de la app actualiza la
+página correspondiente de `docs/wiki/`, y la wiki se sincroniza desde `docs/wiki/`,
+nunca editando directo en GitHub.
 
 ## QA visual obligatoria
 
@@ -251,16 +252,18 @@ Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto
 producto o la forma en que se presenta la app, `app/templates/acerca.html` (la página
 `/acerca`). La documentación describe el cambio tal como queda en el repo.
 
-Todo cambio de flujo, estado, requisito, pantalla o texto visible en la app actualiza en
-la misma PR la página correspondiente de `docs/wiki/` (y `_Sidebar.md`, `Home.md` o
-`Home-*.md` si añade una página), además de `README.md`, `docs/`, `.env.example` y
-`/acerca` cuando aplique. Como la página o la guía de usuario está en todos los idiomas
-disponibles, la PR actualiza también `<pagina>-en.md`, `<pagina>-pt.md` y
-`<pagina>-fr.md`, sus enlaces de idioma y, si cambia el README, `README.en.md`,
-`README.pt.md` y `README.fr.md`. La wiki de GitHub se
-sincroniza desde `docs/wiki/` mediante `scripts/sync_wiki.py` y el workflow; no se edita
-directamente en GitHub y el cambio de la wiki viaja en la misma PR. La regla completa está
-en `docs/wiki-publicacion.md`.
+Como regla, toda PR que tenga un cambio que lo amerite incluye una actualización de la
+wiki en la misma PR. Amerita actualización de wiki todo cambio de flujo, estado,
+requisito, pantalla, texto visible u operación de la app: la PR actualiza la página
+correspondiente de `docs/wiki/` (y `_Sidebar.md`, `Home.md` o `Home-*.md` si añade una
+página), además de `README.md`, `docs/`, `.env.example` y `/acerca` cuando aplique. Como
+la página o la guía de usuario está en todos los idiomas disponibles, la PR actualiza
+también `<pagina>-en.md`, `<pagina>-pt.md` y `<pagina>-fr.md`, sus enlaces de idioma y,
+si cambia el README, `README.en.md`, `README.pt.md` y `README.fr.md`. Si la PR no actualiza
+la wiki porque el cambio no lo amerita, lo indica en la sección **Documentación** de su
+cuerpo. La wiki de GitHub se sincroniza desde `docs/wiki/` mediante
+`scripts/sync_wiki.py` y el workflow; no se edita directamente en GitHub y el cambio de
+la wiki viaja en la misma PR. La regla completa está en `docs/wiki-publicacion.md`.
 
 Si el cambio afecta cómo se explica la app —quién la administra, quién la usa, qué rol
 hace qué— la página `/acerca` se actualiza en la misma PR, con `clarity`.
