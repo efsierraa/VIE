@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_paginador.html" import paginador_bloque with context %}
+{% from "_indice_secciones.html" import indice_secciones with context %}
 {% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
 {% from "_zoom_camara.html" import zoom_camara with context %}
@@ -89,6 +90,13 @@
 </section>
 {# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
 <p id="estado-restauracion" class="hint texto-sobre-fab" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}" data-worker-restauracion="{{ estatico('/static/js/restauracion_worker.js') }}">{{ t('guarda.estado_restauracion') }}</p>
+
+{% set secciones_paquetes = [
+  {"id": "pendientes", "etiqueta": t('paquetes.pendientes')},
+  {"id": "disputas-abiertas", "etiqueta": t('paquetes.disputas')},
+  {"id": "entregados-hoy", "etiqueta": t('paquetes.entregados_hoy')},
+] %}
+{{ indice_secciones(secciones_paquetes) }}
 
 <h2>{{ t('paquetes.pendientes') }}</h2>
 <section class="card" id="pendientes">

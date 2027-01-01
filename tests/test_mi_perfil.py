@@ -23,7 +23,7 @@ def test_guarda_y_residente_editan_su_celular(client):
     # la auto-edición queda en el control de ediciones con el propio usuario como editor
     login(client, "admin1")
     page = client.get("/admin/historial").text
-    control = page.split("Control de ediciones")[1].split("</section>")[0]
+    control = page.split('id="historial-ediciones-titulo">Control de ediciones</h2>', 1)[1].split("</section>")[0]
     assert "Cuenta de guarda1" in control
     assert "573007776655" in control
 

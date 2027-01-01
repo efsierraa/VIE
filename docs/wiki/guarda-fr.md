@@ -57,13 +57,13 @@ Les détails du laissez-passer, les statuts et les rôles du visiteur sont dans 
 - **Livrer le colis :** scannez le QR ou le code de réclamation dans **Code de livraison**, ou cherchez le colis par code court, nom, tour et appartement, numéro de suivi, cellulaire ou description. **Voir la photo** montre l’image avant de livrer; appuyez sur **Marquer comme livré**.
 - **Livraison sécurisée :** seul le QR signé d’un colis d’un résident enregistré est enregistré comme `qr` et dégagerait le garde de responsabilité lors d’un litige. Les autres voies ouvrent le dialogue **Livraison sans QR** et demandent une confirmation explicite; « Je n’accepte pas » est l’option initiale.
 - **Litiges ouverts :** apparaissent ceux de n’importe quelle date. Vous pouvez vérifier de nouveau la pièce de la personne qui a réclamé un colis de non-enregistré avec la preuve enregistrée.
-- **En attente et livrés :** les listes du jour incluent les colis à la guérite et les colis livrés. Les listes des colis en attente, des litiges ouverts et des colis livrés du jour se paginent avec total, « Page X sur Y », saut direct et retour à leur section.
+- **En attente et livrés :** les listes du jour incluent les colis à la guérite et les colis livrés. Les listes des colis en attente, des litiges ouverts et des colis livrés du jour se paginent avec total, « Page X sur Y », saut direct et retour à leur section. L’index « Sections de cette page » apparaît après la carte **Scanner un code** et mène à **En attente de livraison**, **Litiges ouverts** et **Livrés aujourd’hui**.
 
 Le flux complet, les statuts et les méthodes de livraison sont dans [Colis](paquetes-fr). La capture des pièces d’identité est dans [Pièces d’identité](documentos-de-identidad-fr).
 
-![Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.](guarda-paquetes-fr.webp)
+![Écran /guarda/paquetes avec la carte Scanner un code, l’index des sections et la liste des colis en attente à la guérite.](guarda-paquetes-fr.webp)
 
-*Exemple de l’application : Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.*
+*Exemple de l’application : Écran /guarda/paquetes avec la carte Scanner un code, l’index des sections et la liste des colis en attente à la guérite.*
 
 ![Formulaire Enregistrer un colis avec recherche du résident, photo, description et numéro de suivi.](guarda-paquetes-registrar-fr.webp)
 

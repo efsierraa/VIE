@@ -90,7 +90,7 @@ def test_editar_correo_queda_en_control_de_ediciones(client):
     assert _usuario("contacto_edita").email == "despues@example.com"
 
     assert "despues@example.com" in client.get("/admin/cuentas?q=contacto_edita").text
-    control = client.get("/admin/historial").text.split("Control de ediciones")[1].split("</section>")[0]
+    control = client.get("/admin/historial").text.split('id="historial-ediciones-titulo">Control de ediciones</h2>', 1)[1].split("</section>")[0]
     assert "Cuenta de contacto_edita" in control
     assert "email:" in control and "despues@example.com" in control
 

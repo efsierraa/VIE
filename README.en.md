@@ -49,7 +49,7 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 | **Support** | Send reports with attachments that become GitHub issues |
 | **Support assistant** | Answer usage questions only from the wiki, with voice, optional photos, references, a daily limit, and a Support draft |
 
-Long lists across the app (administration, assistant, gate, resident, pool, and platform) show the total results, "Page X of Y," and a direct page jump; changing pages keeps filters and, when the view reloads, returns to that list's section.
+Long lists across the app (administration, assistant, gate, resident, pool, and platform) show the total results, "Page X of Y," and a direct page jump; changing pages keeps filters and, when the view reloads, returns to that list's section. On `/admin/historial` and `/guarda/paquetes`, a top index with the visible sections lets you jump directly to each one.
 
 On mobile, pages are organized with a bottom navigation bar.
 

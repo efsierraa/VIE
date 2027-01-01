@@ -169,7 +169,7 @@ def test_editar_visita_actualiza_celular_y_lo_registra(client):
 
     login(client, "admin1")
     page = client.get("/admin/historial").text
-    control = page.split("Control de ediciones")[1].split("</section>")[0]
+    control = page.split('id="historial-ediciones-titulo">Control de ediciones</h2>', 1)[1].split("</section>")[0]
     assert "celular: &#39;573001112222&#39; → &#39;573004445566&#39;" in control  # el HTML escapa las comillas
 
 

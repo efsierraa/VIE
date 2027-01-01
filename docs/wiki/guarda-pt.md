@@ -57,15 +57,15 @@ Os detalhes do passe, os estados e os papéis do visitante estão em [Visitas](v
 - **Entregar encomenda:** escaneie o QR ou o código de reclamação em **Código de entrega**, ou busque a encomenda por código curto, nome, torre e apartamento, guia, celular ou descrição. **Ver foto** mostra a imagem antes de entregar; toque em **Marcar como entregue**.
 - **Entrega segura:** somente o QR assinado de uma encomenda de morador cadastrado é registrado como `qr` e exoneraria o vigilante em uma disputa. As demais vias abrem o diálogo **Entrega sem QR** e pedem confirmação explícita; «Não aceito» é a opção inicial.
 - **Disputas abertas:** aparecem as de qualquer data. Você pode conferir de novo o documento de quem reclamou uma encomenda de não cadastrado com a evidência guardada.
-- **Pendentes e entregues:** as listas do dia incluem as encomendas na portaria e as entregues. As listas de pendentes, disputas abertas e entregues do dia paginam com total, «Página X de Y», salto direto e retorno para a sua seção.
+- **Pendentes e entregues:** as listas do dia incluem as encomendas na portaria e as entregues. As listas de pendentes, disputas abertas e entregues do dia paginam com total, «Página X de Y», salto direto e retorno para a sua seção. O índice «Seções desta página» aparece depois do cartão **Escanear código** e leva a **Pendentes de entrega**, **Disputas abertas** e **Entregues hoje**.
 
 Os detalhes do passe, os estados e os papéis do visitante estão em [Visitas](visitas-pt). Os limites de reenvio por e-mail e o alcance dos canais estão em [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 O fluxo completo, os estados e os métodos de entrega estão em [Encomendas](paquetes-pt). A captura de documentos está em [Documentos de identidade](documentos-de-identidad-pt).
 
-![Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.](guarda-paquetes-pt.webp)
+![Tela /guarda/paquetes com o cartão Ler código, o índice de seções e a lista de encomendas pendentes na portaria.](guarda-paquetes-pt.webp)
 
-*Exemplo do app: Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.*
+*Exemplo do app: Tela /guarda/paquetes com o cartão Ler código, o índice de seções e a lista de encomendas pendentes na portaria.*
 
 ![Formulário Registrar encomenda com busca do morador, foto, descrição e guia.](guarda-paquetes-registrar-pt.webp)
 

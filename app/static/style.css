@@ -1142,10 +1142,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 #guarda-activas-titulo,
 #mis-visitas-titulo,
 #mis-paquetes-titulo,
-#disputas-abiertas,
 #disputas-lista,
-#pendientes,
-#entregados-hoy,
 #piscina-ahora,
 #piscina-hoy,
 #uso-usuarios,
@@ -1154,6 +1151,12 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 #capturas,
 #plan-organizacion {
   scroll-margin-top: 1rem;
+}
+/* Estas secciones llevan su título justo encima; el margen deja ver el h2 al saltar. */
+#pendientes,
+#disputas-abiertas,
+#entregados-hoy {
+  scroll-margin-top: 3.2rem;
 }
 .paginador-salto {
   display: inline-flex;
@@ -3426,6 +3429,39 @@ dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
   background: #fff;
 }
 .seccion-anclas a:hover { background: var(--verde-suave); }
+.seccion-anclas a:focus-visible { outline: 2px solid var(--verde-oscuro); outline-offset: -2px; }
+.indice-secciones {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  margin: 0 0 0.8rem;
+  min-width: 0;
+}
+.indice-secciones-titulo {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--gris-texto);
+}
+.indice-secciones .seccion-anclas {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0.25rem 0 0.35rem;
+}
+.indice-secciones .seccion-anclas a {
+  border-color: var(--verde);
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .indice-secciones { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .indice-secciones-titulo { font-size: 0.8rem; }
+  .indice-secciones .seccion-anclas {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    white-space: normal;
+  }
+}
 .centro-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-items: start; }
 .columna-costos, .columna-lateral { display: grid; gap: 0.9rem; min-width: 0; }
 .columna-costos .card, .columna-lateral .card { margin-bottom: 0; }

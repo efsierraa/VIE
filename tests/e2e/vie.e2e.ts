@@ -156,6 +156,47 @@ test("admin pagina el historial, vuelve a la sección y usa el salto de página"
   ).toBeInViewport();
 });
 
+test("admin usa el indice de secciones del historial", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "admin");
+  await browser.goto("/admin/historial?tipo=ambos");
+  const indice = screen.getByRole("navigation", "Secciones de esta página");
+  await expect(indice).toBeVisible();
+  await expect(indice.getByRole("link", "Control de ediciones")).toBeVisible();
+  await indice.getByRole("link", "Control de ediciones").tap();
+  await expect(browser).toHaveURL(/#historial-ediciones-titulo$/);
+  await expect(
+    screen.getByRole("heading", "Control de ediciones", { level: 2 }),
+  ).toBeInViewport();
+});
+
+test("guarda usa el indice de secciones de paquetes sin tapar el escaner", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "guarda");
+  await browser.goto("/guarda/paquetes");
+  await expect(
+    screen.getByRole("heading", "Escanear código", { level: 2 }),
+  ).toBeInViewport();
+  const indice = screen.getByRole("navigation", "Secciones de esta página");
+  await expect(indice).toBeVisible();
+  await indice.getByRole("link", "Pendientes por entregar").tap();
+  await expect(browser).toHaveURL(/#pendientes$/);
+  await expect(
+    screen.getByRole("heading", "Pendientes por entregar", { level: 2 }),
+  ).toBeInViewport();
+  await indice.getByRole("link", "Entregados hoy").tap();
+  await expect(browser).toHaveURL(/#entregados-hoy$/);
+  await expect(
+    screen.getByRole("heading", "Entregados hoy", { level: 2 }),
+  ).toBeInViewport();
+});
+
 test("un guarda busca un residente por la etiqueta configurada de bloque", async ({
   app,
   screen,
