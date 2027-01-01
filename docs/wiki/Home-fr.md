@@ -18,6 +18,7 @@ Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, co
 |---|---|---|
 | **Garde** | Enregistre les entrées et sorties des visites, livre les colis et traite les litiges depuis la guérite. | [Garde](guarda-fr) |
 | **Administration et conseil** | Gère les comptes, supervise l’historique, contrôle les modifications, réémet les laissez-passer et gère l’assistance. | [Administration](administracion-fr) |
+| **Administration multi-immeuble** | Gère plusieurs immeubles d’une même organisation avec un seul compte (`org_admin`), une seule 2FA et un sélecteur dans l’en-tête. | [Multi-immeuble](multi-conjunto-fr) |
 | **Résident** | Crée des laissez-passer de visite, partage le code avec son visiteur et confirme ou conteste ses colis. | [Résident](residente-fr) |
 | **Entreprise de sécurité et plateforme** | Exploite plusieurs immeubles : organisations, immeubles, comptes et configuration des messages. | [Entreprise de sécurité](empresa-de-seguridad-fr) |
 

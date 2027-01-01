@@ -18,6 +18,7 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 |---|---|---|
 | **Guarda** | Registra ingresos y salidas de visitas, entrega paquetes y atiende disputas desde portería. | [Guarda](guarda) |
 | **Administración y consejo** | Administra cuentas, supervisa el historial, controla ediciones, reemite pases y gestiona soporte. | [Administración](administracion) |
+| **Administración multi conjunto** | Opera varios conjuntos de una misma organización con una sola cuenta (`org_admin`), un solo 2FA y un selector en la cabecera. | [Multi conjunto](multi-conjunto) |
 | **Residente** | Crea pases de visita, comparte el código con su visitante y confirma o disputa sus paquetes. | [Residente](residente) |
 | **Empresa de seguridad y plataforma** | Opera varios conjuntos: organizaciones, conjuntos, cuentas y configuración de mensajes. | [Empresa de seguridad](empresa-de-seguridad) |
 

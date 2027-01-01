@@ -63,6 +63,12 @@
       "fuera_de_wiki": false
     },
     {
+      "id": "org-admin-modo-multi-conjunto",
+      "pregunta": "¿Cómo funciona el modo multi conjunto?",
+      "paginas_esperadas": ["multi-conjunto"],
+      "fuera_de_wiki": false
+    },
+    {
       "id": "visitas-vigencia-extendida",
       "pregunta": "¿Cuál es la vigencia de una visita extendida?",
       "paginas_esperadas": ["visitas", "residente"],

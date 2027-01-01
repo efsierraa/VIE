@@ -2,6 +2,7 @@
 - **Por rol**
   - [Guarda](guarda) · [Guard](guarda-en) · [Guarda](guarda-pt) · [Garde](guarda-fr)
   - [Administración](administracion) · [Administration](administracion-en) · [Administração](administracion-pt) · [Administration](administracion-fr)
+  - [Multi conjunto](multi-conjunto) · [Multi-community](multi-conjunto-en) · [Multi-condomínio](multi-conjunto-pt) · [Multi-immeuble](multi-conjunto-fr)
   - [Residente](residente) · [Resident](residente-en) · [Morador](residente-pt) · [Résident](residente-fr)
   - [Empresa de seguridad](empresa-de-seguridad) · [Security company](empresa-de-seguridad-en) · [Empresa de segurança](empresa-de-seguridad-pt) · [Entreprise de sécurité](empresa-de-seguridad-fr)
 - **Por módulo**
