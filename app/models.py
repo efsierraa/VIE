@@ -279,6 +279,7 @@ class MarcaLogo(Base):
     alto = Column(Integer, nullable=False)
     tamano = Column(Integer, nullable=False)
     imagen = deferred(Column(LargeBinary, nullable=False))
+    storage_key = Column(String(255), nullable=True)
     creado_por_id = Column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -554,6 +555,7 @@ class Package(Base):
     description_hash = Column(String(64), index=True)
     numero_guia = Column(String(40), index=True)  # opcional: código de barras de la etiqueta
     photo = deferred(Column(pii.PiiBinary))
+    photo_storage_key = Column(String(255), nullable=True)
     photo_mime = Column(String(40))
     status = Column(String(20), default="en_porteria", nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
@@ -637,12 +639,31 @@ class DocumentEvidencePhoto(Base):
     entity_type = Column(String(10), nullable=False)  # visita | paquete
     entity_uuid = Column(String(36), nullable=False)
     image = deferred(Column(LargeBinary, nullable=False))  # JPEG cifrado con Fernet
+    storage_key = Column(String(255), nullable=True)
     mime = Column(String(40), nullable=False, default="image/jpeg")
     created_by_id = Column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at = Column(DateTime, default=utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=False, index=True)
+
+
+class StorageDeleteQueue(Base):
+    """Cola transaccional (outbox) de borrados pendientes en Object Storage (#467).
+
+    Garantiza que las purgas de retención (30 días, 6 meses, 12 meses) y
+    reemplazos de fotos/logos nunca pierdan claves S3 por un fallo transitorio
+    de red al borrar filas en PostgreSQL.
+    """
+
+    __tablename__ = "storage_delete_queue"
+
+    id = Column(Integer, primary_key=True)
+    storage_key = Column(String(255), nullable=False, index=True)
+    intentos = Column(Integer, default=0, nullable=False)
+    ultimo_error = Column(String(200), nullable=True)
+    creado_at = Column(DateTime, default=utcnow, nullable=False)
+    proximo_intento_at = Column(DateTime, default=utcnow, nullable=False, index=True)
 
 
 class PackageDocumentCheck(Base):

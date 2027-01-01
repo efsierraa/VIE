@@ -31,6 +31,7 @@ from sqlalchemy.exc import (
 )
 
 from app import (
+    almacenamiento,
     estadisticas_web,
     i18n,
     integraciones,
@@ -1510,6 +1511,47 @@ def _debe_omitir_migracion_pii(motor, tablas: set[str], huella: str) -> bool:
     return True
 
 
+def _rotar_fotos_paquete_s3(motor, clave_tabla: str = "id") -> int:
+    """Re-cifra fotos de paquetes alojadas en Object Storage durante rotación de VIE_PII_KEY."""
+    rotadas = 0
+    ultimo_s3_id = 0
+    while True:
+        with motor.connect() as conn:
+            filas_s3 = conn.execute(
+                text(
+                    f"SELECT {clave_tabla}, photo_storage_key FROM packages "
+                    f"WHERE photo_storage_key IS NOT NULL AND {clave_tabla} > :ultimo "
+                    f"ORDER BY {clave_tabla} LIMIT 50"
+                ),
+                {"ultimo": ultimo_s3_id},
+            ).all()
+        if not filas_s3:
+            break
+        for fila_id, clave_s3 in filas_s3:
+            raw_s3 = almacenamiento.descargar_objeto(clave_s3)
+            if not raw_s3:
+                continue
+            try:
+                nuevo_s3 = pii.recifrar_bytes(raw_s3)
+            except pii.PiiDescifradoError as error:
+                raise RuntimeError(
+                    f"No se pudo descifrar packages.photo_storage_key id={fila_id}; "
+                    "revisa VIE_PII_KEY y VIE_PII_KEY_PREVIA antes de arrancar"
+                ) from error
+            if bytes(nuevo_s3 or b"") != bytes(raw_s3):
+                almacenamiento.verificar_cifrado_pii_obligatorio(
+                    bytes(nuevo_s3), tipo="pkg"
+                )
+                almacenamiento.subir_objeto(
+                    clave_s3,
+                    bytes(nuevo_s3),
+                    content_type="application/octet-stream",
+                )
+                rotadas += 1
+        ultimo_s3_id = filas_s3[-1][0]
+    return rotadas
+
+
 def _migrar_pii(*, usar_marcador: bool = False) -> None:
     """Cifra PII legada en sitio, calcula HMAC ciegos y crea índices auxiliares.
 
@@ -1738,6 +1780,14 @@ def _migrar_pii(*, usar_marcador: bool = False) -> None:
                                     "pii_foto_migracion_sin_cambio id=%s", fila[0]
                                 )
                     ultimo_id = fotos[-1][0]
+
+        if (
+            "photo" in spec.get("binary", ())
+            and tabla in tablas
+            and "photo_storage_key" in presentes
+            and almacenamiento.s3_configurado()
+        ):
+            resumen["fotos"] += _rotar_fotos_paquete_s3(engine, clave_tabla)
 
         for hash_col, _origen, _campo in hashes:
             with engine.begin() as conn:
@@ -2388,9 +2438,31 @@ def _agregar_columnas_visita_pii() -> None:
         )
 
 
+def _agregar_columnas_storage() -> None:
+    """Agrega columnas `storage_key` idempotentes para Object Storage (#467)."""
+    inspector = inspect(engine)
+    tablas = set(inspector.get_table_names())
+    cambios = (
+        ("packages", "photo_storage_key"),
+        ("document_evidence_photos", "storage_key"),
+        ("marca_logos", "storage_key"),
+    )
+    for tabla, columna in cambios:
+        if tabla not in tablas:
+            continue
+        cols = {c["name"] for c in inspector.get_columns(tabla)}
+        if columna in cols:
+            continue
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE {tabla} ADD COLUMN {columna} VARCHAR(255)"
+            )
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
+    _agregar_columnas_storage()
     _agregar_prueba_gratuita_config()
     _agregar_conversion_google_suscripcion()  # #386: marca de conversión de compra
     columnas_suscripcion = {
@@ -3078,6 +3150,10 @@ def _ejecutar_mantenimiento_operativo() -> None:
                 "monitorear_secuencias_int4",
                 monitoreo_escala.registrar_alerta_secuencias,
             ),
+            (
+                "procesar_cola_borrado_storage",
+                almacenamiento.procesar_cola_borrado_storage,
+            ),
         )
         for nombre, limpieza in limpiezas:
             with engine.connect() as conn:
@@ -3523,6 +3599,7 @@ async def lifespan(app: FastAPI):
     _verificar_secreto()
     limitador.avisar_configuracion_proxy()
     limitador.validar_configuracion_redis()
+    almacenamiento.validar_configuracion_storage()
     app.state.arranque_terminado = asyncio.Event()
     app.state.arranque_ok = False
     app.state.arranque_timeout = False
@@ -3844,12 +3921,25 @@ _ORIGENES_PUBLICIDAD = (
 )
 
 
+def _csp_base_efectiva() -> str:
+    cdn = almacenamiento.origen_cdn_logos()
+    if not cdn:
+        return _CSP_BASE
+    return _CSP_BASE.replace(
+        "img-src 'self' data: blob:;",
+        f"img-src 'self' data: blob: {cdn};",
+        1,
+    )
+
+
 def _csp_medicion(nonce: str) -> str:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", nonce):
-        return _CSP_BASE
+        return _csp_base_efectiva()
+    cdn = almacenamiento.origen_cdn_logos()
+    extra_cdn = f" {cdn}" if cdn else ""
     return (
         "default-src 'self'; "
-        "img-src 'self' data: blob: " + _ORIGENES_PUBLICIDAD + "; "
+        "img-src 'self' data: blob:" + extra_cdn + " " + _ORIGENES_PUBLICIDAD + "; "
         "media-src 'self' blob:; style-src 'self'; "
         "script-src 'nonce-" + nonce + "' 'strict-dynamic'; "
         "connect-src 'self' " + _ORIGENES_PUBLICIDAD + "; "
@@ -3878,7 +3968,7 @@ async def cabeceras_seguridad(request: Request, call_next):
         "Content-Security-Policy",
         _csp_medicion(nonce)
         if nonce and getattr(request.state, "medicion", False)
-        else _CSP_BASE,
+        else _csp_base_efectiva(),
     )
     if os.environ.get("VIE_COOKIE_SECURE") == "1":
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

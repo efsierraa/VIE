@@ -7,7 +7,7 @@ dependencias circulares entre routers.
 
 from __future__ import annotations
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.configuracion_conjunto import texto_destino
@@ -121,7 +121,7 @@ def contexto_paquetes(
 def fotos_paquete_presentes(
     db: Session, pkgs: list[Package], conjunto_id: int
 ) -> set[int]:
-    """IDs de paquetes con foto guardada en un solo lote SQL sin cargar blobs (#466)."""
+    """IDs de paquetes con foto guardada (BD o S3) en un solo lote SQL sin cargar blobs (#466/#467)."""
     ids = [p.id for p in pkgs]
     if not ids:
         return set()
@@ -132,7 +132,10 @@ def fotos_paquete_presentes(
             .filter(
                 Package.conjunto_id == conjunto_id,
                 Package.id.in_(lote),
-                Package.photo.isnot(None),
+                or_(
+                    Package.photo_storage_key.isnot(None),
+                    Package.photo.isnot(None),
+                ),
             )
             .all()
         )

@@ -17,6 +17,7 @@ from datetime import datetime
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app import almacenamiento
 from app.models import (
     AsistenteConfigConjunto,
     AsistentePrecioConjunto,
@@ -180,6 +181,35 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         fila[0]
         for fila in db.query(User.id).filter(User.conjunto_id == conjunto_id).all()
     ]
+
+    claves_doc = [
+        f[0]
+        for f in db.query(DocumentEvidencePhoto.storage_key)
+        .filter(
+            DocumentEvidencePhoto.conjunto_id == conjunto_id,
+            DocumentEvidencePhoto.storage_key.isnot(None),
+        )
+        .all()
+    ]
+    claves_pkg = [
+        f[0]
+        for f in db.query(Package.photo_storage_key)
+        .filter(
+            Package.conjunto_id == conjunto_id,
+            Package.photo_storage_key.isnot(None),
+        )
+        .all()
+    ]
+    claves_logo = [
+        f[0]
+        for f in db.query(MarcaLogo.storage_key)
+        .filter(
+            MarcaLogo.conjunto_id == conjunto_id,
+            MarcaLogo.storage_key.isnot(None),
+        )
+        .all()
+    ]
+    almacenamiento.encolar_borrado_storage(db, [*claves_doc, *claves_pkg, *claves_logo])
 
     conteo["fotos_documento"] = (
         db.query(DocumentEvidencePhoto)
