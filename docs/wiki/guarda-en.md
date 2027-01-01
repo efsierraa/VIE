@@ -12,7 +12,7 @@ The guard account works at a community gate. It has two main screens: `/guarda` 
 - **USB reader:** works with keyboard-emulating readers. The reading is processed even when focus is not in the field. If the camera is open, it stops when the reading arrives.
 - **Camera:** reads QR codes and barcodes. It follows the camera chosen in **Camera settings**; if the saved camera is not available, it uses the automatic camera and warns about it. If the server rejects the code (4xx), the camera closes and the error stays visible; if the network fails or there is a 5xx, you can retry with the camera still open. With **Burst stabilization** on (enabled by default in **Camera settings**), each attempt uses a short burst of aligned frames to read QR codes and barcodes.
 - **Manual entry:** records someone who does not bring a pass. It asks for first and last names separately, subject, **at least one valid contact** (WhatsApp-enabled mobile phone or email), visitor role, and identification if applicable. Email is optional if there is a WhatsApp-enabled mobile phone; the phone is optional if there is an email. If the document has no readable code, the supporting photo is required and the manual entry's documentary evidence is preserved. If you enter an email and the email channel is active, the pass email is queued when registering the entry.
-- **Active visits:** shows who is inside and still valid, with search and pagination.
+- **Active visits:** shows who is inside and still valid, with search and pagination. The list shows the total results, "Page X of Y," and a direct page jump, keeps the search text, and returns to its section when changing pages.
 - **Visit pass and resend:** the pass card shows the PNG image with code, destination, and validity (no PII), the short code, and the email status (`programado`, queued in the background and not confirmed delivery; `desactivado`; `sin_configurar`; `sin_contacto`; or `limitado` on creation due to quota). **Download image** downloads the authenticated PNG; **Share pass** opens the browser share sheet; **Copy code** copies the short code; **Resend by email** sends the pass only to the saved email while the status is `programado`. The guard does not see the address of a visit created by a resident: they see whether it has email and the notice status, and can resend without seeing it. In their own editable manual entry within the grace hour, they do see and correct the email.
 - **Edit manual entry:** you can correct your own manual entries while they are `pendiente` and valid or `dentro`, during the first 60 minutes, including the visitor phone and email. At least one valid contact must remain. A manual visit with an exit recorded, cancelled, or `pendiente` and expired is frozen. Edit control records "email updated" or "email removed" without the value.
 - **Automatic closure:** if no one marks the exit, a visit that is `dentro` becomes `finalizada` when the pass expires and gets the note "salida automática".
@@ -43,6 +43,10 @@ Pass details, states, and visitor roles are in [Visits](visitas-en). Email resen
 
 *App example: Camera settings dialog to choose the camera, burst stabilization and AI restoration.*
 
+![Active visits list with total results, Page X of Y, and direct page jump.](guarda-paginacion-en.webp)
+
+*App example: Active visits list with total results, Page X of Y, and direct page jump.*
+
 ## Gate: packages
 
 - **Scan code:** the initial card has the **Package tracking number** or **Delivery code** selector. In **Package tracking number**, reading shows **Register package** and **Deliver package**; the **Continue** button only appears when you need to continue. A tracking number longer than 40 characters is rejected.
@@ -53,7 +57,7 @@ Pass details, states, and visitor roles are in [Visits](visitas-en). Email resen
 - **Deliver package:** scan the claim QR code or claim code in **Delivery code**, or search for the package by short code, name, tower and apartment, tracking number, mobile phone, or description. **View photo** shows the image before delivery; press **Mark delivered**.
 - **Secure delivery:** only the signed QR of a registered resident's package is recorded as `qr` and would exonerate the guard in a dispute. Other methods open the **Delivery without QR** dialog and ask for explicit confirmation; "I do not accept" is the initial option.
 - **Open disputes:** disputes from any date appear here. You can re-check the document of the person who claimed an unregistered package against the saved evidence.
-- **Pending and delivered:** the day's lists include packages at the gate and delivered packages.
+- **Pending and delivered:** the day's lists include packages at the gate and delivered packages. The pending, open disputes, and today's delivered lists paginate with totals, "Page X of Y," a direct page jump, and a return to their section.
 
 The full flow, states, and delivery methods are in [Packages](paquetes-en). Document capture is in [Identity documents](documentos-de-identidad-en).
 

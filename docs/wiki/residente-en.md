@@ -8,6 +8,8 @@ The resident account signs in through `/login` with the community code and its u
 
 ## Visits
 
+The **My visits** and **My packages** lists paginate 25 per page: they show the total results, "Page X of Y," and a direct page jump; changing pages returns to the list's section.
+
 1. In **New visit**, enter the visitor's first and last names separately, the subject, the **visitor role**, identification if you have it, and contact details: a WhatsApp-enabled mobile phone or an **email address**. When you choose **Delivery or courier**, the screen marks **Mobile (WhatsApp)** and **Visitor email** as **Optional** and changes each field's help; both can be left empty so you can download the pass image and send it in your delivery app chat (such as Rappi). Other roles still require at least a WhatsApp mobile phone or an email.
 2. Choose the validity period: from 1 to 24 hours (selecting **Delivery or courier** preselects `2` hours if you have not changed it), or an extended visit of 2 to 30 days for visiting family or renovations.
 3. On save, you receive the pass with a QR code or barcode (the PNG image includes short code, destination, and local validity, with no PII), a 6-character short code, and sharing actions. If you entered an email and the building's email channel is active, the app queues the SMTP email in the background; you will see the status (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` or, if the quota was reached on creation, `limitado`). **Programado** means queued, not confirmed delivery.

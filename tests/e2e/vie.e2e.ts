@@ -111,6 +111,51 @@ test("un administrador inicia sesión y llega al inicio de administración", asy
   ).toBeVisible();
 });
 
+test("admin pagina el historial, vuelve a la sección y usa el salto de página", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "admin");
+  await browser.goto("/admin/historial?tipo=ingresos");
+
+  // 106 ingresos en páginas de 50: Página 1 de 3, total visible y salto directo.
+  const navIngresos = screen.getByRole("navigation", "Paginación de ingresos");
+  await expect(navIngresos.getByText("Página 1 de 3")).toBeVisible();
+  await expect(navIngresos.getByText("106 resultados")).toBeVisible();
+  await navIngresos.getByRole("link", /Siguiente/).tap();
+  await expect(browser).toHaveURL(/pagina_v=2/);
+  await expect(browser).toHaveURL(/#historial-ingresos-titulo$/);
+  await expect(
+    screen.getByRole("heading", "Ingresos", { level: 2 }),
+  ).toBeInViewport();
+
+  // Control de ediciones: Siguiente vuelve a su sección, no al inicio de la página.
+  const navEdiciones = screen.getByRole(
+    "navigation",
+    "Paginación del control de ediciones",
+  );
+  await expect(navEdiciones.getByText("Página 1 de 3")).toBeVisible();
+  await expect(navEdiciones.getByText("60 resultados")).toBeVisible();
+  await navEdiciones.getByRole("link", /Siguiente/).tap();
+  await expect(browser).toHaveURL(/pagina_ed=2/);
+  await expect(browser).toHaveURL(/#historial-ediciones-titulo$/);
+  await expect(
+    screen.getByRole("heading", "Control de ediciones", { level: 2 }),
+  ).toBeInViewport();
+
+  // El salto directo conserva el ancla de la sección.
+  await browser.goto("/admin/historial?tipo=ingresos");
+  const navSalto = screen.getByRole("navigation", "Paginación de ingresos");
+  await navSalto.getByLabel("Ir a página").fill("2");
+  await navSalto.getByRole("button", "Ir").tap();
+  await expect(browser).toHaveURL(/pagina_v=2/);
+  await expect(browser).toHaveURL(/#historial-ingresos-titulo$/);
+  await expect(
+    screen.getByRole("heading", "Ingresos", { level: 2 }),
+  ).toBeInViewport();
+});
+
 test("un guarda busca un residente por la etiqueta configurada de bloque", async ({
   app,
   screen,

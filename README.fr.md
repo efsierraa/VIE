@@ -56,6 +56,8 @@ une tâche de guérite :
 | **Assistance** | Envoyer des signalements avec pièces jointes qui deviennent des issues GitHub |
 | **Assistant de soutien** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
 
+Les listes longues de l’application (administration, assistant, guérite, résident, piscine et plateforme) affichent le total des résultats, « Page X sur Y » et un saut direct à la page ; le changement de page conserve les filtres et, lorsque la vue se recharge, revient à la section de la liste.
+
 Sur mobile, les pages sont organisées avec une barre de navigation inférieure.
 
 ## Abonnements et page d’accueil

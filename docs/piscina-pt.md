@@ -109,7 +109,7 @@ Uma criança órfã também é encontrada pelo nome e aparece em seu cartão de 
   apartamento (por exemplo `101` ou `101-A`) ou por nome.
 - **Nome:** cada palavra com letras deve aparecer no nome do adulto morador, da criança,
   do convidado ou do padrinho.
-- A paginação conserva o texto buscado (`q`) e numera grupos.
+- A paginação preserva o texto buscado (`q`), numera grupos, mostra o total, «Página X de Y» e salto direto, e volta para a seção ao mudar de página.
 
 ## "Registrar ingreso" guiado
 

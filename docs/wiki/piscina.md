@@ -71,7 +71,8 @@ El buscador de **En la piscina ahora** trabaja por grupo: si cualquier integrant
 
 - **Términos clave:** cada palabra debe coincidir en el nombre (adulto residente, niño, invitado o padrino), usuario, torre, apartamento o destino compuesto con la etiqueta configurada. Acepta la etiqueta con la torre (`Bloque 4`), la torre o el apartamento (`1005`, `101-A`) y los destinos `Bloque 4 1005`, `4-1005` o `4.1005`; se requieren al menos 2 caracteres. Los formatos heredados `T4 1005` y `T4.1005` se siguen aceptando. La etiqueta sola (`Bloque`) o un fragmento suyo no lista a todos los residentes; combínala con la torre o el apartamento. Si el conjunto no usa torre, busca por apartamento (`101`, `101-A`) o por nombre.
 - **Nombre:** cada palabra con letras debe aparecer en el nombre del adulto residente, del niño, del invitado o del padrino.
-- La paginación conserva el texto buscado.
+- La paginación conserva el texto buscado y vuelve a la sección **En la piscina ahora** al cambiar de página.
+- **Ingresos de hoy** muestra el total de resultados, «Página X de Y» y salto directo a la página; al cambiar de página vuelve a su sección.
 
 ![Pantalla /piscina con los grupos actualmente en la piscina, búsqueda y el botón Salir con sus niños.](piscina-ahora-es.webp)
 

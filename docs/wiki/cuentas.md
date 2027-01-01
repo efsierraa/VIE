@@ -56,6 +56,7 @@ stateDiagram-v2
 - **Reenviar invitación** o **Nueva invitación** genera un enlace nuevo e invalida el anterior.
 - Mientras la cuenta esté pendiente de invitación **no se puede asignar clave manualmente ni activar**.
 - La lista de cuentas muestra el estado `pendiente de invitación`, `invitación vencida` o `invitación revocada`.
+- La lista de cuentas se pagina de 50 en 50 con el total ya visible en el resumen, «Página X de Y» y salto directo a la página; los filtros se conservan y la vista vuelve a **Cuentas** al cambiar de página.
 - Desactivar la cuenta revoca el enlace pendiente.
 - La invitación se envía solo si hay una URL pública HTTPS válida; si no, queda el enlace manual (en HTTP local usa el origen del navegador).
 - La invitación se redacta en el idioma guardado en la cuenta invitada; si no tiene preferencia, usa el idioma activo de la petición de quien la envía y, por defecto, español. El selector de la cabecera actualiza la preferencia de la cuenta con sesión iniciada.

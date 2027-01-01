@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
 {% from "_zoom_camara.html" import zoom_camara with context %}
@@ -122,13 +123,7 @@
   {% if pendientes %}
   <p class="hint">{{ t('paquetes.ayuda_pendientes') }}</p>
   {% endif %}
-  {% if pager_p.anterior or pager_p.siguiente %}
-  <p class="paginador">
-    {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_p.pagina) }}</span>
-    {% if pager_p.siguiente %}<a class="small" href="{{ pager_p.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {{ paginador_bloque(pager_p, t('paquetes.paginacion_pendientes_aria'), mostrar_total=true) }}
 </section>
 
 <section class="card">
@@ -233,13 +228,7 @@
     </tbody>
   </table>
   </div>
-  {% if pager_d.anterior or pager_d.siguiente %}
-  <p class="paginador">
-    {% if pager_d.anterior %}<a class="small" href="{{ pager_d.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_d.pagina) }}</span>
-    {% if pager_d.siguiente %}<a class="small" href="{{ pager_d.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {{ paginador_bloque(pager_d, t('paquetes.paginacion_disputas_aria'), mostrar_total=true) }}
   {% else %}
   <p class="hint">{{ t('paquetes.sin_disputas') }}</p>
   {% endif %}
@@ -260,13 +249,7 @@
   {% else %}
   <p class="hint">{% if q %}{{ t('paquetes.sin_entregados_guia') }}{% else %}{{ t('paquetes.sin_entregados') }}{% endif %}</p>
   {% endif %}
-  {% if pager_e.anterior or pager_e.siguiente %}
-  <p class="paginador">
-    {% if pager_e.anterior %}<a class="small" href="{{ pager_e.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_e.pagina) }}</span>
-    {% if pager_e.siguiente %}<a class="small" href="{{ pager_e.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {{ paginador_bloque(pager_e, t('paquetes.paginacion_entregados_aria'), mostrar_total=true) }}
 </section>
 
 <section id="edit-paquete-card" class="card hidden">

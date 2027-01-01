@@ -196,6 +196,8 @@
   const vistaPaginaTexto = document.getElementById(
     "suscripciones-csv-vista-pagina",
   );
+  const vistaSalto = document.getElementById("suscripciones-csv-vista-salto");
+  const vistaIr = document.getElementById("suscripciones-csv-vista-ir");
   const resultadoPaginador = document.getElementById(
     "suscripciones-csv-resultado-paginador",
   );
@@ -208,6 +210,10 @@
   const resultadoPaginaTexto = document.getElementById(
     "suscripciones-csv-resultado-pagina",
   );
+  const resultadoSalto = document.getElementById(
+    "suscripciones-csv-resultado-salto",
+  );
+  const resultadoIr = document.getElementById("suscripciones-csv-resultado-ir");
   const dialogo = document.getElementById("dialogo-enlaces-organizacion");
   const dialogoResumen = document.getElementById(
     "dialogo-enlaces-organizacion-resumen",
@@ -245,6 +251,10 @@
   const dialogoPaginaTexto = document.getElementById(
     "dialogo-enlaces-organizacion-pagina",
   );
+  const dialogoSalto = document.getElementById(
+    "dialogo-enlaces-organizacion-salto",
+  );
+  const dialogoIr = document.getElementById("dialogo-enlaces-organizacion-ir");
   const dialogoDescargar = document.getElementById(
     "dialogo-enlaces-organizacion-descargar",
   );
@@ -457,8 +467,15 @@
     textoNodo,
     pagina,
     totalPaginas,
+    campoSalto = null,
+    botonIr = null,
   ) {
     if (!contenedor) return;
+    if (campoSalto) {
+      campoSalto.max = String(totalPaginas);
+      campoSalto.value = String(pagina);
+    }
+    if (botonIr) botonIr.disabled = totalPaginas <= 1;
     if (totalPaginas <= 1) {
       contenedor.hidden = true;
       return;
@@ -472,6 +489,25 @@
     }
     if (btnAnt) btnAnt.disabled = pagina <= 1;
     if (btnSig) btnSig.disabled = pagina >= totalPaginas;
+  }
+
+  function conectarSaltoLocal(campo, boton, obtenerPaginas, ir) {
+    if (!campo || !boton) return;
+    const intentar = () => {
+      const paginas = Math.max(1, Number(obtenerPaginas()) || 1);
+      const bruto = Number(campo.value);
+      const valor = Number.isFinite(bruto)
+        ? Math.min(Math.max(1, Math.trunc(bruto)), paginas)
+        : 1;
+      campo.value = String(valor);
+      ir(valor);
+    };
+    boton.addEventListener("click", intentar);
+    campo.addEventListener("keydown", (evento) => {
+      if (evento.key !== "Enter") return;
+      evento.preventDefault();
+      intentar();
+    });
   }
 
   function filasPreviewFiltradas() {
@@ -504,6 +540,8 @@
       vistaPaginaTexto,
       previewPagina,
       totalPaginas,
+      vistaSalto,
+      vistaIr,
     );
   }
 
@@ -761,6 +799,8 @@
       resultadoPaginaTexto,
       resultadoPagina,
       totalPaginas,
+      resultadoSalto,
+      resultadoIr,
     );
   }
 
@@ -843,6 +883,26 @@
       }
     });
   }
+  conectarSaltoLocal(
+    vistaSalto,
+    vistaIr,
+    () => Math.ceil(filasPreviewFiltradas().length / CSV_FILAS_POR_PAGINA),
+    (pagina) => {
+      if (pagina === previewPagina) return;
+      previewPagina = pagina;
+      pintarPaginaPreview();
+    },
+  );
+  conectarSaltoLocal(
+    resultadoSalto,
+    resultadoIr,
+    () => Math.ceil(resultadoEnlaces.length / CSV_FILAS_POR_PAGINA),
+    (pagina) => {
+      if (pagina === resultadoPagina) return;
+      resultadoPagina = pagina;
+      pintarPaginaResultado();
+    },
+  );
 
   if (form && selectOrg && inputFile && btnPreview && btnConfirm) {
     [selectOrg, inputFile, checkExentos].forEach((campo) => {
@@ -1102,6 +1162,8 @@
       dialogoPaginaTexto,
       enlacesPagina,
       enlacesTotalPaginas,
+      dialogoSalto,
+      dialogoIr,
     );
   }
 
@@ -1173,6 +1235,17 @@
       });
     });
   }
+  conectarSaltoLocal(
+    dialogoSalto,
+    dialogoIr,
+    () => enlacesTotalPaginas,
+    (pagina) => {
+      if (!enlacesOrgId || pagina === enlacesPagina) return;
+      void cargarEnlacesOrganizacion(enlacesOrgId, enlacesOrgNombre, {
+        pagina,
+      });
+    },
+  );
 
   document.addEventListener("click", async (evento) => {
     const origenEvento =

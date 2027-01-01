@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block title %}{{ t('cuentas.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set perfil = perfil_de_usuario(user if user is defined else None) %}
@@ -138,13 +139,7 @@
   <p class="hint">{{ t('cuentas.sin_coincidencias') }}</p>
   {% endif %}
   </div>
-  {% if pager_u.anterior or pager_u.siguiente %}
-  <p class="paginador">
-    {% if pager_u.anterior %}<a class="small" href="{{ pager_u.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_u.pagina) }}</span>
-    {% if pager_u.siguiente %}<a class="small" href="{{ pager_u.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {{ paginador_bloque(pager_u, t('cuentas.paginacion_aria')) }}
   <p class="hint">{{ t('cuentas.ayuda_tabla') }}</p>
 </section>
 

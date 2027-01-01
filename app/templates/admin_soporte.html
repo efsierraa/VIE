@@ -5,6 +5,19 @@
 <p class="hint">{{ t('admin_soporte.ayuda') }}</p>
 <p id="admin-soporte-estado" class="hint" role="status" aria-live="polite">{{ t('admin_soporte.cargando') }}</p>
 <div id="admin-soporte-lista" aria-label="{{ t('admin_soporte.lista_aria') }}"></div>
+<nav class="paginador" id="admin-soporte-paginador" aria-label="{{ t('admin_soporte.paginacion_aria') }}" hidden>
+  <div class="paginador-controles">
+    <button type="button" class="small" id="admin-soporte-anterior">{{ t('comun.anterior') }}</button>
+    <span id="admin-soporte-pagina" class="paginador-estado"></span>
+    <button type="button" class="small" id="admin-soporte-siguiente">{{ t('comun.siguiente') }}</button>
+  </div>
+  <div class="paginador-salto">
+    <label class="paginador-salto-label">{{ t('comun.ir_a_pagina') }}
+      <input type="number" min="1" step="1" inputmode="numeric" id="admin-soporte-salto" aria-label="{{ t('comun.ir_a_pagina') }}">
+    </label>
+    <button type="button" class="small" id="admin-soporte-ir">{{ t('comun.ir') }}</button>
+  </div>
+</nav>
 {% endblock %}
 
 {% block scripts %}

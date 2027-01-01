@@ -1272,6 +1272,14 @@ function pintarUsuariosUso(datos, filtros) {
   if (paginador) paginador.hidden = total === 0;
   if (botonAnterior) botonAnterior.disabled = pagina <= 1;
   if (botonSiguiente) botonSiguiente.disabled = pagina >= paginas;
+  const campoPagina = document.getElementById("asistente-uso-usuarios-salto");
+  const botonIr = document.getElementById("asistente-uso-usuarios-ir");
+  if (campoPagina) {
+    campoPagina.max = String(paginas);
+    campoPagina.value = String(pagina);
+    campoPagina.disabled = paginas <= 1;
+  }
+  if (botonIr) botonIr.disabled = paginas <= 1;
   const info = document.getElementById("asistente-uso-usuarios-pagina");
   if (info) {
     info.textContent = window.tSeguro("plataforma.uso_pagina_info", {
@@ -2770,6 +2778,33 @@ function enlazarEventosUso() {
       if (pagina >= paginas) return;
       tarjetaUso.dataset.pagina = String(pagina + 1);
       cargarUsuariosUso();
+    });
+  }
+  const campoPaginaUsuarios = document.getElementById(
+    "asistente-uso-usuarios-salto",
+  );
+  const botonIrUsuarios = document.getElementById("asistente-uso-usuarios-ir");
+  const irAPaginaUsuarios = () => {
+    if (!campoPaginaUsuarios) return;
+    const paginas = Math.max(1, numeroUso(tarjetaUso.dataset.paginas) ?? 1);
+    const bruto = Number(campoPaginaUsuarios.value);
+    const destino = Number.isFinite(bruto)
+      ? Math.min(Math.max(1, Math.trunc(bruto)), paginas)
+      : 1;
+    campoPaginaUsuarios.value = String(destino);
+    const actual = Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1);
+    if (destino === actual) return;
+    tarjetaUso.dataset.pagina = String(destino);
+    cargarUsuariosUso();
+  };
+  if (botonIrUsuarios) {
+    botonIrUsuarios.addEventListener("click", irAPaginaUsuarios);
+  }
+  if (campoPaginaUsuarios) {
+    campoPaginaUsuarios.addEventListener("keydown", (evento) => {
+      if (evento.key !== "Enter") return;
+      evento.preventDefault();
+      irAPaginaUsuarios();
     });
   }
 

@@ -120,7 +120,7 @@ En `/guarda` el guarda elige el modo **Entrada** o **Salida** y usa el lector US
 - **Lector USB:** lee pases de visita y reclamos de paquete; reconoce código corto, código de barras con marca de tiempo y el token QR. Si la cámara está abierta, se detiene al recibir la lectura.
 - **Cámara:** al leer un código válido se cierra y el resultado queda a la vista. Si el servidor rechaza el código (4xx), la cámara se cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la deja abierta para reintentar.
 
-Las visitas activas (`pendiente` y `dentro`) se consultan en `/guarda` con buscador y paginación.
+Las visitas activas (`pendiente` y `dentro`) se consultan en `/guarda` con buscador y paginación. La lista muestra el total de resultados, «Página X de Y» y salto directo, y vuelve a su sección al cambiar de página.
 
 ![Pantalla /guarda para escanear pases de visita con lector USB o cámara, elegir Entrada o Salida y ver visitas activas.](guarda-visitas-es.webp)
 
@@ -149,6 +149,8 @@ El guarda registra ingresos manuales desde `/guarda`:
 *Ejemplo de la app: Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.*
 
 ## Administración e historial
+
+Las listas de **Ingresos** y **Control de ediciones** muestran el total de resultados, «Página X de Y» y salto directo; al cambiar de página conservan los filtros y vuelven a su sección.
 
 En `/admin/historial` → **Ingresos**, administración filtra por fecha, estado, texto o torre y exporta a Excel. Puede:
 

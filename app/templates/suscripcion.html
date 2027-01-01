@@ -267,7 +267,7 @@
   <p class="hint">{{ t('suscripcion.organizacion.sin_coincidencias') }}</p>
   {% endif %}
   {% if pager_organizacion is defined and pager_organizacion %}
-  {{ paginador_bloque(pager_organizacion, t('suscripcion.organizacion.paginacion_aria'), 'plan-organizacion') }}
+  {{ paginador_bloque(pager_organizacion, t('suscripcion.organizacion.paginacion_aria'), 'plan-organizacion', true) }}
   {% endif %}
   {% endif %}
 </section>

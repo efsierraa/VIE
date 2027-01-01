@@ -55,6 +55,8 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
 | **Asistente de soporte** | Responder dudas de uso solo con la wiki, con voz, fotos opcionales, referencias, límite diario y borrador para Soporte |
 
+Las listas largas de la app (administración, asistente, portería, residente, piscina y plataforma) muestran el total de resultados, «Página X de Y» y un salto directo a la página; al cambiar de página se conservan los filtros y, cuando la vista se recarga, vuelve a la sección de la lista.
+
 En el celular, las páginas se organizan con una barra de navegación inferior.
 
 ## Suscripciones y landing

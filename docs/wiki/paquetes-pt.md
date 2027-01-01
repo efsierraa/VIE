@@ -48,6 +48,8 @@ flowchart TD
 
 ## Recebimento na portaria
 
+As listas de pendentes, disputas abertas e entregues do dia paginam no servidor: mostram o total de resultados, «Página X de Y» e um salto direto, preservam os filtros e voltam para a seção da lista ao mudar de página.
+
 Em `/guarda/paquetes`, o cartão **Escanear código** permite ler a **Guia da encomenda** com o leitor USB ou a câmera, ou digitar o número da guia. A guia é opcional; se o código ultrapassar 40 caracteres, o cartão avisa e não grava a guia truncada. Com a **Estabilização por rajada** ativa (ativada por padrão em **Configuração de câmera**), cada tentativa da câmera usa uma rajada curta de quadros alinhados para ler códigos e QR. Depois de ler a guia aparecem **Registrar encomenda** e **Entregar encomenda**; **Continuar** fica oculto enquanto essas ações estão visíveis.
 
 1. **Registrar encomenda:** adiciona a foto (no desktop, **Tirar foto** abre a câmera em um diálogo com pré-visualização; no celular usa a câmera nativa; também é possível escolher um arquivo; é comprimida no navegador). No desktop o diálogo pede a câmera escolhida em **Configuração de câmera** e, se não estiver disponível, usa a automática, avisa e conserva a preferência; no celular o seletor nativo não aceita `deviceId`. Atribui ao morador e envia o formulário. A busca de morador usa pelo menos dois caracteres por termos-chave sobre nome, sobrenome, usuário, **torre**, **apartamento** ou destino (`Bloco 4`, `Bloco 4 1005`, `4-1005`, `4.1005` ou o rótulo configurado; `T4 1005` e `T4.1005` continuam aceitos); o rótulo sozinho ou um fragmento dele não lista todos os moradores. Sem guia você também pode registrar a encomenda.

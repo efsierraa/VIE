@@ -8,6 +8,8 @@ A conta de morador entra por `/login` com o código do condomínio e seu usuári
 
 ## Visitas
 
+As listas **Minhas visitas** e **Minhas encomendas** paginam de 25 em 25: mostram o total de resultados, «Página X de Y» e um salto direto para a página; ao mudar de página voltam para a seção da lista.
+
 1. Em **Nova visita** escreva nomes e sobrenomes do visitante separados, o assunto, o **papel do visitante**, a identificação (opcional) e o contato: celular móvel com WhatsApp ou **e-mail**. Quando escolher **Entregador ou mensageiro**, a tela marca **Celular (WhatsApp)** e **E-mail do visitante** como **Opcional** e muda a ajuda de cada campo; os dois podem ficar vazios para você baixar a imagem do passe e enviá-la pelo chat do app de entrega (como Rappi). Nos demais papéis continua obrigatório ao menos um celular com WhatsApp ou um e-mail.
 2. Escolha a vigência: de 1 a 24 horas (ao escolher **Entregador ou mensageiro** sem alterar a vigência, a tela sugere `2` horas), ou uma visita estendida de 2 a 30 dias para família de visita ou reformas.
 3. Ao salvar você recebe o passe com um QR ou código de barras (a imagem PNG inclui código curto, destino e validade local, sem dados pessoais), um código curto de 6 caracteres e as ações de envio. Se informou e-mail e o canal de e-mail do condomínio está ativo, o aplicativo enfileira o envio por SMTP em segundo plano; você verá o estado (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, se o cupo foi atingido ao criar, `limitado`). **Programado** significa enfileirado, não entrega confirmada.

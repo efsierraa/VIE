@@ -71,7 +71,8 @@ La recherche de **À la piscine maintenant** travaille par groupe : si un membre
 
 - **Termes clés :** chaque mot doit correspondre au nom (adulte résident, enfant, invité ou hôte), à l’utilisateur, à la tour, à l’appartement ou à la destination composée avec l’étiquette configurée. Accepte l’étiquette avec la tour (`Bloc 4`), la tour ou l’appartement (`1005`, `101-A`) et les destinations `Bloc 4 1005`, `4-1005` ou `4.1005` ; au moins 2 caractères sont requis. Les formats hérités `T4 1005` et `T4.1005` restent acceptés. L’étiquette seule (`Bloc`) ou un fragment de celle-ci ne liste pas tous les résidents ; combinez-la avec la tour ou l’appartement. Si l’immeuble n’utilise pas de tours, on recherche par appartement (`101`, `101-A`) ou par nom.
 - **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident, de l’enfant, de l’invité ou de l’hôte.
-- La pagination conserve le texte recherché.
+- La pagination conserve le texte recherché et revient à la section **À la piscine maintenant** au changement de page.
+- **Entrées d’aujourd’hui** affiche le total des résultats, « Page X sur Y » et un saut direct à la page ; le changement de page revient à sa section.
 
 ![Écran /piscina avec les groupes actuellement à la piscine, la recherche et le bouton Sortir avec ses enfants.](piscina-ahora-fr.webp)
 

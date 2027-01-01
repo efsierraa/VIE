@@ -360,26 +360,53 @@ def test_paginacion_y_export_conservan_el_filtro(client, metricas_dashboard):
     import openpyxl
     from io import BytesIO
 
-    login(client, "admin1")
-    hoy = _hoy_del_dashboard(client)
-    page = client.get(
-        f"/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1&fecha={hoy}&pagina_p=2"
-    )
-    assert page.status_code == 200
-    match = re.search(r'href="(/admin/historial\?[^"]*pagina_p=1)"', page.text)
-    assert match, "la página 2 no ofrece enlace a la anterior"
-    filtros = parse_qs(urlparse(unescape(match.group(1))).query)
-    assert filtros["tipo"] == ["paquetes"]
-    assert filtros["fecha"] == [hoy]
-    assert filtros["estado"] == ["en_porteria"]
-    assert filtros["tercero"] == ["1"]
+    extra_uuids = []
+    with SessionLocal() as db:
+        residente = db.query(User).filter(User.username == "residente1").one()
+        for i in range(55):
+            extra = Package(
+                conjunto_id=residente.conjunto_id,
+                uuid=str(uuid_mod.uuid4()),
+                resident_id=residente.id,
+                description=f"{metricas_dashboard['paquete_tercero']} lote {i:02d}",
+                status="en_porteria",
+                tercero=True,
+                tower="1",
+                apartment="101",
+            )
+            db.add(extra)
+            extra_uuids.append(extra.uuid)
+        db.commit()
+    try:
+        login(client, "admin1")
+        hoy = _hoy_del_dashboard(client)
+        page = client.get(
+            f"/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1&fecha={hoy}&pagina_p=2"
+        )
+        assert page.status_code == 200
+        match = re.search(
+            r'href="(/admin/historial\?[^"]*pagina_p=1[^"]*#historial-paquetes-titulo)"',
+            page.text,
+        )
+        assert match, "la página 2 no ofrece enlace a la anterior con su ancla"
+        filtros = parse_qs(urlparse(unescape(match.group(1))).query)
+        assert filtros["tipo"] == ["paquetes"]
+        assert filtros["fecha"] == [hoy]
+        assert filtros["estado"] == ["en_porteria"]
+        assert filtros["tercero"] == ["1"]
 
-    r = client.get(f"/admin/exportar?paquetes=1&tercero=1&desde={hoy}&hasta={hoy}")
-    assert r.status_code == 200
-    hoja = openpyxl.load_workbook(BytesIO(r.content))["Paquetes"]
-    descripciones = [fila[7].value or "" for fila in hoja.iter_rows(min_row=2)]
-    assert any(metricas_dashboard["paquete_tercero"] in d for d in descripciones)
-    assert not any(metricas_dashboard["paquete_porteria"] in d for d in descripciones)
+        r = client.get(f"/admin/exportar?paquetes=1&tercero=1&desde={hoy}&hasta={hoy}")
+        assert r.status_code == 200
+        hoja = openpyxl.load_workbook(BytesIO(r.content))["Paquetes"]
+        descripciones = [fila[7].value or "" for fila in hoja.iter_rows(min_row=2)]
+        assert any(metricas_dashboard["paquete_tercero"] in d for d in descripciones)
+        assert not any(metricas_dashboard["paquete_porteria"] in d for d in descripciones)
+    finally:
+        with SessionLocal() as db:
+            db.query(Package).filter(Package.uuid.in_(extra_uuids)).delete(
+                synchronize_session=False
+            )
+            db.commit()
 
 
 def test_export_por_seleccion(client):

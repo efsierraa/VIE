@@ -692,17 +692,29 @@ def _pagina(valor: str) -> int:
         return 1
 
 
-def paginar(query, pagina: int, por: int):
-    """Slice de resultados sin COUNT: pide por+1 filas para saber si hay siguiente."""
-    items = query.offset((pagina - 1) * por).limit(por + 1).all()
-    return items[:por], pagina > 1, len(items) > por
+def _total_paginas(total: int, por: int) -> int:
+    return max(1, math.ceil(total / por)) if total else 1
 
 
-def paginar_lista(items: list, pagina: int, por: int):
-    """Paginación en memoria con la misma semántica que `paginar`."""
-    pagina = max(pagina, 1)
+def paginar_query_total(query, pagina: int, por: int):
+    """Página en SQL con total y página acotada a la última válida (#488).
+
+    El COUNT quita el ORDER BY y el offset/limit conserva el orden original.
+    """
+    total = query.order_by(None).count()
+    total_paginas = _total_paginas(total, por)
+    pagina = min(max(pagina, 1), total_paginas)
+    items = query.offset((pagina - 1) * por).limit(por).all() if total else []
+    return items, pagina, total, total_paginas
+
+
+def paginar_lista_total(items: list, pagina: int, por: int):
+    """Paginación en memoria con total y página acotada a la última válida."""
+    total = len(items)
+    total_paginas = _total_paginas(total, por)
+    pagina = min(max(pagina, 1), total_paginas)
     inicio = (pagina - 1) * por
-    return items[inicio : inicio + por], pagina > 1, len(items) > inicio + por
+    return items[inicio : inicio + por], pagina, total, total_paginas
 
 
 def _usuarios_por_ids(
@@ -3782,16 +3794,29 @@ def plataforma_organizacion_page(
 @router.get("/developer", response_class=HTMLResponse)
 def developer_page(
     request: Request,
+    pagina: str = "1",
     user: User = Depends(require_developer_page()),
     db: Session = Depends(get_db),
 ):
     """Laboratorio de captura del restaurador experimental (solo modo developer)."""
-    capturas = (
+    capturas_q = (
         db.query(DeveloperCapture)
         .filter(DeveloperCapture.user_id == user.id)
         .order_by(DeveloperCapture.created_at.desc(), DeveloperCapture.id.desc())
-        .limit(30)
-        .all()
+    )
+    capturas, capturas_pag, capturas_total, capturas_pags = paginar_query_total(
+        capturas_q, _pagina(pagina), 30
+    )
+    pager_capturas = pager(
+        capturas_pag,
+        capturas_pag > 1,
+        capturas_pag < capturas_pags,
+        "/developer",
+        {},
+        "pagina",
+        total_paginas=capturas_pags,
+        total_items=capturas_total,
+        ancla="capturas",
     )
     return templates.TemplateResponse(
         request,
@@ -3800,6 +3825,7 @@ def developer_page(
             "user": user,
             "tabs": _nav_con_disputas(db, user, None),
             "capturas": capturas,
+            "pager_capturas": pager_capturas,
             "email_developer": modo_developer.email_desarrolladores(),
             "max_video_mb": modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
             "max_duracion_s": modo_developer.MAX_DURACION_MS // 1000,
@@ -4364,14 +4390,14 @@ def residente_page(
     pagina_p: str = "1",
     db: Session = Depends(get_db),
 ):
-    visits, v_ant, v_sig = paginar(
+    visits, v_pag, v_total, v_pags = paginar_query_total(
         db.query(Visit)
         .filter(Visit.conjunto_id == user.conjunto_id, Visit.resident_id == user.id)
         .order_by(Visit.id.desc()),
         _pagina(pagina_v),
         25,
     )
-    pkgs, p_ant, p_sig = paginar(
+    pkgs, p_pag, p_total, p_pags = paginar_query_total(
         db.query(Package)
         .filter(Package.conjunto_id == user.conjunto_id, Package.resident_id == user.id)
         .order_by(Package.id.desc()),
@@ -4456,8 +4482,28 @@ def residente_page(
             ),
             "pendientes": pendientes,
             "aviso": aviso,
-            "pager_v": pager(_pagina(pagina_v), v_ant, v_sig, "/residente", {}, "pagina_v"),
-            "pager_p": pager(_pagina(pagina_p), p_ant, p_sig, "/residente", {}, "pagina_p"),
+            "pager_v": pager(
+                v_pag,
+                v_pag > 1,
+                v_pag < v_pags,
+                "/residente",
+                {},
+                "pagina_v",
+                total_paginas=v_pags,
+                total_items=v_total,
+                ancla="mis-visitas-titulo",
+            ),
+            "pager_p": pager(
+                p_pag,
+                p_pag > 1,
+                p_pag < p_pags,
+                "/residente",
+                {},
+                "pagina_p",
+                total_paginas=p_pags,
+                total_items=p_total,
+                ancla="mis-paquetes-titulo",
+            ),
             "tabs": [],
         },
     )
@@ -4478,7 +4524,7 @@ def guarda_page(
     zona = _zona_de_usuario(user)
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
     start_utc, _ = day_window_utc(today_local, zona)
-    ingresos, h_ant, h_sig = paginar(
+    ingresos, h_pag, h_total, h_pags = paginar_query_total(
         db.query(Visit)
         .filter(
             Visit.conjunto_id == user.conjunto_id,
@@ -4500,9 +4546,11 @@ def guarda_page(
     if q_a:
         candidatas = activas_q.order_by(Visit.entry_at.desc()).all()
         filtradas = [v for v in candidatas if pii.contiene_token(v.visitor_name, q_a)]
-        activas, a_ant, a_sig = paginar_lista(filtradas, _pagina(pagina_a), 25)
+        activas, a_pag, a_total, a_pags = paginar_lista_total(
+            filtradas, _pagina(pagina_a), 25
+        )
     else:
-        activas, a_ant, a_sig = paginar(
+        activas, a_pag, a_total, a_pags = paginar_query_total(
             activas_q.order_by(Visit.entry_at.desc()), _pagina(pagina_a), 25
         )
 
@@ -4522,8 +4570,28 @@ def guarda_page(
             "f_q_activas": q_activas,
             "editables": {v.uuid for v in list(ingresos) + list(activas) if editable_visita(v, user.id)},
             "editados": editados_en(db, {v.uuid for v in list(ingresos) + list(activas)}, user.conjunto_id),
-            "pager_h": pager(_pagina(pagina_h), h_ant, h_sig, "/guarda", {}, "pagina_h"),
-            "pager_a": pager(_pagina(pagina_a), a_ant, a_sig, "/guarda", {"q_activas": q_a}, "pagina_a"),
+            "pager_h": pager(
+                h_pag,
+                h_pag > 1,
+                h_pag < h_pags,
+                "/guarda",
+                {"q_activas": q_a},
+                "pagina_h",
+                total_paginas=h_pags,
+                total_items=h_total,
+                ancla="guarda-ingresos-titulo",
+            ),
+            "pager_a": pager(
+                a_pag,
+                a_pag > 1,
+                a_pag < a_pags,
+                "/guarda",
+                {"q_activas": q_a},
+                "pagina_a",
+                total_paginas=a_pags,
+                total_items=a_total,
+                ancla="guarda-activas-titulo",
+            ),
             "tabs": nav_de("guarda", "ingresos"),
         },
     )
@@ -4560,12 +4628,12 @@ def guarda_paquetes_page(
     if guia_q:
         pend_query = pend_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
         ent_query = ent_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
-    pendientes, p_ant, p_sig = paginar(
+    pendientes, p_pag, p_total, p_pags = paginar_query_total(
         pend_query.order_by(Package.created_at.desc()),
         _pagina(pagina),
         50,
     )
-    entregados_hoy, e_ant, e_sig = paginar(
+    entregados_hoy, e_pag, e_total, e_pags = paginar_query_total(
         ent_query.order_by(Package.delivered_at.desc()),
         _pagina(pagina_e),
         50,
@@ -4577,7 +4645,7 @@ def guarda_paquetes_page(
     )
     if guia_q:
         disputas_q = disputas_q.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
-    disputas, d_ant, d_sig = paginar(
+    disputas, d_pag, d_total, d_pags = paginar_query_total(
         disputas_q.order_by(Package.delivered_at.desc()), _pagina(pagina_d), 50
     )
     todos = pendientes + entregados_hoy + disputas
@@ -4593,7 +4661,17 @@ def guarda_paquetes_page(
             "pendientes": pend_items,
             "entregados_hoy": ent_items,
             "disputas_guardia": disp_items,
-            "pager_d": pager(_pagina(pagina_d), d_ant, d_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_d"),
+            "pager_d": pager(
+                d_pag,
+                d_pag > 1,
+                d_pag < d_pags,
+                "/guarda/paquetes",
+                {"q": guia_q},
+                "pagina_d",
+                total_paginas=d_pags,
+                total_items=d_total,
+                ancla="disputas-abiertas",
+            ),
             "q": guia_q,
             "editables": {
                 i["p"].uuid
@@ -4605,8 +4683,28 @@ def guarda_paquetes_page(
                 {i["p"].uuid for i in pend_items + ent_items + disp_items},
                 user.conjunto_id,
             ),
-            "pager_p": pager(_pagina(pagina), p_ant, p_sig, "/guarda/paquetes", {"q": guia_q}, "pagina"),
-            "pager_e": pager(_pagina(pagina_e), e_ant, e_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_e"),
+            "pager_p": pager(
+                p_pag,
+                p_pag > 1,
+                p_pag < p_pags,
+                "/guarda/paquetes",
+                {"q": guia_q},
+                "pagina",
+                total_paginas=p_pags,
+                total_items=p_total,
+                ancla="pendientes",
+            ),
+            "pager_e": pager(
+                e_pag,
+                e_pag > 1,
+                e_pag < e_pags,
+                "/guarda/paquetes",
+                {"q": guia_q},
+                "pagina_e",
+                total_paginas=e_pags,
+                total_items=e_total,
+                ancla="entregados-hoy",
+            ),
             "tabs": nav_de("guarda", "paquetes"),
         },
     )
@@ -4723,14 +4821,14 @@ def piscina_page(
         "grupos": len(filtrados),
         "personas": sum(len(g["filas"]) for g in filtrados),
     }
-    grupos_pagina, a_ant, a_sig = paginar_lista(
+    grupos_pagina, a_pag, a_total, a_pags = paginar_lista_total(
         filtrados, _pagina(pagina_a), 25
     )
 
     zona = _zona_de_usuario(user)
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
     start_utc, _ = day_window_utc(today_local, zona)
-    hoy, h_ant, h_sig = paginar(
+    hoy, h_pag, h_total, h_pags = paginar_query_total(
         db.query(PoolAccess)
         .filter(PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.entry_at >= start_utc)
         .order_by(PoolAccess.entry_at.desc()),
@@ -4782,8 +4880,27 @@ def piscina_page(
             "etiquetas": etiquetas,
             "f_q": q,
             "ejemplo_destino": ejemplo_destino,
-            "pager_a": pager(_pagina(pagina_a), a_ant, a_sig, "/piscina", {"q": q}, "pagina_a"),
-            "pager_h": pager(_pagina(pagina_h), h_ant, h_sig, "/piscina", {}, "pagina_h"),
+            "pager_a": pager(
+                a_pag,
+                a_pag > 1,
+                a_pag < a_pags,
+                "/piscina",
+                {"q": q},
+                "pagina_a",
+                total_paginas=a_pags,
+                ancla="piscina-ahora",
+            ),
+            "pager_h": pager(
+                h_pag,
+                h_pag > 1,
+                h_pag < h_pags,
+                "/piscina",
+                {"q": q},
+                "pagina_h",
+                total_paginas=h_pags,
+                total_items=h_total,
+                ancla="piscina-hoy",
+            ),
             "tabs": nav_de("piscina", "piscina"),
         },
     )
@@ -5115,48 +5232,75 @@ def admin_asistente_page(
             datos_error = i18n.tr(
                 request, "asistente.config_almacenamiento_no_disponible"
             )
-    def _url_pagina(pagina_usuario=None, pagina_evento=None):
-        params = {
-            "desde": periodo["desde"],
-            "hasta": periodo["hasta"],
-        }
-        if pagina_usuario:
-            params["pagina_u"] = pagina_usuario
-        if pagina_evento:
-            params["pagina_e"] = pagina_evento
-        return "/admin/asistente?" + urlencode(params)
-
-    url_u_ant = url_u_sig = url_e_ant = url_e_sig = ""
+    if usuarios is not None:
+        paginas_u = _total_paginas(
+            usuarios.get("total", 0), max(1, usuarios.get("por_pagina", 15))
+        )
+        if usuarios.get("pagina", 1) > paginas_u:
+            usuarios = asistente_presupuesto.listar_usuarios(
+                db,
+                desde=periodo["desde"],
+                hasta=periodo["hasta"],
+                pagina=paginas_u,
+                por_pagina=15,
+                conjunto_id=cid,
+                clave_origen="propia",
+            )
+    if eventos is not None:
+        paginas_e = _total_paginas(
+            eventos.get("total", 0), max(1, eventos.get("por_pagina", 20))
+        )
+        if eventos.get("pagina", 1) > paginas_e:
+            eventos = asistente_presupuesto.listar_eventos(
+                db,
+                desde=periodo["desde"],
+                hasta=periodo["hasta"],
+                pagina=paginas_e,
+                por_pagina=20,
+                conjunto_id=cid,
+                clave_origen="propia",
+            )
+    pager_usuarios = None
+    pager_eventos = None
+    filtros_asistente = {"desde": periodo["desde"], "hasta": periodo["hasta"]}
     if usuarios is not None:
         total = usuarios.get("total", 0)
         por_pagina = max(1, usuarios.get("por_pagina", 15))
         pagina = usuarios.get("pagina", 1)
-        paginas = max(1, (total + por_pagina - 1) // por_pagina)
-        if pagina > 1:
-            url_u_ant = _url_pagina(
-                pagina_usuario=pagina - 1,
-                pagina_evento=eventos.get("pagina") if eventos else None,
-            )
-        if pagina < paginas:
-            url_u_sig = _url_pagina(
-                pagina_usuario=pagina + 1,
-                pagina_evento=eventos.get("pagina") if eventos else None,
-            )
+        total_paginas = _total_paginas(total, por_pagina)
+        filtros_u = dict(filtros_asistente)
+        if eventos is not None:
+            filtros_u["pagina_e"] = eventos.get("pagina")
+        pager_usuarios = pager(
+            pagina,
+            pagina > 1,
+            pagina < total_paginas,
+            "/admin/asistente",
+            filtros_u,
+            "pagina_u",
+            total_paginas=total_paginas,
+            total_items=total,
+            ancla="uso-usuarios",
+        )
     if eventos is not None:
         total = eventos.get("total", 0)
         por_pagina = max(1, eventos.get("por_pagina", 20))
         pagina = eventos.get("pagina", 1)
-        paginas = max(1, (total + por_pagina - 1) // por_pagina)
-        if pagina > 1:
-            url_e_ant = _url_pagina(
-                pagina_usuario=usuarios.get("pagina") if usuarios else None,
-                pagina_evento=pagina - 1,
-            )
-        if pagina < paginas:
-            url_e_sig = _url_pagina(
-                pagina_usuario=usuarios.get("pagina") if usuarios else None,
-                pagina_evento=pagina + 1,
-            )
+        total_paginas = _total_paginas(total, por_pagina)
+        filtros_e = dict(filtros_asistente)
+        if usuarios is not None:
+            filtros_e["pagina_u"] = usuarios.get("pagina")
+        pager_eventos = pager(
+            pagina,
+            pagina > 1,
+            pagina < total_paginas,
+            "/admin/asistente",
+            filtros_e,
+            "pagina_e",
+            total_paginas=total_paginas,
+            total_items=total,
+            ancla="eventos",
+        )
     return templates.TemplateResponse(
         request,
         "admin_asistente.html",
@@ -5173,10 +5317,8 @@ def admin_asistente_page(
             "periodo": periodo,
             "periodo_error": periodo_error,
             "datos_error": datos_error,
-            "url_u_ant": url_u_ant,
-            "url_u_sig": url_u_sig,
-            "url_e_ant": url_e_ant,
-            "url_e_sig": url_e_sig,
+            "pager_usuarios": pager_usuarios,
+            "pager_eventos": pager_eventos,
             "tabs": nav_de("admin", "asistente"),
             "max_api_key": asistente_soporte.MAX_API_KEY,
             "max_presupuesto_tokens": asistente_presupuesto.MAX_PRESUPUESTO_TOKENS,
@@ -5231,7 +5373,6 @@ def admin_disputas_page(
     corte_resueltas = _fecha_naive(ahora) - timedelta(days=int(f_dias))
     por_pagina = 25
     pagina_num = _pagina(pagina)
-    inicio = (pagina_num - 1) * por_pagina
     # Sin filtros de PII la consulta pagina y cuenta en SQL; con búsqueda,
     # torre o apartamento se filtra en memoria porque esas columnas están
     # cifradas o hasheadas en la base.
@@ -5279,6 +5420,9 @@ def admin_disputas_page(
             seleccion = resueltas
         seleccion = _ordenar_disputas(seleccion, f_estado, f_orden)
         total = len(seleccion)
+        total_paginas = _total_paginas(total, por_pagina)
+        pagina_num = min(pagina_num, total_paginas)
+        inicio = (pagina_num - 1) * por_pagina
         pagina_pkgs = seleccion[inicio : inicio + por_pagina]
         if pagina_pkgs:
             cid_disp = exigir_conjunto(user)
@@ -5303,13 +5447,18 @@ def admin_disputas_page(
         conteos = _conteos_disputas_sql(db, base, corte_resueltas)
         # f_estado está validado a las cuatro claves de conteos.
         total = conteos[f_estado]
+        total_paginas = _total_paginas(total, por_pagina)
+        pagina_num = min(pagina_num, total_paginas)
         consulta = _ordenar_query_disputas(
             base.filter(_condicion_estado_disputa(f_estado, corte_resueltas)),
             f_estado,
             f_orden,
         )
-        # El paginador usa el total ya contado; el flag de paginar() no se usa.
-        pagina_pkgs, _, _ = paginar(consulta, pagina_num, por_pagina)
+        pagina_pkgs = (
+            consulta.offset((pagina_num - 1) * por_pagina).limit(por_pagina).all()
+            if total
+            else []
+        )
     cid_disputas = exigir_conjunto(user)
     contexto = (
         contexto_paquetes(db, pagina_pkgs, cid_disputas) if pagina_pkgs else None
@@ -5325,7 +5474,7 @@ def admin_disputas_page(
     pager_disputas = pager(
         pagina_num,
         pagina_num > 1,
-        inicio + por_pagina < total,
+        pagina_num < total_paginas,
         "/admin/disputas",
         {
             "estado": f_estado,
@@ -5338,6 +5487,8 @@ def admin_disputas_page(
             "dias": f_dias if f_estado == "resuelta" else "",
         },
         "pagina",
+        total_paginas=total_paginas,
+        ancla="disputas-lista",
     )
     resumen = {
         "abiertas": conteos["abierta"],
@@ -5621,8 +5772,7 @@ def admin_cuentas_page(
     todos.sort(
         key=lambda u: (u.role or "", pii.normalizar_busqueda(u.username))
     )
-    total = len(todos)
-    users, u_ant, u_sig = paginar_lista(todos, _pagina(pagina), 50)
+    users, u_pag, total, u_pags = paginar_lista_total(todos, _pagina(pagina), 50)
     ids = [u.id for u in users]
     invitaciones = (
         {i.user_id: i for i in db.query(Invitation).filter(Invitation.user_id.in_(ids)).all()}
@@ -5641,7 +5791,16 @@ def admin_cuentas_page(
             "f_rol": rol,
             "f_estado": estado,
             "total": total,
-            "pager_u": pager(_pagina(pagina), u_ant, u_sig, "/admin/cuentas", {"q": q, "rol": rol, "estado": estado}, "pagina"),
+            "pager_u": pager(
+                u_pag,
+                u_pag > 1,
+                u_pag < u_pags,
+                "/admin/cuentas",
+                {"q": q, "rol": rol, "estado": estado},
+                "pagina",
+                total_paginas=u_pags,
+                ancla="cuentas",
+            ),
             "tabs": _nav_con_disputas(db, user, "cuentas"),
         },
     )
@@ -5754,15 +5913,27 @@ def admin_historial_page(
                     for v in candidatas
                     if (v.apartment or "").upper() == apto.upper()
                 ]
-            visits, v_ant, v_sig = paginar_lista(
+            visits, v_pag, v_total, v_pags = paginar_lista_total(
                 candidatas, _pagina(pagina_v), 50
             )
         else:
-            visits, v_ant, v_sig = paginar(query, _pagina(pagina_v), 50)
+            visits, v_pag, v_total, v_pags = paginar_query_total(
+                query, _pagina(pagina_v), 50
+            )
         params_ingresos = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
         if cfg["usa_torre"]:
             params_ingresos["torre"] = torre
-        pager_ingresos = pager(_pagina(pagina_v), v_ant, v_sig, "/admin/historial", params_ingresos, "pagina_v")
+        pager_ingresos = pager(
+            v_pag,
+            v_pag > 1,
+            v_pag < v_pags,
+            "/admin/historial",
+            params_ingresos,
+            "pagina_v",
+            total_paginas=v_pags,
+            total_items=v_total,
+            ancla="historial-ingresos-titulo",
+        )
 
     pkgs = []
     pager_paquetes = pager(1, False, False, "/admin/historial", {}, "pagina_p")
@@ -5813,15 +5984,27 @@ def admin_historial_page(
                     for p in candidatos
                     if (p.apartment or "").upper() == apto.upper()
                 ]
-            pkgs, p_ant, p_sig = paginar_lista(
+            pkgs, p_pag, p_total, p_pags = paginar_lista_total(
                 candidatos, _pagina(pagina_p), 50
             )
         else:
-            pkgs, p_ant, p_sig = paginar(query, _pagina(pagina_p), 50)
+            pkgs, p_pag, p_total, p_pags = paginar_query_total(
+                query, _pagina(pagina_p), 50
+            )
         params_paquetes = {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "apto": apto}
         if cfg["usa_torre"]:
             params_paquetes["torre"] = torre
-        pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", params_paquetes, "pagina_p")
+        pager_paquetes = pager(
+            p_pag,
+            p_pag > 1,
+            p_pag < p_pags,
+            "/admin/historial",
+            params_paquetes,
+            "pagina_p",
+            total_paginas=p_pags,
+            total_items=p_total,
+            ancla="historial-paquetes-titulo",
+        )
 
     paquetes_hist = paquetes_con_nombres(db, pkgs, cid_hist, historial=True) if pkgs else []
     fotos_documento = fotos_documento_presentes(
@@ -5878,22 +6061,30 @@ def admin_historial_page(
                         return coincide(normalizar_campos(campos), tokens_q)
 
                     candidatas = [f for f in candidatas if _fila_coincide(f)]
-            filas_piscina, s_ant, s_sig = paginar_lista(
+            filas_piscina, s_pag, s_total, s_pags = paginar_lista_total(
                 candidatas, _pagina(pagina_s), 50
             )
         else:
-            filas_piscina, s_ant, s_sig = paginar(
+            filas_piscina, s_pag, s_total, s_pags = paginar_query_total(
                 query, _pagina(pagina_s), 50
             )
         params_piscina = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
         if cfg["usa_torre"]:
             params_piscina["torre"] = torre
         pager_piscina = pager(
-            _pagina(pagina_s), s_ant, s_sig, "/admin/historial", params_piscina, "pagina_s",
+            s_pag,
+            s_pag > 1,
+            s_pag < s_pags,
+            "/admin/historial",
+            params_piscina,
+            "pagina_s",
+            total_paginas=s_pags,
+            total_items=s_total,
+            ancla="historial-piscina-titulo",
         )
 
     # Control de ediciones: qué cambió, quién y cuándo
-    logs, ed_ant, ed_sig = paginar(
+    logs, ed_pag, ed_total, ed_pags = paginar_query_total(
         db.query(EditLog)
         .options(joinedload(EditLog.editor))
         .filter(EditLog.conjunto_id == cid_hist)
@@ -5901,7 +6092,27 @@ def admin_historial_page(
         _pagina(pagina_ed),
         25,
     )
-    pager_ed = pager(_pagina(pagina_ed), ed_ant, ed_sig, "/admin/historial", {"tipo": tipo}, "pagina_ed")
+    params_ed = {
+        "tipo": tipo,
+        "fecha": fecha,
+        "estado": estado,
+        "tercero": tercero,
+        "q": q,
+        "apto": apto,
+    }
+    if cfg["usa_torre"]:
+        params_ed["torre"] = torre
+    pager_ed = pager(
+        ed_pag,
+        ed_pag > 1,
+        ed_pag < ed_pags,
+        "/admin/historial",
+        params_ed,
+        "pagina_ed",
+        total_paginas=ed_pags,
+        total_items=ed_total,
+        ancla="historial-ediciones-titulo",
+    )
     l_uuids = {l.entity_uuid for l in logs}
     v_map = (
         {

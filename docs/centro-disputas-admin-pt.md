@@ -57,7 +57,7 @@ Os filtros são aplicados no servidor e ficam na URL:
   padrão é a data de resolução, da mais recente para a mais antiga.
 - **Limpar filtros** volta à lista de abertas sem busca.
 
-A paginação conserva todos os filtros nos seus links.
+A paginação preserva todos os filtros nos seus links e mostra o total de casos já visível, «Página X de Y», salto direto e âncora para a lista; um número de página fora do intervalo é ajustado para a última página válida.
 
 ## Cartões de caso
 

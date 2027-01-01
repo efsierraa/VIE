@@ -263,16 +263,102 @@
     return articulo;
   }
 
-  function pintarReportes(reportes) {
+  const REPORTES_POR_PAGINA = 20;
+  let reportesTodos = [];
+  let paginaReportes = 1;
+  const paginador = document.getElementById("admin-soporte-paginador");
+  const botonAnterior = document.getElementById("admin-soporte-anterior");
+  const botonSiguiente = document.getElementById("admin-soporte-siguiente");
+  const paginaTexto = document.getElementById("admin-soporte-pagina");
+  const campoSalto = document.getElementById("admin-soporte-salto");
+  const botonIr = document.getElementById("admin-soporte-ir");
+
+  function pintarPaginaReportes() {
+    const paginas = Math.max(
+      1,
+      Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA),
+    );
+    paginaReportes = Math.min(Math.max(1, paginaReportes), paginas);
     lista.textContent = "";
-    if (!reportes.length) {
+    if (!reportesTodos.length) {
       const vacio = document.createElement("p");
       vacio.className = "hint";
       vacio.textContent = window.tSeguro("js.soporte.sin_reportes");
       lista.append(vacio);
-      return;
+    } else {
+      const inicio = (paginaReportes - 1) * REPORTES_POR_PAGINA;
+      for (const reporte of reportesTodos.slice(
+        inicio,
+        inicio + REPORTES_POR_PAGINA,
+      )) {
+        lista.append(crearReporte(reporte));
+      }
     }
-    reportes.forEach((reporte) => lista.append(crearReporte(reporte)));
+    if (!paginador) return;
+    paginador.hidden = paginas <= 1;
+    if (paginaTexto) {
+      paginaTexto.textContent = window.tSeguro("comun.pagina_de", {
+        pagina: paginaReportes,
+        total: paginas,
+      });
+    }
+    if (botonAnterior) botonAnterior.disabled = paginaReportes <= 1;
+    if (botonSiguiente) botonSiguiente.disabled = paginaReportes >= paginas;
+    if (campoSalto) {
+      campoSalto.max = String(paginas);
+      campoSalto.value = String(paginaReportes);
+      campoSalto.disabled = paginas <= 1;
+    }
+    if (botonIr) botonIr.disabled = paginas <= 1;
+  }
+
+  function pintarReportes(reportes) {
+    reportesTodos = Array.isArray(reportes) ? reportes : [];
+    paginaReportes = 1;
+    pintarPaginaReportes();
+  }
+
+  function irAPaginaReportes() {
+    if (!campoSalto) return;
+    const paginas = Math.max(
+      1,
+      Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA),
+    );
+    const bruto = Number(campoSalto.value);
+    const destino = Number.isFinite(bruto)
+      ? Math.min(Math.max(1, Math.trunc(bruto)), paginas)
+      : 1;
+    campoSalto.value = String(destino);
+    if (destino === paginaReportes) return;
+    paginaReportes = destino;
+    pintarPaginaReportes();
+  }
+
+  if (botonAnterior) {
+    botonAnterior.addEventListener("click", () => {
+      if (paginaReportes <= 1) return;
+      paginaReportes -= 1;
+      pintarPaginaReportes();
+    });
+  }
+  if (botonSiguiente) {
+    botonSiguiente.addEventListener("click", () => {
+      const paginas = Math.max(
+        1,
+        Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA),
+      );
+      if (paginaReportes >= paginas) return;
+      paginaReportes += 1;
+      pintarPaginaReportes();
+    });
+  }
+  if (botonIr) botonIr.addEventListener("click", irAPaginaReportes);
+  if (campoSalto) {
+    campoSalto.addEventListener("keydown", (evento) => {
+      if (evento.key !== "Enter") return;
+      evento.preventDefault();
+      irAPaginaReportes();
+    });
   }
 
   function actualizarReporte(articulo, datos) {

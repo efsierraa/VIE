@@ -71,7 +71,8 @@ A busca de **Na piscina agora** trabalha por grupo: se qualquer integrante corre
 
 - **Termos-chave:** cada palavra deve coincidir no nome (adulto morador, criança, convidado ou padrinho), usuário, torre, apartamento ou destino composto com o rótulo configurado. Aceita o rótulo com a torre (`Bloco 4`), a torre ou o apartamento (`1005`, `101-A`) e os destinos `Bloco 4 1005`, `4-1005` ou `4.1005`; são exigidos pelo menos 2 caracteres. Os formatos legados `T4 1005` e `T4.1005` continuam aceitos. O rótulo sozinho (`Bloco`) ou um fragmento dele não lista todos os moradores; combine-o com a torre ou o apartamento. Se o condomínio não usa torre, busca por apartamento (`101`, `101-A`) ou por nome.
 - **Nome:** cada palavra com letras deve aparecer no nome do adulto morador, da criança, do convidado ou do padrinho.
-- A paginação conserva o texto buscado.
+- A paginação preserva o texto buscado e volta para a seção **Na piscina agora** ao mudar de página.
+- **Entradas de hoje** mostra o total de resultados, «Página X de Y» e salto direto para a página; ao mudar de página volta para a sua seção.
 
 ![Tela /piscina com os grupos atualmente na piscina, busca e o botão Sair com suas crianças.](piscina-ahora-pt.webp)
 
