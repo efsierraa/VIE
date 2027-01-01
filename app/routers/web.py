@@ -2272,7 +2272,12 @@ def _render_estado_suscripcion(
         and conjunto.organization is not None
         and conjunto.organization.code
         and (
-            (user_actual is not None and user_actual.role == ROLE_ORG_ADMIN)
+            (
+                user_actual is not None
+                and user_actual.role == ROLE_ORG_ADMIN
+                and user_actual.organization_id is not None
+                and user_actual.organization_id == conjunto.organization_id
+            )
             or (admin is not None and admin.role == ROLE_ORG_ADMIN)
         )
     ):

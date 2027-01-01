@@ -1480,6 +1480,8 @@ def crear_suscripciones_pendientes(
     password_hash = datos["password_hash"]
     usar_prueba = bool(permitir_prueba and cfg.prueba_habilitada)
     es_plan_org = len(validados) > 1
+    # Solo aplica al alta pagada: en prueba gratuita, la confirmación proviene
+    # de su propia fila en `SolicitudPrueba` (ya deduplicada al prepararla).
     if not usar_prueba and es_plan_org and codigo_org:
         ahora_chk = utcnow()
         codigos_lote = {c for _, c in validados} | {codigo_org}

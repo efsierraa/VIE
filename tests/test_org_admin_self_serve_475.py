@@ -401,3 +401,5 @@ def test_copy_comercial_multi_conjunto_en_landing_y_suscribirse(client):
     assert r_sub.status_code == 200
     assert 'id="codigo-organizacion"' in r_sub.text
     assert "un solo 2FA" in r_sub.text
+    assert "{maximo}" not in r_sub.text
+    assert "{limite}" not in r_sub.text

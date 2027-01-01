@@ -8311,7 +8311,12 @@ def bloquear_activacion_org_admin_plataforma(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Revoca la auto-activación pendiente de pago de un `org_admin` antes del primer cobro."""
+    """Revoca la auto-activación pendiente de pago de un `org_admin` antes del primer cobro.
+
+    Es terminal respecto al webhook automático (`_activar_cuenta_si_pendiente`
+    no reactivará la cuenta al aprobarse el pago); si plataforma decide
+    habilitarla más adelante, debe hacerlo explícitamente vía `/toggle`.
+    """
     objetivo = (
         db.query(User)
         .filter(

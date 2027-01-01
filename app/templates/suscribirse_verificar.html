@@ -10,15 +10,17 @@
   <h1>{{ t('suscripcion.verificacion.confirmada_titulo') }}</h1>
   <p>{{ t('suscripcion.verificacion.confirmada_texto', organizacion=(datos.organizacion|default('')), conjunto=(datos.conjunto|default('')), dias=dias, limite=limite) }}</p>
   {% if datos.es_org_admin and datos.codigo_organizacion %}
+  {% set cod_org_verificado = datos.codigo_organizacion|default('') %}
+  {% set cod_login_org = datos.codigo_login|default(cod_org_verificado)|default('') %}
   <p class="copiar-inline center">
-    <span><strong>{{ t('suscripcion.verificacion.datos_login_org', codigo_org=(datos.codigo_organizacion|default('')), usuario=(datos.username|default(''))) }}</strong> <code id="codigo-org-verificado">{{ datos.codigo_organizacion }}</code></span>
+    <span><strong>{{ t('suscripcion.verificacion.datos_login_org', codigo_org=cod_org_verificado, usuario=(datos.username|default(''))) }}</strong> <code id="codigo-org-verificado">{{ cod_org_verificado|e }}</code></span>
     <span class="copiar-control">
       <button type="button" class="small secundario copiar-boton" command="--copy" commandfor="codigo-org-verificado" aria-label="{{ t('org.copiar_codigo_aria') }}">{{ t('comun.copiar') }}</button>
       <span class="copiar-estado" role="status" aria-live="polite"></span>
     </span>
   </p>
   <p class="hint">{{ t('suscripcion.verificacion.codigo_conjunto_residentes', codigo=(datos.codigo|default(''))) }}</p>
-  <p><a class="button" href="/login?conjunto={{ (datos.codigo_login|default(datos.codigo_organizacion))|urlencode|e }}">{{ t('suscripcion.verificacion.ir_login') }}</a></p>
+  <p><a class="button" href="{% if cod_login_org %}/login?conjunto={{ cod_login_org|urlencode|e }}{% else %}/login{% endif %}">{{ t('suscripcion.verificacion.ir_login') }}</a></p>
   {% else %}
   <p><strong>{{ t('suscripcion.verificacion.datos_login', codigo=(datos.codigo|default('')), usuario=(datos.username|default(''))) }}</strong></p>
   <p><a class="button" href="/login?conjunto={{ (datos.codigo|default(''))|urlencode|e }}">{{ t('suscripcion.verificacion.ir_login') }}</a></p>

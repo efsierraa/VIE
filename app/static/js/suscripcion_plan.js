@@ -72,6 +72,7 @@
     );
 
     const sugerirCodigoOrg = (nombre) => {
+      // `CODIGO_ORG_RE` exige `org-` (4) + 2..36 caracteres = 6..40 en total.
       const slug = String(nombre || "")
         .normalize("NFKD")
         .replace(/[\u0300-\u036f]/g, "")
@@ -83,21 +84,16 @@
       return slug.length >= 2 ? `org-${slug}` : "";
     };
 
+    let editadoManual = Boolean(campoCodigoOrg && campoCodigoOrg.value.trim());
+
     const sincronizarCodigoOrg = () => {
-      if (!campoOrg || !campoCodigoOrg) return;
-      if (campoCodigoOrg.dataset.editadoManual === "1") return;
-      const sugerido = sugerirCodigoOrg(campoOrg.value);
-      if (sugerido) campoCodigoOrg.value = sugerido;
+      if (!campoOrg || !campoCodigoOrg || editadoManual) return;
+      campoCodigoOrg.value = sugerirCodigoOrg(campoOrg.value);
     };
 
     if (campoCodigoOrg) {
-      if (campoCodigoOrg.value.trim()) {
-        campoCodigoOrg.dataset.editadoManual = "1";
-      }
       campoCodigoOrg.addEventListener("input", () => {
-        campoCodigoOrg.dataset.editadoManual = campoCodigoOrg.value.trim()
-          ? "1"
-          : "";
+        editadoManual = Boolean(campoCodigoOrg.value.trim());
       });
     }
     if (campoOrg && campoCodigoOrg) {

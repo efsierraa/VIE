@@ -285,9 +285,9 @@ def preparar_solicitud_prueba(
         .filter(SolicitudPrueba.email_hash == email_hash)
         .first()
     )
-    codigo = validado["conjuntos"][0][1]
-    codigo_org = validado.get("codigo_organizacion")
-    codigos_solicitados = {c for _, c in validado["conjuntos"]}
+    codigo = validado["conjuntos"][0][1].strip().lower()
+    codigo_org = (validado.get("codigo_organizacion") or "").strip().lower() or None
+    codigos_solicitados = {c.strip().lower() for _, c in validado["conjuntos"]}
     if codigo_org:
         codigos_solicitados.add(codigo_org)
 
@@ -303,13 +303,17 @@ def preparar_solicitud_prueba(
             consulta_choque = consulta_choque.filter(SolicitudPrueba.id != excluir_id)
         if consulta_choque.first() is not None:
             return True
-        # Verifica también los códigos en extras de solicitudes vigentes.
-        otras = db.query(SolicitudPrueba).filter(SolicitudPrueba.expira_en > momento)
+        # Verifica también los códigos en extras de solicitudes vigentes sin cargar PII.
+        otras = db.query(SolicitudPrueba.extras).filter(
+            SolicitudPrueba.expira_en > momento,
+            SolicitudPrueba.extras.isnot(None),
+            SolicitudPrueba.extras != "[]",
+        )
         if excluir_id is not None:
             otras = otras.filter(SolicitudPrueba.id != excluir_id)
-        for otra in otras.all():
+        for (extras_raw,) in otras.yield_per(200):
             try:
-                extras_otra = json.loads(otra.extras or "[]")
+                extras_otra = json.loads(extras_raw or "[]")
             except (TypeError, ValueError):
                 continue
             if isinstance(extras_otra, list):

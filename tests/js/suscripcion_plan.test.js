@@ -186,6 +186,16 @@ test("suscripcion_plan sugiere codigo_organizacion editable y lo deshabilita en 
   expect(selectorCantidad.value).toBe("2");
   expect(campoCodigoOrg.value).toBe("org-seguridad-aguila-24");
 
+  // Al borrar el nombre sin edición manual, limpia la sugerencia obsoleta.
+  campoOrg.value = "";
+  campoOrg.dispatchEvent({ type: "input" });
+  expect(campoCodigoOrg.value).toBe("");
+
+  // Al volver a escribir, sugiere de nuevo.
+  campoOrg.value = "Seguridad Águila 24";
+  campoOrg.dispatchEvent({ type: "input" });
+  expect(campoCodigoOrg.value).toBe("org-seguridad-aguila-24");
+
   // Si el usuario edita manualmente el código, escribir en organización ya no lo pisa.
   campoCodigoOrg.value = "org-mi-codigo";
   campoCodigoOrg.dispatchEvent({ type: "input" });

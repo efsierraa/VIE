@@ -38,7 +38,7 @@
 
   {% if codigo_org_alta %}
   <p class="hint copiar-inline">
-    <span>{{ t('org.codigo_acceso_etiqueta') }} <code id="codigo-org-estado">{{ codigo_org_alta }}</code></span>
+    <span>{{ t('org.codigo_acceso_etiqueta') }} <code id="codigo-org-estado">{{ codigo_org_alta|e }}</code></span>
     <span class="copiar-control">
       <button type="button" class="small secundario copiar-boton" command="--copy" commandfor="codigo-org-estado" aria-label="{{ t('org.copiar_codigo_aria') }}">{{ t('comun.copiar') }}</button>
       <span class="copiar-estado" role="status" aria-live="polite"></span>

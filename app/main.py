@@ -2562,8 +2562,9 @@ def _agregar_soporte_org_admin() -> None:
             with engine.begin() as conn:
                 conn.exec_driver_sql(
                     "ALTER TABLE users ADD COLUMN pendiente_activacion_pago "
-                    "BOOLEAN NOT NULL DEFAULT FALSE"
+                    f"BOOLEAN NOT NULL DEFAULT {'FALSE' if es_pg else '0'}"
                 )
+            inspector.clear_cache()
     if "solicitudes_prueba" in tablas:
         cols_sol = {c["name"] for c in inspector.get_columns("solicitudes_prueba")}
         if "codigo_organizacion" not in cols_sol:
