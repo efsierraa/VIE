@@ -492,7 +492,8 @@ def enviar_recordatorios_prueba(
                 )
                 try:
                     db.query(PruebaSuscripcion).filter(
-                        PruebaSuscripcion.id == prueba_id
+                        PruebaSuscripcion.id == prueba_id,
+                        columna == momento,
                     ).update({columna: None}, synchronize_session=False)
                     db.commit()
                 except Exception as reset_exc:
@@ -1516,6 +1517,14 @@ def purgar_pruebas_vencidas(
                     preapprovals_cancelados=cancelados_mp,
                 )
         except Exception as exc:  # un alta fallida no bloquea a las demás
+            if cancelados_mp:
+                log.warning(
+                    "prueba_purga_preapprovals_cancelados_sin_purga prueba_id=%s "
+                    "suscripcion_id=%s cancelados=%s motivo=error",
+                    prueba_id,
+                    suscripcion_id,
+                    len(cancelados_mp),
+                )
             log.warning(
                 "prueba_purga_error conjunto_id=%s prueba_id=%s tipo=%s detalle=%s",
                 conjunto_id,
@@ -1538,6 +1547,14 @@ def purgar_pruebas_vencidas(
             continue
 
         if resultado is None:
+            if cancelados_mp:
+                log.warning(
+                    "prueba_purga_preapprovals_cancelados_sin_purga prueba_id=%s "
+                    "suscripcion_id=%s cancelados=%s motivo=no_candidata",
+                    prueba_id,
+                    suscripcion_id,
+                    len(cancelados_mp),
+                )
             continue
         if resultado.get("pospuesta"):
             resumen["pruebas_pospuestas"] += 1

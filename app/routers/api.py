@@ -20,7 +20,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, literal, or_, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, undefer
 from starlette.concurrency import run_in_threadpool
 
 from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, plataforma_catalogo, recordatorios, suscripciones
@@ -412,6 +412,7 @@ def _guardar_foto_documento(
     ahora = utcnow()
     fila = (
         db.query(DocumentEvidencePhoto)
+        .options(undefer(DocumentEvidencePhoto.image))
         .filter(
             DocumentEvidencePhoto.conjunto_id == conjunto_id,
             DocumentEvidencePhoto.entity_type == entity_type,
@@ -3123,8 +3124,9 @@ def auto_finalizar_visitas(db: Session) -> int:
             )
         )
         db.commit()
-        total += int(n or 0)
-        if len(ids) < _LOTE_MANTENIMIENTO:
+        n_int = int(n or 0)
+        total += n_int
+        if n_int == 0:
             break
     if total:
         log.info("salidas_automaticas=%s", total)
@@ -3159,8 +3161,9 @@ def limpiar_fotos_vencidas(db: Session) -> int:
             )
         )
         db.commit()
-        total += int(n or 0)
-        if len(ids) < _LOTE_MANTENIMIENTO:
+        n_int = int(n or 0)
+        total += n_int
+        if n_int == 0:
             break
     return total
 
@@ -3184,8 +3187,9 @@ def limpiar_fotos_documento_vencidas(db: Session, conjunto_id: int | None = None
             .delete(synchronize_session=False)
         )
         db.commit()
-        total += int(n or 0)
-        if len(ids) < _LOTE_MANTENIMIENTO:
+        n_int = int(n or 0)
+        total += n_int
+        if n_int == 0:
             break
     if total:
         log.info("fotos_documento_purgadas=%s", total)
@@ -3248,8 +3252,9 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
                 .delete(synchronize_session=False)
             )
         db.commit()
-        total += int(n or 0)
-        if len(filas) < _LOTE_MANTENIMIENTO:
+        n_int = int(n or 0)
+        total += n_int
+        if n_int == 0:
             break
     if total:
         log.info("retencion_visitas_purgadas=%s meses=%s corte=%s", total, meses, corte.isoformat())
@@ -3293,8 +3298,9 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
                 .delete(synchronize_session=False)
             )
         db.commit()
-        total += int(n or 0)
-        if len(filas) < _LOTE_MANTENIMIENTO:
+        n_int = int(n or 0)
+        total += n_int
+        if n_int == 0:
             break
     if total:
         log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", total, meses, corte.isoformat())
@@ -3330,8 +3336,9 @@ def autoconfirmar_paquetes(db: Session) -> int:
             )
         )
         db.commit()
-        total += int(n or 0)
-        if len(ids) < _LOTE_MANTENIMIENTO:
+        n_int = int(n or 0)
+        total += n_int
+        if n_int == 0:
             break
     if total:
         log.info("paquetes_autoconfirmados=%s dias=%s", total, DIAS_AUTOCONFIRMACION)
@@ -3421,6 +3428,7 @@ def _respuesta_foto_documento(
     """Devuelve la foto descifrada solo a guarda/admin y deja registro del acceso."""
     fila = (
         db.query(DocumentEvidencePhoto)
+        .options(undefer(DocumentEvidencePhoto.image))
         .filter(
             DocumentEvidencePhoto.conjunto_id == conjunto_id,
             DocumentEvidencePhoto.entity_type == entity_type,
@@ -4739,7 +4747,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         if p.status == "en_porteria":
             pendientes += 1
             foto_bytes = fotos_en_porteria.get(p.id)
-            if foto_bytes:
+            if isinstance(foto_bytes, (bytes, bytearray)) and foto_bytes:
                 d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(foto_bytes).decode()
             codigo_uri, formato, codigo_error = imagen_paquete_residente(user, p, "lista")
             d["qr_data_uri"] = codigo_uri

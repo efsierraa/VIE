@@ -3930,7 +3930,7 @@ def residente_page(
                 "p": p,
                 "photo": (
                     f"data:{p.photo_mime};base64," + base64.b64encode(foto_bytes).decode()
-                    if foto_bytes
+                    if isinstance(foto_bytes, (bytes, bytearray)) and foto_bytes
                     else None
                 ),
                 "qr": qr_uri,
@@ -4305,13 +4305,8 @@ def _estado_admin_asistente_seguro(
     cid: int, *, contexto: str, db: Session | None = None
 ) -> dict:
     """Estado del asistente tolerante a fallos: nunca rompe la página."""
-    import inspect as _inspect
-
     try:
-        fn = asistente_conjunto.estado_admin_seguro
-        if db is not None and "db" in _inspect.signature(fn).parameters:
-            return fn(cid, db=db)
-        return fn(cid)
+        return asistente_conjunto.estado_admin_seguro(cid, db=db)
     except SQLAlchemyError as exc:
         log.warning(
             "admin_asistente_estado_error contexto=%s tipo=%s",

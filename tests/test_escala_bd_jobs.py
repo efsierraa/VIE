@@ -89,7 +89,7 @@ def test_opciones_pool_y_advisory_lock_pg():
 
     motor_pg = SimpleNamespace(
         dialect=SimpleNamespace(name="postgresql"),
-        connect=lambda: _ConnFalsa(),
+        execution_options=lambda **_kw: SimpleNamespace(connect=lambda: _ConnFalsa()),
     )
     with pytest.raises(RuntimeError, match="fallo_interno"):
         with db_mod.advisory_lock_pg(db_mod.LOCK_MANTENIMIENTO, motor=motor_pg) as ok:
@@ -327,15 +327,30 @@ def test_recordatorios_barrido_paginado_por_lotes_de_residentes(db, monkeypatch)
     monkeypatch.setattr(recordatorios, "_LOTE_RESIDENTES_BARRIDO", 1)
     monkeypatch.setattr(recordatorios, "_LOTE_IN_RECORDATORIOS", 1)
 
+    org = Organization(name=f"Org Rec Lote {uuid4().hex[:6]}")
+    db.add(org)
+    db.flush()
+    conj = Conjunto(
+        organization_id=org.id,
+        name="Conj Rec Lote",
+        code=f"recl{uuid4().hex[:6]}",
+        pais="CO",
+        active=True,
+    )
+    db.add(conj)
+    db.commit()
+
     res1_id = crear_cuenta_activa(
         f"rec_lote1_{uuid4().hex[:5]}",
         role="residente",
         email="lote1@example.com",
+        conjunto_id=conj.id,
     )
     res2_id = crear_cuenta_activa(
         f"rec_lote2_{uuid4().hex[:5]}",
         role="residente",
         email="lote2@example.com",
+        conjunto_id=conj.id,
     )
     for res_id in (res1_id, res2_id):
         res = db.get(User, res_id)

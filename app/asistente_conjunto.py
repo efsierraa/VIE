@@ -423,7 +423,8 @@ def estado_admin_seguro(conjunto_id: int, db: Session | None = None) -> dict:
     """
     try:
         if db is not None:
-            return estado_admin(db, conjunto_id)
+            with db.begin_nested():
+                return estado_admin(db, conjunto_id)
         with SessionLocal() as db_propia:
             return estado_admin(db_propia, conjunto_id)
     except Exception as exc:

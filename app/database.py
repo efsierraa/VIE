@@ -128,6 +128,11 @@ def _configurar_eventos_conexion(motor_engine, url: str, env=None) -> None:
                     cursor.execute(f"SET statement_timeout = {timeout_ms}")
                 finally:
                     cursor.close()
+                # En psycopg 3 un SET sobre conexión no-autocommit inicia
+                # transacción (INTRANS); confirmar deja la conexión IDLE para
+                # que SQLAlchemy pueda activar isolation_level="AUTOCOMMIT".
+                if not getattr(dbapi_conn, "autocommit", False):
+                    dbapi_conn.commit()
 
 
 load_dotenv()  # local: lee .env (no rastreado); en Railway no existe y es un no-op
@@ -157,7 +162,7 @@ def advisory_lock_pg(clave: int, *, motor=None):
     if objetivo.dialect.name != "postgresql":
         yield True
         return
-    conn = objetivo.connect()
+    conn = objetivo.execution_options(isolation_level="AUTOCOMMIT").connect()
     adquirido = False
     try:
         adquirido = bool(

@@ -2148,6 +2148,10 @@ async def enviar_recordatorios(
 
     while True:
         sesion = SessionLocal() if propia else db
+        if propia:
+            # Evita que los commits de _reclamar/_marcar expiren las instancias
+            # precargadas (User/Conjunto/Package) del lote en curso (N+1).
+            sesion.expire_on_commit = False
         try:
             residente_ids, residentes, por_residente, avisados = (
                 await asyncio.to_thread(

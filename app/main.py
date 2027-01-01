@@ -1584,6 +1584,7 @@ def _migrar_pii(*, usar_marcador: bool = False) -> None:
                     )
 
     resumen = {"cifrados": 0, "hashes": 0, "fotos": 0}
+    hubo_contencion = False
     for tabla, spec in _PII_TABLAS.items():
         if tabla not in tablas:
             continue
@@ -1685,6 +1686,8 @@ def _migrar_pii(*, usar_marcador: bool = False) -> None:
                         if resultado.rowcount:
                             resumen["cifrados"] += cambios_cifrado
                             resumen["hashes"] += cambios_hash
+                        else:
+                            hubo_contencion = True
                 ultimo = filas[-1][0]
 
         if "photo" in spec.get("binary", ()) and tabla in tablas and "photo" in presentes:
@@ -1728,6 +1731,7 @@ def _migrar_pii(*, usar_marcador: bool = False) -> None:
                             if resultado.rowcount:
                                 resumen["fotos"] += 1
                             else:
+                                hubo_contencion = True
                                 _vie_log.warning(
                                     "pii_foto_migracion_sin_cambio id=%s", fila[0]
                                 )
@@ -1834,8 +1838,9 @@ def _migrar_pii(*, usar_marcador: bool = False) -> None:
             resumen["hashes"],
             resumen["fotos"],
         )
-    # Persistir el marcador solo cuando el 100% de las tablas completó sin error.
-    if not (os.environ.get("VIE_PII_KEY_PREVIA") or "").strip():
+    # Persistir el marcador solo cuando el 100% de las tablas completó sin error
+    # ni filas omitidas por contención optimista.
+    if not (os.environ.get("VIE_PII_KEY_PREVIA") or "").strip() and not hubo_contencion:
         _guardar_marcador_migracion(engine, _CLAVE_MARCADOR_PII, huella)
 
 
@@ -2844,24 +2849,33 @@ def _asegurar_indices_escala() -> None:
     def _correr(conn) -> None:
         if postgres:
             desactivar_statement_timeout(conn)
+        insp_conn = inspect(conn)
         for nombre, tabla, expresion, donde in _INDICES_ESCALA:
             if tabla not in tablas:
                 continue
             if tabla not in cols_por_tabla:
                 cols_por_tabla[tabla] = {
-                    c["name"] for c in inspect(engine).get_columns(tabla)
+                    c["name"] for c in insp_conn.get_columns(tabla)
                 }
             req = {c.strip().split()[0] for c in expresion.split(",")}
             if not (req <= cols_por_tabla[tabla]):
                 continue
-            _crear_indice_seguro(conn, nombre, tabla, expresion, donde)
+            try:
+                _crear_indice_seguro(conn, nombre, tabla, expresion, donde)
+            except (OperationalError, DBAPIError, SQLAlchemyError) as exc:
+                _vie_log.warning(
+                    "indice_escala_error nombre=%s tabla=%s tipo=%s",
+                    nombre,
+                    tabla,
+                    type(exc).__name__,
+                )
 
     if postgres:
         with advisory_lock_pg(LOCK_DDL_ESQUEMA, motor=engine) as obtenido:
             if not obtenido:
                 _vie_log.info("indices_escala_otro_worker_activo")
                 return
-            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
                 _correr(conn)
     else:
         with engine.begin() as conn:
@@ -2918,6 +2932,7 @@ def _ejecutar_mantenimiento_operativo() -> None:
         for nombre, limpieza in limpiezas:
             with SessionLocal() as db:
                 try:
+                    desactivar_statement_timeout(db.connection())
                     limpieza(db)
                 except Exception as exc:
                     _vie_log.warning(
@@ -2937,6 +2952,8 @@ async def _bucle_mantenimiento(
         await evento.wait()
         if not getattr(app.state, "arranque_ok", False):
             return
+    # Espera breve tras el arranque para no competir con el tráfico inicial.
+    await asyncio.sleep(10)
     while True:
         try:
             await asyncio.to_thread(_ejecutar_mantenimiento_operativo)

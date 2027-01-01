@@ -118,6 +118,28 @@ def contexto_paquetes(
     return ultimas, conteo, usuarios, fotos
 
 
+def fotos_paquete_presentes(
+    db: Session, pkgs: list[Package], conjunto_id: int
+) -> set[int]:
+    """IDs de paquetes con foto guardada en un solo lote SQL sin cargar blobs (#466)."""
+    ids = [p.id for p in pkgs]
+    if not ids:
+        return set()
+    con_foto: set[int] = set()
+    for lote in _lotes(ids):
+        filas = (
+            db.query(Package.id)
+            .filter(
+                Package.conjunto_id == conjunto_id,
+                Package.id.in_(lote),
+                Package.photo.isnot(None),
+            )
+            .all()
+        )
+        con_foto.update(int(fila[0]) for fila in filas)
+    return con_foto
+
+
 def paquetes_con_nombres(
     db: Session,
     pkgs: list[Package],
@@ -130,6 +152,7 @@ def paquetes_con_nombres(
     if contexto is None:
         contexto = contexto_paquetes(db, pkgs, conjunto_id)
     ultimas, conteo_verificaciones, usuarios, fotos_doc = contexto
+    fotos_paquete = fotos_paquete_presentes(db, pkgs, conjunto_id)
     conjunto = db.get(Conjunto, conjunto_id) if conjunto_id is not None else None
     out = []
     for p in pkgs:
@@ -155,7 +178,7 @@ def paquetes_con_nombres(
             {
                 "p": p,
                 "descripcion": p.description or "",
-                "foto_disponible": p.photo is not None,
+                "foto_disponible": p.id in fotos_paquete,
                 "destinatario": (
                     (p.nombre_tercero or "—")
                     if p.tercero
