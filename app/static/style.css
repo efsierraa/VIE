@@ -6179,6 +6179,7 @@ button.link-como-boton:focus-visible { outline: 2px solid var(--verde); outline-
   margin-inline-start: 0.4rem;
   opacity: 1;
 }
+.copiar-control:has(> .copiar-boton[data-failed]) .copiar-estado,
 .copiar-boton[data-failed] + .copiar-estado {
   color: var(--error, #b42318);
 }

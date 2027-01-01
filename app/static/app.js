@@ -1875,6 +1875,8 @@ if (selectorIdioma) {
 // Botón accesible de copia (Invoker Commands `--copy` con respaldo de clic).
 (() => {
   const estadoCopiaPorBoton = new WeakMap();
+  // Alterna con `\u00A0` cuando el texto anunciado se repite en la página para
+  // forzar que lectores como VoiceOver vuelvan a leer el live region.
   let ultimoMensajeCopia = "";
 
   function copiaRespaldo(texto) {
@@ -1924,7 +1926,6 @@ if (selectorIdioma) {
     }
     ultimoMensajeCopia = mensaje;
     if (estado) estado.textContent = "";
-    void boton.offsetWidth;
     boton.setAttribute(ok ? "data-copied" : "data-failed", "");
     let raf = 0;
     if (estado) {
@@ -1947,8 +1948,8 @@ if (selectorIdioma) {
       ? String(destino.value || "").trim()
       : String(destino.innerText || destino.textContent || "").trim();
     if (!texto) return;
-    // Detecta Clipboard API antes de cualquier await para que el respaldo
-    // síncrono `execCommand` solo corra dentro del gesto del usuario.
+    // Detecta Clipboard API antes de cualquier await; si falla (p. ej.
+    // contexto sin TLS o permiso denegado), intenta respaldo `execCommand`.
     if (
       navigator.clipboard &&
       typeof navigator.clipboard.writeText === "function"
@@ -1957,14 +1958,17 @@ if (selectorIdioma) {
         await navigator.clipboard.writeText(texto);
         anunciarCopia(boton, true);
       } catch {
-        anunciarCopia(boton, false);
+        anunciarCopia(boton, copiaRespaldo(texto));
       }
       return;
     }
     anunciarCopia(boton, copiaRespaldo(texto));
   }
 
-  if ("CommandEvent" in window) {
+  if (
+    typeof HTMLButtonElement === "function" &&
+    Object.hasOwn(HTMLButtonElement.prototype, "commandForElement")
+  ) {
     document.addEventListener(
       "command",
       (evento) => {
@@ -1982,7 +1986,7 @@ if (selectorIdioma) {
     document.addEventListener("click", (evento) => {
       if (evento.defaultPrevented || !(evento.target instanceof Element))
         return;
-      const boton = evento.target.closest('button[command="--copy"]');
+      const boton = evento.target.closest('button[command^="--copy"]');
       if (!boton) return;
       const idDestino = boton.getAttribute("commandfor");
       const destino = idDestino ? document.getElementById(idDestino) : null;

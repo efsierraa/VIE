@@ -428,11 +428,15 @@ def purgar_org_admins_organizacion(
 ) -> tuple[dict[str, int], list[str]]:
     """Elimina cuentas `org_admin` de una organización limpiando todas sus referencias.
 
-    - ``eliminar_contenido=True`` (purga de prueba gratuita vencida): elimina
-      también `Feedback` (+ adjuntos locales), `DeveloperCapture`,
-      `DeveloperAccessAudit` de objetivo y eventos/auditoría del asistente.
-    - ``eliminar_contenido=False`` (retención pagada de 6 meses): conserva esos
-      registros desvinculando `user_id`/`actor_id` conforme a la política.
+    - ``eliminar_contenido=True`` (purga de prueba gratuita vencida, solo
+      invocada cuando la organización ya tiene 0 Conjuntos): elimina también
+      `Feedback` (+ adjuntos locales, contados en ``feedback``),
+      `DeveloperCapture`, `DeveloperAccessAudit` de objetivo y
+      eventos/auditoría del asistente.
+    - ``eliminar_contenido=False`` (retención pagada de 6 meses, solo cuando el
+      100 % de los Conjuntos de la organización ya fueron purgados): conserva
+      esos registros desvinculando `user_id`/`actor_id` (anonimizando el actor
+      y contando `Feedback` en ``feedback_desvinculado``) conforme a la política.
     """
     extra: dict[str, int] = {
         "usuarios": 0,
@@ -585,7 +589,14 @@ def purgar_org_admins_organizacion(
             ).update({AsistenteUsoEvento.user_id: None}, synchronize_session=False)
             db.query(AsistenteAuditoria).filter(
                 AsistenteAuditoria.actor_id.in_(lote)
-            ).update({AsistenteAuditoria.actor_id: None}, synchronize_session=False)
+            ).update(
+                {
+                    AsistenteAuditoria.actor_id: None,
+                    AsistenteAuditoria.actor: "",
+                    AsistenteAuditoria.actor_hash: "",
+                },
+                synchronize_session=False,
+            )
             extra["feedback_desvinculado"] += (
                 db.query(Feedback)
                 .filter(Feedback.user_id.in_(lote))
@@ -688,7 +699,7 @@ def purgar_conjuntos_vencidos(
                         db, bloqueada.conjunto_id
                     )
                     for clave, valor in extra_org.items():
-                        conteo[clave] += valor
+                        conteo[clave] = conteo.get(clave, 0) + valor
                     db.flush()
         except Exception as exc:  # un Conjunto fallido no bloquea a los demás
             if not db.is_active:

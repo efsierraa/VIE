@@ -3985,7 +3985,7 @@ class EditarPaqueteIn(BaseModel):
 def _puede_editar(registrado_por: int | None, momento, user: User) -> bool:
     """El guarda edita solo lo suyo dentro del periodo de gracia; el admin, a voluntad."""
     if es_admin_conjunto(user):
-        return True
+        return conjunto_activo_id(user) is not None
     if registrado_por != user.id:
         return False
     return utcnow() - momento <= timedelta(minutes=MINUTOS_GRACIA_EDICION)

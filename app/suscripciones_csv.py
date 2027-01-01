@@ -228,6 +228,8 @@ def _correo_admin_organizacion(db: Session, organization_id: int) -> str | None:
             User.organization_id == organization_id,
             User.role == ROLE_ORG_ADMIN,
             User.conjunto_id.is_(None),
+            User.email.isnot(None),
+            User.email != "",
         )
         .order_by(User.active.desc(), User.id.asc())
         .all()
@@ -355,12 +357,14 @@ def _evaluar_filas(
             db.query(Organization.code)
             .filter(
                 Organization.code.isnot(None),
-                func.lower(Organization.code).in_(lote),
+                func.lower(func.trim(Organization.code)).in_(lote),
             )
             .all()
         ):
             if codigo_org:
                 codigos_org_existentes.add(codigo_org.strip().lower())
+
+    codigo_org_propia = (org.code or "").strip().lower()
 
     correo_fallback: str | None = None
     correo_fallback_calculado = False
@@ -486,14 +490,6 @@ def _evaluar_filas(
         codigos_vistos.add(codigo)
         nombres_vistos.add(clave_nombre)
 
-        if codigo in codigos_org_existentes:
-            base["motivo"] = i18n.t(
-                "error.api.suscripciones_csv_codigo_otra_organizacion",
-                codigo=codigo,
-            )
-            filas.append(base)
-            continue
-
         existente = existentes_global.get(codigo)
         if existente is not None:
             if existente.organization_id != org.id:
@@ -541,6 +537,18 @@ def _evaluar_filas(
                     "existente_id": existente.id,
                     "checkout_token": None,
                 }
+            filas.append(base)
+            continue
+
+        if codigo in codigos_org_existentes:
+            base["motivo"] = (
+                i18n.t("suscripcion.error.codigo_duplicado")
+                if codigo == codigo_org_propia
+                else i18n.t(
+                    "error.api.suscripciones_csv_codigo_otra_organizacion",
+                    codigo=codigo,
+                )
+            )
             filas.append(base)
             continue
 
