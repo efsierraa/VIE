@@ -1437,6 +1437,7 @@
   "historial.tab_ambos": "Les deux",
   "historial.tab_piscina": "Piscine",
   "historial.fecha_entrada": "Date d’entrée",
+  "historial.fecha_vencimiento": "Date d’expiration",
   "historial.fecha_registro": "Date d’enregistrement",
   "historial.palabras_placeholder": "Mots à rechercher",
   "historial.q_label": "Rechercher",

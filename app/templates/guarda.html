@@ -125,7 +125,7 @@
       <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">{{ t('estado.manual') }}</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">{{ t('estado.editada') }}</span>{% endif %}{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo, perfil) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
       <td>{{ texto_destino(user, v.tower, v.apartment) or "—" }}</td>
-      <td><span class="chip status-{{ estado_visita }}" data-status="{{ v.status }}">{{ estado_label(estado_visita) }}</span></td>
+      <td><span class="chip status-{{ estado_visita }}" data-status="{{ estado_visita }}" data-estado-persistido="{{ v.status }}">{{ estado_label(estado_visita) }}</span></td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">{{ t('guarda.salida_automatica') }}</small>{% endif %}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>

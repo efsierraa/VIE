@@ -742,6 +742,7 @@
   "historial.codigo_sufijo": "código {codigo}",
   "historial.dia": "dia",
   "historial.fecha_entrada": "Data de entrada",
+  "historial.fecha_vencimiento": "Data de vencimento",
   "historial.palabras_placeholder": "Palavras para buscar",
   "historial.q_ayuda": "Visitante, destino, descrição ou rastreio",
   "historial.sin_nombre_etiqueta": "sem nome na etiqueta",

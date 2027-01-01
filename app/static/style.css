@@ -29,7 +29,7 @@
   --superficie: #fff;
   --gris-suave: #eceff1;
   --gris-hover: #cfd8dc;
-  /* Vencida: 6,16:1 sobre --superficie (#fff); revisar si se agrega tema oscuro. */
+  /* Vencida: 6,16:1 sobre --superficie (#fff); TODO(tema oscuro): revisar contraste al definirlo. */
   --vencida-suave: #f3e5d8;
   --vencida-texto: #6d4c41;
   --radio: 10px;

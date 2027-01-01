@@ -132,7 +132,7 @@
         <td data-etiqueta="{{ t('residente.visitante') }}">{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.visitor_email %}<br><small class="contacto-email">{{ v.visitor_email }}</small>{% endif %}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small></td>
         <td data-etiqueta="{{ t('residente.asunto') }}"><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
         <td data-etiqueta="{{ t('residente.codigo') }}"><strong>{{ v.short_code or "—" }}</strong></td>
-        <td data-etiqueta="{{ t('residente.estado') }}"><span class="chip status-{{ estado_visita }}" data-status="{{ v.status }}">{{ estado_label(estado_visita) }}</span></td>
+        <td data-etiqueta="{{ t('residente.estado') }}"><span class="chip status-{{ estado_visita }}" data-status="{{ estado_visita }}" data-estado-persistido="{{ v.status }}">{{ estado_label(estado_visita) }}</span></td>
         <td data-etiqueta="{{ t('residente.creada') }}">{{ v.created_at|dt }}</td>
         <td data-etiqueta="{{ t('residente.vence') }}">{{ v.expires_at|dt }}</td>
         <td data-etiqueta="{{ t('comun.acciones') }}">

@@ -3151,6 +3151,7 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
             and_(Visit.status.in_(("finalizada", "cancelada")), Visit.created_at < corte),
             and_(
                 Visit.status == "pendiente",
+                Visit.expires_at.isnot(None),
                 Visit.expires_at <= corte,
             ),
         )

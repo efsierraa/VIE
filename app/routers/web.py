@@ -254,6 +254,7 @@ templates.env.globals["etiqueta_documento"] = etiqueta_documento
 templates.env.globals["etiqueta_tipo"] = etiqueta_tipo
 templates.env.globals["estado_label"] = etiqueta_estado
 templates.env.globals["estado_efectivo_visita"] = estado_efectivo_visita
+templates.env.globals["estados_visita_filtro"] = ESTADOS_VISITA_FILTRO
 def etiqueta_rol(valor: str | None) -> str:
     if not valor:
         return "—"
