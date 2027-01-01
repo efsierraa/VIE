@@ -12,7 +12,10 @@ export default {
   targets: [
     {
       name: "web",
-      engine: web({ browser: "chromium" }),
+      engine: web({
+        browser: "chromium",
+        viewport: { width: 1440, height: 900 },
+      }),
       app: {
         url: "http://127.0.0.1:0",
         command: {
