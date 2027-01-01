@@ -76,7 +76,7 @@
 {% set ae_origen = ae.origen_efectivo if ae.origen_efectivo is defined else none %}
 {% set ae_no_disponible = (ae.motivo if ae.motivo is defined else '') == 'estado_no_disponible' %}
 {% set ae_plataforma_ok = ae.plataforma_habilitada if ae.plataforma_habilitada is defined and ae.plataforma_habilitada is not none else true %}
-{% set ae_nombre = ae.conjunto if ae.conjunto is defined and ae.conjunto else (user.conjunto.name if user.conjunto else '') %}
+{% set ae_nombre = ae.conjunto if ae.conjunto is defined and ae.conjunto else (conj_actual.name if conj_actual else '') %}
 <section class="card" id="asistente-acceso" aria-labelledby="asistente-acceso-titulo">
   <div class="card-head">
     <h2 id="asistente-acceso-titulo">{{ t('admin.asistente.acceso_titulo') }}</h2>
@@ -111,7 +111,7 @@
   {% endif %}
 </section>
 
-{% if user.role == 'admin' %}
+{% if es_admin_conjunto(user) %}
 <section class="card" id="paquetes-csv-atajo">
   <h2>{{ t('admin.paquetes_csv_titulo') }}</h2>
   <p class="hint">{{ t('admin.paquetes_csv_intro') }}</p>
@@ -171,8 +171,8 @@
   es_organizacion=false,
   titulo=t('marca.titulo_admin'),
   intro=t('marca.intro_admin'),
-  nombre_org=(user.conjunto.organization.name if user.conjunto and user.conjunto.organization else '—'),
-  nombre_conj=(user.conjunto.name if user.conjunto else '')
+  nombre_org=(conj_actual.organization.name if conj_actual and conj_actual.organization else (user.organization.name if user.organization else '—')),
+  nombre_conj=(conj_actual.name if conj_actual else '')
 ) }}
 
 <section class="card">

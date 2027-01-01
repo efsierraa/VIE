@@ -19,16 +19,23 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app import almacenamiento
 from app.models import (
+    ROLE_ORG_ADMIN,
+    AsistenteAuditoria,
     AsistenteConfigConjunto,
     AsistentePrecioConjunto,
+    AsistenteUsoEvento,
     AsistenteUsuarioPolitica,
     AuditoriaMarcaOrganizacion,
+    Conjunto,
+    DeveloperAccessAudit,
+    DeveloperCapture,
     DocumentEvidencePhoto,
     EditLog,
     Feedback,
     Invitation,
     MarcaLogo,
     NotificationLog,
+    Organization,
     Package,
     PackageDocumentCheck,
     PoolAccess,
@@ -412,6 +419,144 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
     return conteo
 
 
+def _purgar_org_admins_si_todos_purgados(
+    db: Session, conjunto_id: int
+) -> dict[str, int]:
+    """Purga cuentas `org_admin` cuando 100 % de los Conjuntos de su organización ya fueron purgados.
+
+    Conserva la organización, los conjuntos, las suscripciones, pagos y feedback
+    conforme a la retención de 6 meses, pero elimina la PII de `org_admin` una
+    vez que no queda ningún conjunto exento, activo, pendiente, en gracia ni en
+    prueba sin purgar dentro de esa organización.
+    """
+    extra = _resumen_vacio()
+    fila_org = (
+        db.query(Conjunto.organization_id)
+        .filter(Conjunto.id == conjunto_id)
+        .first()
+    )
+    if not fila_org or fila_org[0] is None:
+        return extra
+    org_id = int(fila_org[0])
+    db.query(Organization.id).filter(Organization.id == org_id).with_for_update().first()
+    pendiente_sin_purgar = (
+        db.query(Conjunto.id)
+        .outerjoin(Suscripcion, Suscripcion.conjunto_id == Conjunto.id)
+        .filter(
+            Conjunto.organization_id == org_id,
+            or_(
+                Suscripcion.id.is_(None),
+                Suscripcion.datos_purgados_en.is_(None),
+            ),
+        )
+        .first()
+    )
+    if pendiente_sin_purgar is not None:
+        return extra
+    org_admin_ids = [
+        fila[0]
+        for fila in db.query(User.id)
+        .filter(
+            User.organization_id == org_id,
+            User.role == ROLE_ORG_ADMIN,
+            User.conjunto_id.is_(None),
+        )
+        .all()
+    ]
+    if not org_admin_ids:
+        return extra
+    for inicio in range(0, len(org_admin_ids), _LOTE_IDS):
+        lote = org_admin_ids[inicio : inicio + _LOTE_IDS]
+        db.query(MarcaLogo).filter(MarcaLogo.creado_por_id.in_(lote)).update(
+            {MarcaLogo.creado_por_id: None}, synchronize_session=False
+        )
+        db.query(AuditoriaMarcaOrganizacion).filter(
+            AuditoriaMarcaOrganizacion.actor_id.in_(lote)
+        ).update(
+            {
+                AuditoriaMarcaOrganizacion.actor_id: None,
+                AuditoriaMarcaOrganizacion.actor_username: "",
+            },
+            synchronize_session=False,
+        )
+        db.query(DocumentEvidencePhoto).filter(
+            DocumentEvidencePhoto.created_by_id.in_(lote)
+        ).update(
+            {DocumentEvidencePhoto.created_by_id: None},
+            synchronize_session=False,
+        )
+        db.query(PackageDocumentCheck).filter(
+            PackageDocumentCheck.verifier_id.in_(lote)
+        ).update(
+            {PackageDocumentCheck.verifier_id: None},
+            synchronize_session=False,
+        )
+        db.query(DeveloperCapture).filter(
+            DeveloperCapture.user_id.in_(lote)
+        ).update({DeveloperCapture.user_id: None}, synchronize_session=False)
+        db.query(DeveloperCapture).filter(
+            DeveloperCapture.label_confirmed_by_id.in_(lote)
+        ).update(
+            {DeveloperCapture.label_confirmed_by_id: None},
+            synchronize_session=False,
+        )
+        db.query(DeveloperAccessAudit).filter(
+            DeveloperAccessAudit.target_user_id.in_(lote)
+        ).update(
+            {
+                DeveloperAccessAudit.target_user_id: None,
+                DeveloperAccessAudit.target_username: "",
+            },
+            synchronize_session=False,
+        )
+        db.query(DeveloperAccessAudit).filter(
+            DeveloperAccessAudit.actor_id.in_(lote)
+        ).update(
+            {
+                DeveloperAccessAudit.actor_id: None,
+                DeveloperAccessAudit.actor_username: "",
+            },
+            synchronize_session=False,
+        )
+        db.query(AsistenteUsoEvento).filter(
+            AsistenteUsoEvento.user_id.in_(lote)
+        ).update({AsistenteUsoEvento.user_id: None}, synchronize_session=False)
+        db.query(AsistenteAuditoria).filter(
+            AsistenteAuditoria.actor_id.in_(lote)
+        ).update({AsistenteAuditoria.actor_id: None}, synchronize_session=False)
+        extra["ediciones"] += (
+            db.query(EditLog)
+            .filter(EditLog.editor_id.in_(lote))
+            .delete(synchronize_session=False)
+        )
+        extra["politicas_asistente"] += (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(AsistenteUsuarioPolitica.user_id.in_(lote))
+            .delete(synchronize_session=False)
+        )
+        extra["invitaciones"] += (
+            db.query(Invitation)
+            .filter(Invitation.user_id.in_(lote))
+            .delete(synchronize_session=False)
+        )
+        extra["suscripciones_desvinculadas"] += (
+            db.query(Suscripcion)
+            .filter(Suscripcion.admin_id.in_(lote))
+            .update({Suscripcion.admin_id: None}, synchronize_session=False)
+        )
+        extra["feedback_desvinculado"] += (
+            db.query(Feedback)
+            .filter(Feedback.user_id.in_(lote))
+            .update({Feedback.user_id: None}, synchronize_session=False)
+        )
+    extra["usuarios"] += (
+        db.query(User)
+        .filter(User.id.in_(org_admin_ids))
+        .delete(synchronize_session=False)
+    )
+    return extra
+
+
 def purgar_conjuntos_vencidos(
     db: Session,
     meses: int | None = None,
@@ -461,6 +606,12 @@ def purgar_conjuntos_vencidos(
                 elif _debe_purgarse(bloqueada, momento, corte):
                     conteo = _purgar_conjunto(db, bloqueada.conjunto_id)
                     bloqueada.datos_purgados_en = momento
+                    db.flush()
+                    extra_org = _purgar_org_admins_si_todos_purgados(
+                        db, bloqueada.conjunto_id
+                    )
+                    for clave, valor in extra_org.items():
+                        conteo[clave] += valor
                     db.flush()
         except Exception as exc:  # un Conjunto fallido no bloquea a los demás
             if not db.is_active:

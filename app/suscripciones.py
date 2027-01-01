@@ -40,6 +40,7 @@ from app.models import (
     ESTADOS_SUSCRIPCION,
     PROVEEDORES_PAGO,
     ROLE_ADMIN,
+    ROLE_ORG_ADMIN,
     Conjunto,
     Organization,
     PagoSuscripcion,
@@ -54,7 +55,13 @@ from app.models import (
     validar_usuario,
 )
 from app.paises import PaisInvalido, validar_codigo_pais
-from app.tenancy import conjunto_activo_id, es_admin_conjunto, validar_codigo
+from app.tenancy import (
+    conjunto_activo_id,
+    es_admin_conjunto,
+    generar_codigo_organizacion_unico,
+    organizacion_por_codigo,
+    validar_codigo,
+)
 from app.utils import utcnow
 
 log = logging.getLogger("vie")
@@ -821,7 +828,7 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
             func.count(User.id),
             func.coalesce(func.sum(case((User.active.is_(True), 1), else_=0)), 0),
         )
-        .filter(User.conjunto_id.isnot(None))
+        .filter(or_(User.conjunto_id.isnot(None), User.role == ROLE_ORG_ADMIN))
         .one()
     )
     registrados = int(registrados or 0)
@@ -1108,9 +1115,11 @@ def resumen_organizacion(
         suscripcion = getattr(fila, "suscripcion", None)
         lista.append(
             {
+                "id": fila.id,
                 "nombre": fila.name,
                 "codigo": fila.code,
                 "actual": fila.id == conjunto.id,
+                "activo": bool(fila.active),
                 "estado": estado_efectivo(suscripcion, momento),
                 "token": suscripcion.checkout_token if suscripcion is not None else "",
             }
@@ -1159,6 +1168,8 @@ def _validar_nombre_codigo_conjunto(
     if nombre.lower() in nombres_vistos:
         raise SuscripcionInvalida("suscripcion.error.conjunto_duplicado")
     if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo_normalizado).first():
+        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+    if organizacion_por_codigo(db, codigo_normalizado) is not None:
         raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
     if organization_id is not None and (
         db.query(Conjunto)
@@ -1241,6 +1252,7 @@ def crear_suscripciones_organizacion(
         for nombre, codigo in conjuntos
     ]
     creadas: list[Suscripcion] = []
+    es_org_admin = admin.role == ROLE_ORG_ADMIN
     for nombre, codigo_normalizado in validados:
         nuevo_conjunto = Conjunto(
             organization_id=actual.organization_id,
@@ -1251,21 +1263,24 @@ def crear_suscripciones_organizacion(
         )
         db.add(nuevo_conjunto)
         db.flush()
-        nuevo_admin = User(
-            username=admin.username,
-            password_hash=admin.password_hash,
-            nombres=admin.nombres,
-            apellidos=admin.apellidos,
-            role=ROLE_ADMIN,
-            conjunto_id=nuevo_conjunto.id,
-            email=admin.email,
-            active=False,
-        )
-        db.add(nuevo_admin)
-        db.flush()
+        nuevo_admin_id: int | None = None
+        if not es_org_admin:
+            nuevo_admin = User(
+                username=admin.username,
+                password_hash=admin.password_hash,
+                nombres=admin.nombres,
+                apellidos=admin.apellidos,
+                role=ROLE_ADMIN,
+                conjunto_id=nuevo_conjunto.id,
+                email=admin.email,
+                active=False,
+            )
+            db.add(nuevo_admin)
+            db.flush()
+            nuevo_admin_id = nuevo_admin.id
         suscripcion = Suscripcion(
             conjunto_id=nuevo_conjunto.id,
-            admin_id=nuevo_admin.id,
+            admin_id=nuevo_admin_id,
             estado=ESTADO_PENDIENTE,
             proveedor=PROVEEDOR_MERCADOPAGO,
             precio_cop=cfg.precio_cop,
@@ -1455,6 +1470,8 @@ def crear_suscripciones_pendientes(
     ahora_prueba = utcnow() if usar_prueba else None
     org = Organization(name=nombre_org)
     db.add(org)
+    db.flush()
+    org.code = generar_codigo_organizacion_unico(db, org.name, org.id)
     db.flush()
     creadas: list[Suscripcion] = []
     prueba_principal: PruebaSuscripcion | None = None

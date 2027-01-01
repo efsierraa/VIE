@@ -6144,3 +6144,39 @@ button.link-como-boton:focus-visible { outline: 2px solid var(--verde); outline-
     max-width: 18ch;
   }
 }
+
+/* --- Botón accesible de copia e interacción multi-conjunto (#475) --- */
+.copiar-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+}
+.copiar-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.copiar-boton,
+.org-operar-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+.copiar-estado {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--primario, #1d6f42);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.copiar-estado:not(:empty) {
+  opacity: 1;
+}
+.copiar-boton[data-failed] + .copiar-estado {
+  color: var(--error, #b42318);
+}
+@media (prefers-reduced-motion: reduce) {
+  .copiar-estado {
+    transition: none;
+  }
+}

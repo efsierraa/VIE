@@ -10,6 +10,23 @@
   <p class="hint">{{ t('cuenta.conjunto') }} <strong>{{ user.conjunto.name }}</strong> · {{ t('cuenta.organizacion') }} <strong>{{ user.conjunto.organization.name if user.conjunto.organization else "—" }}</strong></p>
   <p class="hint">{{ t('cuenta.codigo_acceso') }} <strong>{{ user.conjunto.code }}</strong> {{ t('cuenta.codigo_comparte') }}</p>
   <p class="hint">{{ t('cuenta.pais', pais=perfil.nombre) }}{% if user.conjunto.pais and (user.conjunto.pais|string|trim|upper) != (perfil.codigo|string|trim|upper) %} ({{ t('pais.codigo_guardado', codigo=user.conjunto.pais) }}){% endif %}</p>
+  {% elif user.role == "org_admin" %}
+  <p class="hint">{{ t('cuenta.organizacion') }} <strong>{{ user.organization.name if user.organization else "—" }}</strong></p>
+  {% if user.organization and user.organization.code %}
+  <p class="hint copiar-inline">
+    <span>{{ t('org.codigo_acceso_etiqueta') }} <code id="codigo-org-cuenta">{{ user.organization.code }}</code></span>
+    <span class="copiar-control">
+      <button type="button" class="small secundario copiar-boton" command="--copy" commandfor="codigo-org-cuenta" aria-label="{{ t('org.copiar_codigo_aria') }}">{{ t('comun.copiar') }}</button>
+      <span class="copiar-estado" role="status" aria-live="polite"></span>
+    </span>
+  </p>
+  {% endif %}
+  {% if conj_actual %}
+  <p class="hint">{{ t('org.conjunto_activo_etiqueta') }} <strong>{{ conj_actual.name }}</strong> (<code>{{ conj_actual.code }}</code>)</p>
+  <p class="hint">{{ t('cuenta.pais', pais=perfil.nombre) }}{% if conj_actual.pais and (conj_actual.pais|string|trim|upper) != (perfil.codigo|string|trim|upper) %} ({{ t('pais.codigo_guardado', codigo=conj_actual.pais) }}){% endif %}</p>
+  {% else %}
+  <p class="hint">{{ t('org.cuenta_sin_conjuntos') }}</p>
+  {% endif %}
   {% elif user.role == "superadmin" %}
   <p class="hint">{{ t('cuenta.superadmin') }}</p>
   {% else %}
@@ -21,7 +38,7 @@
   {% else %}
   <p class="hint">{{ t('cuenta.nombres_admin') }}</p>
   {% endif %}
-  {% if user.conjunto %}
+  {% if user.conjunto or user.role == "org_admin" %}
   <h2>{{ t('cuenta.contacto_titulo') }}</h2>
   <p class="hint">{{ t('cuenta.contacto_ayuda') }}</p>
   <form id="contacto-form" class="form">
@@ -35,6 +52,9 @@
   {% if formato_editable|default(false) %}
   <h2>{{ t('cuenta.formato_titulo') }}</h2>
   <p class="hint" id="formato-ayuda">{{ t('cuenta.formato_ayuda') }}</p>
+  {% if user.role == "org_admin" and conj_actual %}
+  <p class="hint"><strong>{{ t('org.cuenta_formato_activo', conjunto=conj_actual.name) }}</strong></p>
+  {% endif %}
   <form id="formato-form" class="form">
     <fieldset class="config-opcion-bloque" aria-describedby="formato-ayuda">
       <legend>{{ t('cuenta.formato_legend') }}</legend>
@@ -76,7 +96,7 @@
   <p class="hint">{{ t('cuenta.olvidaste') }}</p>
   <h2>{{ t('cuenta.soporte_titulo') }}</h2>
   <p class="hint">{{ t('cuenta.soporte_texto')|html_catalogo }}</p>
-  {% if user.role in ("admin", "superadmin") %}
+  {% if user.role in ("admin", "superadmin") or (user.role == "org_admin" and conj_actual) %}
   <p class="hint">{{ t('cuenta.ver_reportes')|html_catalogo }}</p>
   {% endif %}
 </section>

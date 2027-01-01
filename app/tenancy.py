@@ -27,6 +27,7 @@ from app.models import (
     Conjunto,
     Organization,
     User,
+    generar_codigo_organizacion,
 )
 
 # 3 a 40 caracteres: minúsculas, dígitos y guiones; empieza por letra o dígito.
@@ -63,6 +64,27 @@ def organizacion_por_codigo(db: Session, codigo: str) -> Organization | None:
         .filter(Organization.code.isnot(None), func.lower(Organization.code) == norm)
         .first()
     )
+
+
+def generar_codigo_organizacion_unico(
+    db: Session, nombre: str, org_id: int
+) -> str:
+    """Genera un `Organization.code` único sin colisionar con conjuntos ni organizaciones."""
+    candidato = generar_codigo_organizacion(nombre, org_id)
+    if (
+        conjunto_por_codigo(db, candidato) is None
+        and organizacion_por_codigo(db, candidato) is None
+    ):
+        return candidato
+    candidato = f"org-{int(org_id)}"
+    sufijo = 1
+    while (
+        conjunto_por_codigo(db, candidato) is not None
+        or organizacion_por_codigo(db, candidato) is not None
+    ):
+        candidato = f"org-{int(org_id)}-{sufijo}"
+        sufijo += 1
+    return candidato
 
 
 def fijar_conjunto_activo(user: User, conjunto: Conjunto | None) -> None:

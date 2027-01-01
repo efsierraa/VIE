@@ -1871,3 +1871,108 @@ if (selectorIdioma) {
       siguiente.value = location.pathname + location.search + location.hash;
   });
 }
+
+// Botón accesible de copia (Invoker Commands `--copy` con respaldo de clic).
+(() => {
+  const temporizadoresCopia = new WeakMap();
+  let ultimoMensajeCopia = "";
+
+  function copiaRespaldo(texto) {
+    const focoPrevio = document.activeElement;
+    const campo = Object.assign(document.createElement("textarea"), {
+      value: texto,
+    });
+    campo.setAttribute("readonly", "");
+    campo.style.cssText =
+      "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
+    document.body.append(campo);
+    campo.select();
+    try {
+      return document.execCommand("copy");
+    } finally {
+      campo.remove();
+      if (focoPrevio && typeof focoPrevio.focus === "function") {
+        focoPrevio.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function anunciarCopia(boton, ok) {
+    const estado = boton.nextElementSibling;
+    clearTimeout(temporizadoresCopia.get(boton));
+    boton.removeAttribute("data-copied");
+    boton.removeAttribute("data-failed");
+    let mensaje = window.tSeguro(ok ? "comun.copiado" : "comun.copiar_error");
+    if (mensaje === ultimoMensajeCopia) {
+      mensaje += "\u00A0";
+    }
+    ultimoMensajeCopia = mensaje;
+    if (estado) estado.textContent = "";
+    void boton.offsetWidth;
+    boton.setAttribute(ok ? "data-copied" : "data-failed", "");
+    if (estado) {
+      requestAnimationFrame(() => {
+        estado.textContent = mensaje;
+      });
+    }
+    temporizadoresCopia.set(
+      boton,
+      setTimeout(() => {
+        boton.removeAttribute("data-copied");
+        boton.removeAttribute("data-failed");
+        if (estado) estado.textContent = "";
+      }, 2200),
+    );
+  }
+
+  async function ejecutarCopia(boton, destino) {
+    if (!boton || !destino) return;
+    const texto = destino.matches("input, textarea")
+      ? String(destino.value || "").trim()
+      : String(destino.innerText || destino.textContent || "").trim();
+    if (!texto) return;
+    try {
+      if (
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === "function"
+      ) {
+        await navigator.clipboard.writeText(texto);
+      } else if (!copiaRespaldo(texto)) {
+        throw new Error("copy_failed");
+      }
+      anunciarCopia(boton, true);
+    } catch {
+      try {
+        if (copiaRespaldo(texto)) {
+          anunciarCopia(boton, true);
+          return;
+        }
+      } catch {
+        // Sin respaldo disponible: notificar fallo visible y accesible.
+      }
+      anunciarCopia(boton, false);
+    }
+  }
+
+  if ("CommandEvent" in window) {
+    document.addEventListener(
+      "command",
+      (evento) => {
+        if (evento.command === "--copy") {
+          void ejecutarCopia(evento.source, evento.target);
+        }
+      },
+      true,
+    );
+  } else {
+    document.addEventListener("click", (evento) => {
+      if (evento.defaultPrevented || !(evento.target instanceof Element))
+        return;
+      const boton = evento.target.closest('button[command="--copy"]');
+      if (!boton) return;
+      const idDestino = boton.getAttribute("commandfor");
+      const destino = idDestino ? document.getElementById(idDestino) : null;
+      if (destino) void ejecutarCopia(boton, destino);
+    });
+  }
+})();

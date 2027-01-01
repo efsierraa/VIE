@@ -5,7 +5,7 @@
 <noscript><p class="alert error">{{ t('soporte.noscript') }}</p></noscript>
 <p class="hint">{{ t('soporte.ayuda') }}</p>
 <p id="soporte-handoff-aviso" class="alert alerta" role="status" hidden></p>
-{% if user.role in ("admin", "superadmin") %}
+{% if user.role in ("admin", "superadmin") or (user.role == "org_admin" and conj_actual) %}
 <p class="hint"><a href="/admin/soporte">{{ t('soporte.ver_reportes') }}</a></p>
 {% endif %}
 

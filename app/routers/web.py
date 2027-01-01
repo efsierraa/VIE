@@ -166,6 +166,7 @@ from app.tenancy import (
     conjunto_por_codigo,
     es_admin_conjunto,
     exigir_conjunto,
+    generar_codigo_organizacion_unico,
     normalizar_codigo,
     organizacion_por_codigo,
 )
@@ -1557,6 +1558,7 @@ ERRORES_SUSCRIPCION = {
     "pago_no_disponible": "suscripcion.error.pago_no_disponible",
     "sin_pago_automatico": "suscripcion.error.sin_pago_automatico",
     "manual_fallo": "suscripcion.error.manual_fallo",
+    "conjunto_cambiado": "org.conflicto_pestana",
 }
 
 
@@ -1700,7 +1702,14 @@ def _render_suscribirse(
 def suscribirse_page(request: Request, pago: str = "", db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is not None:
-        destino = "/suscripcion" if user.role == ROLE_ADMIN else HOME.get(user.role, "/acerca")
+        if es_admin_conjunto(user):
+            destino = (
+                "/suscripcion"
+                if conjunto_activo_id(user) is not None
+                else "/org/sin-conjuntos"
+            )
+        else:
+            destino = HOME.get(user.role, "/acerca")
         return RedirectResponse(destino, status_code=303)
     modo_pago = _modo_pago_valor(pago)
     return _render_suscribirse(
@@ -2192,8 +2201,18 @@ def _render_estado_suscripcion(
     user_actual = current_user_or_none(request, db)
     mostrar_detalle = bool(
         user_actual is not None
-        and user_actual.role == ROLE_ADMIN
-        and getattr(user_actual, "conjunto_id", None) == suscripcion.conjunto_id
+        and (
+            (
+                user_actual.role == ROLE_ADMIN
+                and getattr(user_actual, "conjunto_id", None) == suscripcion.conjunto_id
+            )
+            or (
+                user_actual.role == ROLE_ORG_ADMIN
+                and conjunto is not None
+                and user_actual.organization_id is not None
+                and conjunto.organization_id == user_actual.organization_id
+            )
+        )
     )
     resumen_vista = resumen if mostrar_detalle else _resumen_publico(resumen)
     login_url = "/login"
@@ -2513,6 +2532,18 @@ def _suscripcion_de_admin(user: User) -> Suscripcion | None:
     return getattr(conjunto, "suscripcion", None) if conjunto is not None else None
 
 
+def _conjunto_esperado_coincide(
+    user: User, conjunto_id_esperado: str | None
+) -> bool:
+    """Protección multi-pestaña en formularios POST nativos de /suscripcion para `org_admin`."""
+    if user.role != ROLE_ORG_ADMIN or not conjunto_id_esperado:
+        return True
+    valor = conjunto_id_esperado.strip()
+    if not (valor.isascii() and valor.isdigit()):
+        return False
+    return int(valor) == conjunto_activo_id(user)
+
+
 def _contexto_pagina_suscripcion(
     db: Session,
     user: User,
@@ -2615,10 +2646,13 @@ def suscripcion_page(
 @router.post("/suscripcion/pagar")
 def suscripcion_pagar(
     request: Request,
+    conjunto_id_esperado: str | None = Form(None),
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     _preparar_post_suscripcion(request, db, "suscripcion-pagar")
+    if not _conjunto_esperado_coincide(user, conjunto_id_esperado):
+        return RedirectResponse("/suscripcion?error=conjunto_cambiado", status_code=303)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)
@@ -2646,10 +2680,13 @@ def suscripcion_pagar(
 @router.post("/suscripcion/cancelar")
 def suscripcion_cancelar(
     request: Request,
+    conjunto_id_esperado: str | None = Form(None),
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     _preparar_post_suscripcion(request, db, "suscripcion-cancelar")
+    if not _conjunto_esperado_coincide(user, conjunto_id_esperado):
+        return RedirectResponse("/suscripcion?error=conjunto_cambiado", status_code=303)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None or not suscripcion.preapproval_id:
         return RedirectResponse("/suscripcion?error=sin_pago_automatico", status_code=303)
@@ -2689,11 +2726,14 @@ def suscripcion_organizacion_conjuntos(
     codigo: list[str] = Form([]),
     pais: str = Form(PAIS_DEFECTO),
     accion: str = Form("mercadopago"),
+    conjunto_id_esperado: str | None = Form(None),
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     """Compra uno o varios Conjuntos adicionales para la organización del admin."""
     _preparar_post_suscripcion(request, db, "suscripcion-organizacion")
+    if not _conjunto_esperado_coincide(user, conjunto_id_esperado):
+        return RedirectResponse("/suscripcion?error=conjunto_cambiado", status_code=303)
     nombres = list(conjunto)
     codigos = [valor.strip().lower() for valor in codigo]
     formulario = {
@@ -2828,10 +2868,13 @@ def suscripcion_organizacion_conjuntos(
 @router.post("/suscripcion/manual")
 def suscripcion_manual(
     request: Request,
+    conjunto_id_esperado: str | None = Form(None),
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     _preparar_post_suscripcion(request, db, "suscripcion-manual-admin")
+    if not _conjunto_esperado_coincide(user, conjunto_id_esperado):
+        return RedirectResponse("/suscripcion?error=conjunto_cambiado", status_code=303)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)
@@ -3591,7 +3634,7 @@ def plataforma_organizacion_page(
         total_items=conjuntos_pag["total_filtrados"],
     )
     if not org.code:
-        org.code = generar_codigo_organizacion(org.name, org.id)
+        org.code = generar_codigo_organizacion_unico(db, org.name, org.id)
         db.commit()
     org_admins = (
         db.query(User)
