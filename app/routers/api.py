@@ -8285,6 +8285,7 @@ def toggle_org_admin_plataforma(
     if objetivo is None:
         raise HTTPException(404, "Usuario no encontrado")
     objetivo.active = not bool(objetivo.active)
+    objetivo.pendiente_activacion_pago = False
     if not objetivo.active:
         cerrar_sesion_vigente(objetivo)
         db.query(Invitation).filter(
@@ -8301,3 +8302,41 @@ def toggle_org_admin_plataforma(
         admin.username,
     )
     return {"ok": True, "active": bool(objetivo.active)}
+
+
+@router.post("/plataforma/organizaciones/{organization_id}/org-admins/{user_id}/bloquear-activacion")
+def bloquear_activacion_org_admin_plataforma(
+    organization_id: int,
+    user_id: int,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Revoca la auto-activación pendiente de pago de un `org_admin` antes del primer cobro."""
+    objetivo = (
+        db.query(User)
+        .filter(
+            User.id == user_id,
+            User.role == ROLE_ORG_ADMIN,
+            User.organization_id == organization_id,
+            User.conjunto_id.is_(None),
+        )
+        .first()
+    )
+    if objetivo is None:
+        raise HTTPException(404, "Usuario no encontrado")
+    objetivo.active = False
+    objetivo.pendiente_activacion_pago = False
+    cerrar_sesion_vigente(objetivo)
+    db.query(Invitation).filter(
+        Invitation.user_id == objetivo.id,
+        Invitation.used_at.is_(None),
+        Invitation.revoked_at.is_(None),
+    ).update({Invitation.revoked_at: utcnow()}, synchronize_session="fetch")
+    db.commit()
+    log.info(
+        "plataforma_org_admin_activacion_bloqueada org=%s usuario=%s por=%s",
+        organization_id,
+        objetivo.username,
+        admin.username,
+    )
+    return {"ok": True, "active": False, "pendiente_activacion_pago": False}

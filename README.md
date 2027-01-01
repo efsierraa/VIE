@@ -62,13 +62,14 @@ En el celular, las páginas se organizan con una barra de navegación inferior.
 El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoalojar gratis.
 La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual **pagada** por
 conjunto: precio inicial de **50.000 COP/mes**, hasta 10.000 cuentas por conjunto, 5 días de
-gracia tras vencer el periodo pagado y pago con Mercado Pago Suscripciones en COP. El
-**plan Organización** permite a una organización con más de un conjunto comprar varios
-conjuntos desde `/suscribirse` o agregar conjuntos adicionales desde `/suscripcion`, hasta
-10 por defecto (configurable en `/plataforma`). Las organizaciones que necesitan más
-conjuntos que ese tope se atienden por ventas en `mariana.vazquez@vie-app.co`;
+gracia tras vencer el periodo pagado y pago con Mercado Pago Suscripciones en COP. El **plan Organización** permite a una organización con más de un conjunto comprar varios
+conjuntos desde `/suscribirse` (creando una sola cuenta multi-conjunto `org_admin` con un
+único 2FA, código de organización `org-...` elegido en el alta y selector rápido para operar
+todos los conjuntos activos sin cerrar sesión) o agregar conjuntos adicionales desde
+`/suscripcion`, hasta 10 por defecto (configurable en `/plataforma`). Las organizaciones que
+necesitan más conjuntos que ese tope se atienden por ventas en `mariana.vazquez@vie-app.co`;
 superadministración las suscribe desde `/plataforma` con un CSV (detalle en
-[docs/suscripciones.md](docs/suscripciones.md)). Si Mercado Pago falla o no está configurado,
+[docs/suscripciones.md](docs/suscripciones.md) y [docs/org-admin.md](docs/org-admin.md)). Si Mercado Pago falla o no está configurado,
 la compra se gestiona por correo a `soporte@vie-app.co` y superadministración la activa
 desde `/plataforma → Pagos manuales`. La superadministración también puede deshabilitar los pagos en línea
 desde `/plataforma → Suscripciones`; el pago manual sigue disponible. Los conjuntos pagados

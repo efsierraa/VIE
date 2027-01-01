@@ -36,6 +36,16 @@
   <p class="suscripcion-estado-chip"><span class="chip chip-suscripcion-{{ estado_clase }}">{{ estado_texto }}</span></p>
   {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
 
+  {% if codigo_org_alta %}
+  <p class="hint copiar-inline">
+    <span>{{ t('org.codigo_acceso_etiqueta') }} <code id="codigo-org-estado">{{ codigo_org_alta }}</code></span>
+    <span class="copiar-control">
+      <button type="button" class="small secundario copiar-boton" command="--copy" commandfor="codigo-org-estado" aria-label="{{ t('org.copiar_codigo_aria') }}">{{ t('comun.copiar') }}</button>
+      <span class="copiar-estado" role="status" aria-live="polite"></span>
+    </span>
+  </p>
+  {% endif %}
+
   <dl class="suscripcion-datos">
     {% if mostrar_detalle %}
     <div><dt>{{ t('suscripcion.estado_pagina.organizacion') }}</dt><dd>{{ (organizacion.name if organizacion else '—')|e }}</dd></div>

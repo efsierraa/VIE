@@ -434,3 +434,59 @@ test("un org_admin entra con código de organización y cambia de conjunto desde
     screen.getByRole("button", /Cambiar conjunto activo/i),
   ).toContainText("Conjunto E2E Dos");
 });
+
+test("suscribirse Plan Organización sugiere codigo_organizacion y respeta edición manual", async ({
+  app,
+  screen,
+}) => {
+  await app.open("/suscribirse");
+  const campoOrg = screen.getByLabel("Organización o administración");
+  await campoOrg.fill("Seguridad Andina");
+  await screen.getByRole("radio", /VIE Organización/).tap();
+
+  const campoCodigoOrg = screen.getByLabel(
+    /Código de acceso de tu organización/i,
+  );
+  await expect(campoCodigoOrg).toBeVisible();
+  await expect(campoCodigoOrg).toHaveValue("org-seguridad-andina");
+
+  await campoCodigoOrg.fill("org-andina-pro");
+  await campoOrg.fill("Seguridad Andina S.A.S.");
+  await expect(campoCodigoOrg).toHaveValue("org-andina-pro");
+
+  await screen.getByRole("radio", /VIE Conjunto/).tap();
+  await expect(campoCodigoOrg).toBeHidden();
+});
+
+test("org_admin ve su código copiable en /cuenta y opera otro conjunto desde /suscripcion", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion(
+    { app, screen, browser },
+    "org_admin",
+    "org-organizacion-e2e-1",
+  );
+
+  await browser.goto("/cuenta");
+  await expect(screen.getByText("org-organizacion-e2e-1")).toBeVisible();
+  await expect(
+    screen.getByRole("button", /Copiar código de acceso de la organización/i),
+  ).toBeVisible();
+  await expect(screen.getByText(/Sin conjunto asignado/i)).toBeHidden();
+
+  await browser.goto("/suscripcion");
+  await expect(screen.getByText("org-organizacion-e2e-1")).toBeVisible();
+  const botonOperar = screen.getByRole(
+    "button",
+    /Cambiar al conjunto Conjunto E2E Dos/i,
+  );
+  await expect(botonOperar).toBeVisible();
+  await botonOperar.tap();
+
+  await expect(browser).toHaveURL("/suscripcion");
+  await expect(
+    screen.getByRole("button", /Cambiar conjunto activo/i),
+  ).toContainText("Conjunto E2E Dos");
+});

@@ -11,8 +11,8 @@ Antes de `org_admin` (#467), administrar 100 o 500 conjuntos dentro de la misma 
 
 ## Modelo de datos e identidad
 
-- `Organization.code` (`VARCHAR(40)`, único sin distinguir mayúsculas): código de acceso exclusivo de la organización con formato `org-<slug>-<id>` (generado con desempate anti-colisión mediante `generar_codigo_organizacion_unico` al crear la organización y completado en arranque para organizaciones existentes). Ningún conjunto ni importación CSV puede usar el mismo código que una organización.
-- `User.organization_id` (`INTEGER`, FK a `organizations.id`): solo se asigna cuando `User.role == "org_admin"`. Para `org_admin`, `User.conjunto_id` permanece siempre `NULL`. La limpieza de cuentas `org_admin` al purgar una prueba vencida (`app/pruebas_gratuitas.py`) o al cumplirse la retención de 6 meses sobre el 100 % de los conjuntos de la organización (`app/retencion_suscripciones.py`) se ejecuta explícitamente en aplicación para garantizar el mismo comportamiento en PostgreSQL y SQLite.
+- `Organization.code` (`VARCHAR(40)`, único sin distinguir mayúsculas): código de acceso exclusivo de la organización con formato `org-...` (`^org-[a-z0-9][a-z0-9-]{1,35}$`). En el alta autoservicio del **plan Organización** (`/suscribirse`, 2–10 conjuntos), el comprador elige su propio `codigo_organizacion` (autocompletado editable `org-<slug>`); en organizaciones creadas por `/plataforma` o de un solo conjunto se genera automáticamente con `generar_codigo_organizacion_unico`. Ningún conjunto ni importación CSV puede usar el mismo código que una organización.
+- `User.organization_id` (`INTEGER`, FK a `organizations.id`): solo se asigna cuando `User.role == "org_admin"`. Para `org_admin`, `User.conjunto_id` permanece siempre `NULL`. `User.pendiente_activacion_pago` (`BOOLEAN`, por defecto `False`) es `True` únicamente para cuentas `org_admin` nacidas inactivas en un alta pagada de `/suscribirse` esperando su primer pago aprobado o manual; se consume atómicamente en ese primer pago o al intervenir desde `/plataforma` para impedir reactivar cuentas revocadas. La limpieza de cuentas `org_admin` al purgar una prueba vencida (`app/pruebas_gratuitas.py`) o al cumplirse la retención de 6 meses sobre el 100 % de los conjuntos de la organización (`app/retencion_suscripciones.py`) se ejecuta explícitamente mediante `purgar_org_admins_organizacion` para garantizar el mismo comportamiento en PostgreSQL y SQLite.
 - Índices únicos parciales separados:
   - `uq_users_superadmin_username_hash`: `username_hash` único para `superadmin` (`conjunto_id IS NULL AND organization_id IS NULL`).
   - `uq_users_org_admin_username_hash`: `(organization_id, username_hash)` único para `org_admin` (`organization_id IS NOT NULL AND conjunto_id IS NULL`).
@@ -58,15 +58,21 @@ sequenceDiagram
 | **Conjunto activo desactivado en caliente** | En la siguiente petición, la app reasigna automáticamente al primer conjunto activo restante de la organización y muestra un aviso en la parte superior. |
 | **0 conjuntos activos en la organización** | Las pantallas operativas (`/admin*`) redirigen a `/org/sin-conjuntos` y las APIs operativas responden `403`. El `org_admin` conserva acceso a `/cuenta`, `/soporte` y `/api/me/*` para gestionar su perfil y contactar soporte. |
 
-## Alta y gestión desde `/plataforma`
+## Alta en autoservicio y gestión desde `/plataforma`
 
-Solo la superadministración (`/plataforma/organizaciones/{id}`) puede crear, reenviar invitación y activar o desactivar cuentas `org_admin` de una organización:
+Existen dos vías de alta para `org_admin`:
+
+1. **Autoservicio en `/suscribirse` (plan Organización, 2–10 conjuntos):** al seleccionar **VIE Organización**, el comprador define su `codigo_organizacion` (`org-...`) y la app crea una sola cuenta `org_admin` (sin duplicar cuentas `admin` locales por edificio). En prueba gratuita el `org_admin` y el primer conjunto nacen activos; en alta pagada el `org_admin` nace inactivo con `pendiente_activacion_pago=True` y se activa atómicamente con el primer pago aprobado o manual de cualquier conjunto del lote inicial. La cookie firmada corta `vie_org_alta` (`HttpOnly`, `path=/suscripcion`, sin PII) muestra únicamente `org.code` en `/suscripcion/estado/<token>` para comodidad del mismo navegador y nunca en `/suscripcion/confirmada` (donde carga GTM).
+2. **Superadministración desde `/plataforma/organizaciones/{id}`:** puede crear, reenviar invitación, activar/desactivar y bloquear la auto-activación pendiente antes del primer cobro:
 
 - `POST /api/plataforma/organizaciones/{org_id}/org-admins`
 - `POST /api/plataforma/organizaciones/{org_id}/org-admins/{user_id}/invitar`
 - `POST /api/plataforma/organizaciones/{org_id}/org-admins/{user_id}/toggle`
+- `POST /api/plataforma/organizaciones/{org_id}/org-admins/{user_id}/bloquear-activacion`
 
-La cuenta nace pendiente con invitación de un solo uso (`/invitacion/<token>`) válida por 72 horas. Al activar su contraseña, el usuario inicia sesión con el código de su organización (`org.code`) y activa su 2FA obligatorio con etiqueta `<usuario>@<org.code>`.
+Las cuentas creadas desde `/plataforma` nacen pendientes con invitación de un solo uso (`/invitacion/<token>`) válida por 72 horas. Al activar su contraseña, el usuario inicia sesión con el código de su organización (`org.code`) y activa su 2FA obligatorio con etiqueta `<usuario>@<org.code>`.
+
+**Cupos y métricas:** las cuentas `org_admin` (`conjunto_id IS NULL`) no consumen el cupo local de cuentas de cada conjunto (25 en prueba gratuita / 10.000 en suscripción pagada), pero sí se contabilizan en los totales de usuarios de `/plataforma` para reflejar organizaciones operadas únicamente por `org_admin`.
 
 ## Selector accesible en la cabecera y pantallas de gestión
 

@@ -66,6 +66,43 @@
     const plantillaExtra = document.getElementById("plan-extra-plantilla");
     const avisoPrueba = document.querySelector("[data-plan-prueba-aviso]");
     const avisoLote = formularioPlan.querySelector("[data-cantidad-aviso]");
+    const campoOrg = formularioPlan.querySelector('input[name="organizacion"]');
+    const campoCodigoOrg = formularioPlan.querySelector(
+      "[data-codigo-organizacion]",
+    );
+
+    const sugerirCodigoOrg = (nombre) => {
+      const slug = String(nombre || "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 36)
+        .replace(/-+$/g, "");
+      return slug.length >= 2 ? `org-${slug}` : "";
+    };
+
+    const sincronizarCodigoOrg = () => {
+      if (!campoOrg || !campoCodigoOrg) return;
+      if (campoCodigoOrg.dataset.editadoManual === "1") return;
+      const sugerido = sugerirCodigoOrg(campoOrg.value);
+      if (sugerido) campoCodigoOrg.value = sugerido;
+    };
+
+    if (campoCodigoOrg) {
+      if (campoCodigoOrg.value.trim()) {
+        campoCodigoOrg.dataset.editadoManual = "1";
+      }
+      campoCodigoOrg.addEventListener("input", () => {
+        campoCodigoOrg.dataset.editadoManual = campoCodigoOrg.value.trim()
+          ? "1"
+          : "";
+      });
+    }
+    if (campoOrg && campoCodigoOrg) {
+      campoOrg.addEventListener("input", sincronizarCodigoOrg);
+    }
 
     const sincronizarExtra = () => {
       if (!selectorCantidad || !contenedorExtra || !plantillaExtra) return;
@@ -97,7 +134,13 @@
         );
       });
       if (avisoPrueba) avisoPrueba.hidden = !esOrganizacion;
-      if (esOrganizacion) sincronizarExtra();
+      if (esOrganizacion) {
+        if (selectorCantidad && Number(selectorCantidad.value) < 2) {
+          selectorCantidad.value = "2";
+        }
+        sincronizarExtra();
+        sincronizarCodigoOrg();
+      }
     };
 
     window.addEventListener("pageshow", actualizarPlan);

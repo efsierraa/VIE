@@ -2558,6 +2558,25 @@ def _agregar_soporte_org_admin() -> None:
                     "ALTER TABLE users ADD COLUMN organization_id INTEGER "
                     "REFERENCES organizations(id)"
                 )
+        if "pendiente_activacion_pago" not in cols_user:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "ALTER TABLE users ADD COLUMN pendiente_activacion_pago "
+                    "BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+    if "solicitudes_prueba" in tablas:
+        cols_sol = {c["name"] for c in inspector.get_columns("solicitudes_prueba")}
+        if "codigo_organizacion" not in cols_sol:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "ALTER TABLE solicitudes_prueba ADD COLUMN codigo_organizacion VARCHAR(40)"
+                )
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_solicitudes_prueba_codigo_organizacion "
+                "ON solicitudes_prueba (codigo_organizacion)"
+            )
+    if "users" in tablas:
         with engine.begin() as conn:
             conn.exec_driver_sql(
                 "CREATE INDEX IF NOT EXISTS ix_users_organization_id "

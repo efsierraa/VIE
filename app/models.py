@@ -414,6 +414,12 @@ class User(Base):
     developer_mode = Column(
         Boolean, default=False, server_default=text("false"), nullable=False
     )
+    # Alta pagada de Plan Organización (#475): True únicamente mientras el
+    # `org_admin` espera el primer pago aprobado/manual de su lote inicial.
+    # Se consume atómicamente en ese primer pago o al intervenir desde `/plataforma`.
+    pendiente_activacion_pago = Column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
 
     # Carga perezosa a propósito: `_residente_piscina` bloquea la fila del
     # residente con db.get(..., with_for_update=True); un join externo en *esa*
@@ -1609,6 +1615,7 @@ class SolicitudPrueba(Base):
     organizacion = Column(pii.PiiText, nullable=False)
     conjunto = Column(pii.PiiText, nullable=False)
     codigo = Column(String(40), unique=True, nullable=False, index=True)
+    codigo_organizacion = Column(String(40), nullable=True, index=True)
     pais = Column(
         String(2),
         nullable=False,

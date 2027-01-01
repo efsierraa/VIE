@@ -68,6 +68,19 @@ def _limpiar_por_codigo(codigo: str) -> None:
         org_id = conjunto.organization_id
         db.query(Conjunto).filter(Conjunto.id == conjunto.id).delete(synchronize_session=False)
         if org_id and not db.query(Conjunto).filter(Conjunto.organization_id == org_id).first():
+            oa_ids = [
+                fila[0]
+                for fila in db.query(User.id)
+                .filter(User.organization_id == org_id)
+                .all()
+            ]
+            if oa_ids:
+                db.query(Invitation).filter(Invitation.user_id.in_(oa_ids)).delete(
+                    synchronize_session=False
+                )
+                db.query(User).filter(User.id.in_(oa_ids)).delete(
+                    synchronize_session=False
+                )
             db.query(Organization).filter(Organization.id == org_id).delete(
                 synchronize_session=False
             )
@@ -1780,16 +1793,19 @@ def test_plan_organizacion_registro_publico_compra_varios_conjuntos(client):
     sufijo = uuid4().hex[:8]
     codigo_uno = f"p1-{sufijo}"
     codigo_dos = f"p2-{sufijo}"
+    codigo_org = f"org-plan-{sufijo}"
     datos = _datos_alta(sufijo)
     try:
         venta = client.get("/suscribirse")
         assert 'name="plan" value="organizacion"' in venta.text
         assert "data-cantidad-conjuntos" in venta.text
+        assert 'name="codigo_organizacion"' in venta.text
         assert "suscripcion_plan.js" in venta.text
         r = client.post(
             "/suscribirse",
             data={
                 **datos,
+                "codigo_organizacion": codigo_org,
                 "conjunto": f"Primero {sufijo}",
                 "codigo": codigo_uno,
                 "plan": "organizacion",
@@ -1803,8 +1819,14 @@ def test_plan_organizacion_registro_publico_compra_varios_conjuntos(client):
         )
         assert r.status_code == 303, r.text
         assert r.headers["location"].startswith("/suscripcion/estado/")
+        # Cookie firmada de conveniencia muestra únicamente org.code (cero PII) en /suscripcion/estado/<token>
+        estado_propio = client.get(r.headers["location"])
+        assert estado_propio.status_code == 200
+        assert codigo_org in estado_propio.text
+        assert datos["username"] not in estado_propio.text
         with SessionLocal() as db:
             org = db.query(Organization).filter(Organization.name == datos["organizacion"]).one()
+            assert org.code == codigo_org
             conjuntos = (
                 db.query(Conjunto)
                 .filter(Conjunto.organization_id == org.id)
@@ -1812,6 +1834,22 @@ def test_plan_organizacion_registro_publico_compra_varios_conjuntos(client):
                 .all()
             )
             assert [c.code for c in conjuntos] == sorted([codigo_uno, codigo_dos])
+            # Plan Organización crea una sola cuenta org_admin (sin duplicar admin locales)
+            admins_locales = (
+                db.query(User)
+                .filter(User.conjunto_id.in_([c.id for c in conjuntos]))
+                .all()
+            )
+            assert admins_locales == []
+            org_admin = (
+                db.query(User)
+                .filter(User.organization_id == org.id, User.role == "org_admin")
+                .one()
+            )
+            assert org_admin.username == datos["username"]
+            assert org_admin.conjunto_id is None
+            assert org_admin.active is False
+            assert org_admin.pendiente_activacion_pago is True
             for conjunto in conjuntos:
                 suscripcion = (
                     db.query(Suscripcion)
@@ -1820,9 +1858,7 @@ def test_plan_organizacion_registro_publico_compra_varios_conjuntos(client):
                 )
                 assert suscripcion.estado == "pendiente"
                 assert suscripciones.solicitud_manual_pendiente(db, suscripcion.id) is not None
-                admin = db.get(User, suscripcion.admin_id)
-                assert admin.username == datos["username"]
-                assert admin.active is False
+                assert suscripcion.admin_id == org_admin.id
     finally:
         _limpiar_por_codigo(codigo_uno)
         _limpiar_por_codigo(codigo_dos)

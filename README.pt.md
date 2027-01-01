@@ -64,11 +64,13 @@ graça. A instância oficial em `vie-app.co` é sustentada por uma assinatura me
 por condomínio: preço inicial de **50.000 COP/mês**, até 10.000 contas por condomínio, 5
 dias de carência após o fim do período pago e pagamento com Mercado Pago Assinaturas em
 COP. O **plano Organização** permite que uma organização com mais de um condomínio compre
-vários condomínios em `/suscribirse` ou adicione condomínios em `/suscripcion`, até 10 por
-padrão (configurável em `/plataforma`). Organizações que precisam de mais condomínios que
-esse limite são atendidas por vendas em `mariana.vazquez@vie-app.co`; a superadministração
-as assina em `/plataforma` com um CSV (detalhes em
-[docs/suscripciones.md](docs/suscripciones.md)). Se o Mercado Pago falhar ou não estiver
+vários condomínios em `/suscribirse` (criando uma única conta multi-condomínio `org_admin`
+com um só 2FA, código da organização `org-...` escolhido no cadastro e seletor rápido para
+operar todos os condomínios ativos sem sair da sessão) ou adicione condomínios em
+`/suscripcion`, até 10 por padrão (configurável em `/plataforma`). Organizações que precisam
+de mais condomínios que esse limite são atendidas por vendas em `mariana.vazquez@vie-app.co`;
+a superadministração as assina em `/plataforma` com um CSV (detalhes em
+[docs/suscripciones.md](docs/suscripciones.md) e [docs/org-admin.md](docs/org-admin.md)). Se o Mercado Pago falhar ou não estiver
 configurado, a compra é tratada por e-mail em `soporte@vie-app.co`, e a superadministração
 a ativa em `/plataforma → Pagamentos manuais`. A superadministração também pode desativar os pagamentos online
 em `/plataforma → Suscripciones`; o pagamento manual continua disponível. Condomínios pagos

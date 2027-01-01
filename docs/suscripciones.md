@@ -15,18 +15,25 @@ guía técnica y operativa de esa suscripción.
   que el tope vigente (10 por defecto) se atiende por ventas en
   `mariana.vazquez@vie-app.co` y superadministración la suscribe con CSV desde
   `/plataforma` (ver **Suscripción por CSV desde plataforma**, más abajo).
-- El **plan Organización** es para organizaciones con más de un conjunto. La
-  administración compra conjuntos adicionales desde `/suscripcion` hasta el tope
-  configurable `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` (10 por defecto,
-  editable entre 2 y 1000 en `/plataforma`). Cada conjunto adicional tiene su
-  propia fila en `suscripciones`, su propio pago mensual y su propio código. El
-  tope de autoservicio no cambia: las organizaciones que necesitan más
-  conjuntos que el tope vigente se atienden por ventas y CSV desde
-  `/plataforma`.
-- Al crear un conjunto adicional se crea una cuenta de administración propia para
-  ese conjunto con el mismo usuario, nombres, correo y clave de quien compra; el
-  nuevo conjunto y la cuenta nacen inactivos hasta confirmar el pago. Cada cuenta
-  tiene su propio 2FA, que se configura al entrar con el nuevo código.
+- El **plan Organización** es para organizaciones con más de un conjunto. Desde
+  `/suscribirse` se eligen entre 2 y el tope configurable
+  `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` (10 por defecto, editable entre
+  2 y 1000 en `/plataforma`) junto con un código de acceso de organización
+  `org-...`: el alta crea **una sola cuenta `org_admin`** (un único acceso y
+  un solo 2FA con selector rápido en la cabecera) en lugar de duplicar cuentas
+  `admin` locales por edificio, mientras cada conjunto conserva su propia fila
+  en `suscripciones`, su propio pago mensual y su propio código para
+  residentes, guardas y administración local opcional. Cuando un `org_admin`
+  agrega conjuntos adicionales desde `/suscripcion`, no se crean cuentas
+  `admin` locales duplicadas (`Suscripcion.admin_id = None`): el nuevo conjunto
+  aparece en su selector en cuanto se activa el pago. El tope de autoservicio
+  no cambia: las organizaciones que necesitan más conjuntos que el tope vigente
+  se atienden por ventas y CSV desde `/plataforma`.
+- Cuando quien agrega conjuntos adicionales desde `/suscripcion` es una cuenta
+  `admin` local de un solo conjunto (sin `org_admin`), no se auto-promueve a
+  `org_admin` para evitar escalada lateral entre edificios: cada conjunto
+  adicional nace con su propia cuenta `admin` local (mismo usuario, nombres,
+  correo y clave, con código y 2FA propios) e inactivo hasta confirmar el pago.
 - Cada conjunto admite hasta **10.000 cuentas totales** (activas e inactivas). El
   límite se aplica al alta individual, al CSV de usuarios y al alta de admin en
   plataforma, y se configura en `/plataforma`. Durante la prueba gratuita el cupo
@@ -50,9 +57,13 @@ guía técnica y operativa de esa suscripción.
   paquetes, piscina, cuentas, invitaciones, ediciones, fotos documentales y
   configuración del asistente) y conserva Organización, Conjunto, Suscripción,
   pagos, solicitudes manuales, feedback con adjuntos y uso/auditoría del
-  asistente. Corre al arrancar y a diario; `VIE_RETENCION_VENCIDA_MESES` ajusta
-  el plazo (6 por defecto). La gracia y esta retención de 6 meses aplican a
-  suscripciones pagadas, no a la prueba gratuita.
+  asistente. Si el 100 % de los Conjuntos de una Organización ya fueron purgados
+  (sin ningún Conjunto exento, activo, pendiente, en gracia ni en prueba sin
+  purgar), la retención también purga las cuentas `org_admin` de esa
+  Organización desvinculando sus registros retenidos. Corre al arrancar y a diario;
+  `VIE_RETENCION_VENCIDA_MESES` ajusta el plazo (6 por defecto). La gracia y
+  esta retención de 6 meses aplican a suscripciones pagadas, no a la prueba
+  gratuita.
 - **Cancelación:** se hace desde `/suscripcion` o Mercado Pago, aplica al final
   del periodo ya pagado y no genera reembolsos automáticos.
 - **Precio:** las suscripciones existentes conservan el precio con el que se
