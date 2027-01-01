@@ -3258,7 +3258,12 @@ def plataforma_organizacion_page(
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Detalle SSR de una organización: marca, alta de conjunto y lista paginada (#460)."""
+    """Detalle SSR de una organización: marca, alta de conjunto y lista paginada (#460).
+
+    A diferencia de `/plataforma` (que solo escribe cookies si llegan `?org=`/`?conjunto=`),
+    visitar el detalle de una organización actualiza la cookie de organización reciente
+    para mostrarla en el banner recomendado al regresar al maestro.
+    """
     ahora = utcnow()
     resumen = plataforma_catalogo.resumen_organizacion(
         db, organization_id, ahora=ahora
@@ -3269,21 +3274,17 @@ def plataforma_organizacion_page(
 
     conjunto_consulta = _id_consulta(conjunto)
     conjunto_verificado = None
-    conjunto_recomendado_obj = None
     if conjunto_consulta is not None:
         con_obj = db.get(Conjunto, conjunto_consulta)
         if con_obj is not None and con_obj.organization_id == org.id:
             conjunto_verificado = con_obj.id
-            conjunto_recomendado_obj = con_obj
-    if conjunto_recomendado_obj is None:
+    conjunto_recomendado = conjunto_verificado
+    if conjunto_recomendado is None:
         con_cookie = leer_id_plataforma(request, PLATAFORMA_CONJUNTO_COOKIE)
         if con_cookie is not None:
             con_cookie_obj = db.get(Conjunto, con_cookie)
             if con_cookie_obj is not None and con_cookie_obj.organization_id == org.id:
-                conjunto_recomendado_obj = con_cookie_obj
-    conjunto_recomendado = (
-        conjunto_recomendado_obj.id if conjunto_recomendado_obj is not None else None
-    )
+                conjunto_recomendado = con_cookie_obj.id
 
     solo_pendientes_activo = plataforma_catalogo.es_verdadero_query(solo_pendientes)
     pagina_num = _pagina(pagina)
@@ -3294,7 +3295,7 @@ def plataforma_organizacion_page(
         solo_pendientes=solo_pendientes_activo,
         pagina=pagina_num,
         por_pagina=plataforma_catalogo.CONJUNTOS_POR_PAGINA,
-        conjunto_recomendado_obj=conjunto_recomendado_obj,
+        conjunto_recomendado_id=conjunto_recomendado,
         total_sin_filtro=resumen["n_conjuntos"],
         ahora=ahora,
         perfil_traducido_fn=perfil_traducido_seguro,

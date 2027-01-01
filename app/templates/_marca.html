@@ -1,3 +1,4 @@
+{# nivel_titulo admite 'h2' (por defecto, p. ej. admin.html) o 'h3' (dentro de <details>); cualquier otro valor cae a 'h2'. #}
 {% macro tarjeta_marca(id, endpoint, estado, es_organizacion, titulo, intro, nombre_org, nombre_conj="", nivel_titulo="h2") %}
 {% set nivel_seguro = nivel_titulo if nivel_titulo in ('h2', 'h3') else 'h2' %}
 {% set subnivel = "h4" if nivel_seguro == "h3" else "h3" %}

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from sqlalchemy import and_, exists, func, or_
+from sqlalchemy import and_, case, exists, func, or_
 from sqlalchemy.orm import Session
 
 from app import paises, pii
@@ -387,7 +387,6 @@ def listar_conjuntos_organizacion_paginados(
     pagina: int = 1,
     por_pagina: int = CONJUNTOS_POR_PAGINA,
     conjunto_recomendado_id: int | None = None,
-    conjunto_recomendado_obj: Conjunto | None = None,
     total_sin_filtro: int | None = None,
     ahora=None,
     perfil_traducido_fn,
@@ -395,9 +394,8 @@ def listar_conjuntos_organizacion_paginados(
 ) -> dict:
     """Lista paginada de conjuntos de una organización con admins e invitaciones en lotes.
 
-    Nota: en la página 1 sin filtros, si el conjunto recomendado pertenece a la
-    organización y no quedó en la primera porción alfabética, se inserta al inicio
-    (máximo ``por_pagina + 1`` elementos en esa página).
+    Cuando ``conjunto_recomendado_id`` está definido y no hay filtros activos, el
+    orden SQL antepone ese conjunto sin duplicarlo entre páginas ni exceder ``por_pagina``.
     """
     marca_tiempo = ahora or utcnow()
     pagina_segura = max(int(pagina or 1), 1)
@@ -443,8 +441,14 @@ def listar_conjuntos_organizacion_paginados(
         total_filtrados = int(
             consulta.with_entities(func.count(Conjunto.id)).scalar() or 0
         )
+    criterios_orden = [func.lower(Conjunto.name), Conjunto.id]
+    if conjunto_recomendado_id is not None and not hay_filtro:
+        criterios_orden = [
+            case((Conjunto.id == conjunto_recomendado_id, 0), else_=1),
+            *criterios_orden,
+        ]
     filas = (
-        consulta.order_by(func.lower(Conjunto.name), Conjunto.id)
+        consulta.order_by(*criterios_orden)
         .offset((pagina_segura - 1) * por_pagina)
         .limit(por_pagina + 1)
         .all()
@@ -452,25 +456,6 @@ def listar_conjuntos_organizacion_paginados(
     hay_anterior = pagina_segura > 1
     hay_siguiente = len(filas) > por_pagina
     conjuntos_pagina = list(filas[:por_pagina])
-
-    rec_id = (
-        conjunto_recomendado_obj.id
-        if conjunto_recomendado_obj is not None
-        else conjunto_recomendado_id
-    )
-    if (
-        rec_id is not None
-        and not hay_filtro
-        and pagina_segura == 1
-        and all(c.id != rec_id for c in conjuntos_pagina)
-    ):
-        rec = (
-            conjunto_recomendado_obj
-            if conjunto_recomendado_obj is not None
-            else db.get(Conjunto, rec_id)
-        )
-        if rec is not None and rec.organization_id == organization_id:
-            conjuntos_pagina.insert(0, rec)
 
     ids_conjunto = [c.id for c in conjuntos_pagina]
     cuentas_admin: list[User] = []

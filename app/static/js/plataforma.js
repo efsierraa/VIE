@@ -219,14 +219,20 @@ function abrirDetalleAncla(hash) {
   const destinoId = String(hash || "").replace(/^#/, "");
   if (!destinoId) return;
   const destino = document.getElementById(destinoId);
+  if (!destino) return;
   if (destino instanceof HTMLDetailsElement) {
     destino.open = true;
+    return;
   }
+  const contenedor = destino.closest("details");
+  if (contenedor instanceof HTMLDetailsElement) contenedor.open = true;
 }
 
 document.addEventListener("click", (ev) => {
   const enlace =
-    ev.target instanceof Element ? ev.target.closest('a[href^="#"]') : null;
+    ev.target instanceof Element
+      ? ev.target.closest('main a[href^="#"]')
+      : null;
   if (!enlace) return;
   abrirDetalleAncla(enlace.getAttribute("href"));
 });

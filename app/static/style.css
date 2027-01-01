@@ -1756,17 +1756,10 @@ details.card summary:focus-visible,
   scroll-margin-top: 4.5rem;
 }
 
-/* Aislamiento de renderizado en filas/tarjetas repetidas (Modern Web Guidance) */
-.tabla-orgs tbody tr,
-.conjunto {
+/* Aislamiento de renderizado en filas uniformes de la tabla de organizaciones */
+.tabla-orgs tbody tr {
   content-visibility: auto;
   contain-intrinsic-size: auto 68px;
-}
-@supports not (content-visibility: auto) {
-  .tabla-orgs tbody tr,
-  .conjunto {
-    contain: layout style paint;
-  }
 }
 
 /* Objetivos de puntero WCAG 2.5.8 (>=24px en escritorio, >=44px en móvil) */
@@ -2150,10 +2143,6 @@ a.github:hover { background: #000; }
     gap: 0.5rem;
   }
   .acciones-cuenta-botones button.small { margin: 0; }
-}
-
-@media (min-width: 560px) {
-  .plataforma-contadores { flex: 1 0 100%; }
 }
 
 @media (max-width: 480px) {
