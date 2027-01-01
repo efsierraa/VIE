@@ -1279,6 +1279,10 @@ l’administration est dans
 - Surveillance en lecture seule des séquences `INT4` PostgreSQL
   (`/api/plataforma/secuencias` et maintenance périodique) avec script opt-in et runbook
   de migration vers `BIGINT`; voir [docs/runbook-bigint.md](docs/runbook-bigint.md).
+- Stockage objet optionnel compatible S3/Cloudflare R2/MinIO (`VIE_STORAGE_BACKEND=s3`)
+  via SigV4 sur `httpx`, avec garde de chiffrement PII avant envoi, lecture double, file
+  transactionnelle de suppression (`storage_delete_queue`) et cache `ETag`/`304` des
+  logos; voir [docs/almacenamiento-objetos.md](docs/almacenamiento-objetos.md).
 - En-têtes de sécurité (CSP, HSTS…), photos validées sans EXIF.
 - Invitations à usage unique avec jeton HMAC et expiration de 72 heures ; les liens actifs antérieurs restent vérifiés jusqu’à régénération.
 - PII chiffrée au repos et HMAC keyé pour les recherches exactes, avec migration idempotente, rotation de clé et rédaction dans les journaux ([politique](docs/pii-fr.md)).

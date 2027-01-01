@@ -23,6 +23,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload, load_only
 
 from app import (
+    almacenamiento,
     asistente_conjunto,
     asistente_presupuesto,
     asistente_soporte,
@@ -3897,6 +3898,24 @@ def _version_logo_valida(valor: str) -> bool:
     return len(valor) == 64 and all(c in "0123456789abcdef" for c in valor)
 
 
+def _etag_coincide(request: Request | None, etag: str) -> bool:
+    """Evalúa If-None-Match (ETag fuerte o débil) después de autenticar y validar tenancy."""
+    if request is None:
+        return False
+    crudo = request.headers.get("if-none-match", "")
+    if not crudo:
+        return False
+    for parte in crudo.split(","):
+        candidato = parte.strip()
+        if candidato == "*":
+            return True
+        if candidato.startswith("W/"):
+            candidato = candidato[2:].strip()
+        if candidato == etag:
+            return True
+    return False
+
+
 def _respuesta_logo(
     db: Session,
     *,
@@ -3905,17 +3924,12 @@ def _respuesta_logo(
     sha256: str,
     cache_control: str = _CABECERA_LOGO_PRIVADO,
     publico: bool = False,
+    request: Request | None = None,
 ) -> Response:
-    contenido = marca.obtener_logo_bytes(
-        db,
-        organization_id=organization_id,
-        conjunto_id=conjunto_id,
-        sha256=sha256,
-    )
-    if not contenido:
-        return _logo_no_encontrado()
+    etag = f'"{sha256}"'
     cabeceras = {
         "Cache-Control": cache_control,
+        "ETag": etag,
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",
     }
@@ -3928,6 +3942,20 @@ def _respuesta_logo(
         )
     else:
         cabeceras["Vary"] = "Cookie"
+    if _etag_coincide(request, etag):
+        return Response(status_code=304, headers=cabeceras)
+    try:
+        contenido = marca.obtener_logo_bytes(
+            db,
+            organization_id=organization_id,
+            conjunto_id=conjunto_id,
+            sha256=sha256,
+        )
+    except almacenamiento.AlmacenamientoError:
+        log.warning("marca_logo_storage_error sha=%s", sha256[:12])
+        return _logo_no_encontrado()
+    if not contenido:
+        return _logo_no_encontrado()
     # `procesar_logo` siempre re-codifica a PNG; el media_type fijo evita que
     # una fila histórica con otro MIME se sirva con cabecera engañosa.
     return Response(content=contenido, media_type="image/png", headers=cabeceras)
@@ -3953,7 +3981,9 @@ def marca_logo_heredado(request: Request, v: str = "", db: Session = Depends(get
     org = getattr(user.conjunto, "organization", None)
     if org is None or not org.logo_sha256 or not hmac.compare_digest(v, org.logo_sha256):
         return _logo_no_encontrado()
-    return _respuesta_logo(db, organization_id=org.id, sha256=org.logo_sha256)
+    return _respuesta_logo(
+        db, organization_id=org.id, sha256=org.logo_sha256, request=request
+    )
 
 
 @router.get("/marca/logo")
@@ -3967,7 +3997,7 @@ def marca_logo_actual(request: Request, v: str = "", db: Session = Depends(get_d
     ambito, sha = _ambito_logo_efectivo(user.conjunto)
     if not sha or not ambito or not hmac.compare_digest(v, sha):
         return _logo_no_encontrado()
-    return _respuesta_logo(db, sha256=sha, **ambito)
+    return _respuesta_logo(db, sha256=sha, request=request, **ambito)
 
 
 @router.get("/plataforma/organizaciones/{organization_id}/logo")
@@ -3986,7 +4016,9 @@ def marca_logo_organizacion(
     org = db.get(Organization, organization_id)
     if org is None or not org.logo_sha256 or not hmac.compare_digest(v, org.logo_sha256):
         return _logo_no_encontrado()
-    return _respuesta_logo(db, organization_id=org.id, sha256=org.logo_sha256)
+    return _respuesta_logo(
+        db, organization_id=org.id, sha256=org.logo_sha256, request=request
+    )
 
 
 @router.get("/reclamo/{token}/logo")
@@ -4020,6 +4052,7 @@ def marca_logo_reclamo(
         sha256=sha,
         cache_control=_CABECERA_LOGO_RECLAMO,
         publico=True,
+        request=request,
         **ambito,
     )
 
@@ -4083,16 +4116,26 @@ def residente_page(
     if asignados:
         db.commit()
     ids_en_porteria = [p.id for p in pkgs if p.status == "en_porteria"]
-    fotos_en_porteria = (
-        {
-            pid: foto
-            for pid, foto in db.query(Package.id, Package.photo)
-            .filter(Package.id.in_(ids_en_porteria), Package.photo.isnot(None))
+    fotos_en_porteria: dict[int, bytes] = {}
+    if ids_en_porteria:
+        for pid, foto_bd, clave_s3 in (
+            db.query(Package.id, Package.photo, Package.photo_storage_key)
+            .filter(
+                Package.id.in_(ids_en_porteria),
+                or_(
+                    Package.photo_storage_key.isnot(None),
+                    Package.photo.isnot(None),
+                ),
+            )
             .all()
-        }
-        if ids_en_porteria
-        else {}
-    )
+        ):
+            try:
+                descifrada = almacenamiento.leer_foto_paquete_por_clave(clave_s3, foto_bd)
+            except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError):
+                log.warning("foto_paquete_storage_ilegible id=%s", pid)
+                descifrada = None
+            if descifrada:
+                fotos_en_porteria[pid] = descifrada
     paquetes = []
     ultimas_verificaciones, _ = obtener_ultimas_verificaciones(
         db, list(pkgs), user.conjunto_id

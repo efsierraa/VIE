@@ -23,7 +23,7 @@ from fastapi import UploadFile
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
-from app import i18n
+from app import almacenamiento, i18n
 from app.models import (
     AuditoriaMarcaOrganizacion,
     Conjunto,
@@ -300,7 +300,13 @@ def procesar_logo(archivo: UploadFile) -> dict:
     }
 
 
-def _borrar_logos(db: Session, *, organization_id: int | None = None, conjunto_id: int | None = None) -> int:
+def _borrar_logos(
+    db: Session,
+    *,
+    organization_id: int | None = None,
+    conjunto_id: int | None = None,
+    conservar_clave: str | None = None,
+) -> int:
     if (organization_id is None) == (conjunto_id is None):
         raise ValueError("Ámbito de logo no definido")
     consulta = db.query(MarcaLogo)
@@ -308,6 +314,15 @@ def _borrar_logos(db: Session, *, organization_id: int | None = None, conjunto_i
         consulta = consulta.filter(MarcaLogo.organization_id == organization_id)
     else:
         consulta = consulta.filter(MarcaLogo.conjunto_id == conjunto_id)
+    claves = [
+        fila[0]
+        for fila in consulta.with_entities(MarcaLogo.storage_key)
+        .filter(MarcaLogo.storage_key.isnot(None))
+        .all()
+        if fila[0] and fila[0] != conservar_clave
+    ]
+    if claves:
+        almacenamiento.encolar_borrado_storage(db, claves)
     return consulta.delete(synchronize_session="fetch")
 
 
@@ -320,7 +335,14 @@ def _guardar_logo(
     actor: User,
 ) -> None:
     if organization is not None:
-        _borrar_logos(db, organization_id=organization.id)
+        imagen_bd, storage_key = almacenamiento.guardar_logo(
+            organization_id=organization.id,
+            sha256=datos["sha256"],
+            png_bytes=datos["bytes"],
+        )
+        _borrar_logos(
+            db, organization_id=organization.id, conservar_clave=storage_key
+        )
         # El DELETE de SQLAlchemy se emite al ejecutarlo; el flush deja
         # explícito el orden antes del INSERT del nuevo logo.
         db.flush()
@@ -333,12 +355,20 @@ def _guardar_logo(
                 ancho=datos["ancho"],
                 alto=datos["alto"],
                 tamano=datos["tamano"],
-                imagen=datos["bytes"],
+                imagen=imagen_bd,
+                storage_key=storage_key,
                 creado_por_id=actor.id,
             )
         )
     elif conjunto is not None:
-        _borrar_logos(db, conjunto_id=conjunto.id)
+        imagen_bd, storage_key = almacenamiento.guardar_logo(
+            conjunto_id=conjunto.id,
+            sha256=datos["sha256"],
+            png_bytes=datos["bytes"],
+        )
+        _borrar_logos(
+            db, conjunto_id=conjunto.id, conservar_clave=storage_key
+        )
         db.flush()
         conjunto.logo_sha256 = datos["sha256"]
         db.add(
@@ -349,7 +379,8 @@ def _guardar_logo(
                 ancho=datos["ancho"],
                 alto=datos["alto"],
                 tamano=datos["tamano"],
-                imagen=datos["bytes"],
+                imagen=imagen_bd,
+                storage_key=storage_key,
                 creado_por_id=actor.id,
             )
         )
@@ -379,10 +410,10 @@ def obtener_logo_bytes(
     conjunto_id: int | None = None,
     sha256: str,
 ) -> bytes | None:
-    """Bytes PNG del logo; la consulta no une columnas de página."""
+    """Bytes PNG del logo (lectura dual S3/R2 → BD); no une columnas de página."""
     if (organization_id is None) == (conjunto_id is None):
         raise ValueError("Ámbito de logo no definido")
-    consulta = db.query(MarcaLogo.imagen)
+    consulta = db.query(MarcaLogo.storage_key, MarcaLogo.imagen)
     if organization_id is not None:
         consulta = consulta.filter(
             MarcaLogo.organization_id == organization_id,
@@ -393,7 +424,18 @@ def obtener_logo_bytes(
             MarcaLogo.conjunto_id == conjunto_id,
             MarcaLogo.sha256 == sha256,
         )
-    return consulta.scalar()
+    fila = consulta.first()
+    if fila is None:
+        return None
+    try:
+        datos = almacenamiento.leer_logo(fila[0], fila[1])
+        if datos is not None:
+            return datos
+    except almacenamiento.AlmacenamientoError:
+        log.warning("logo_lectura_storage_fallida key_presente=%s", bool(fila[0]))
+    if isinstance(fila[1], (bytes, bytearray)) and fila[1]:
+        return bytes(fila[1])
+    return None
 
 
 def actualizar_marca_conjunto(

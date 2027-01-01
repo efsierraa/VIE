@@ -17,6 +17,7 @@ from datetime import datetime
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app import almacenamiento
 from app.models import (
     AsistenteConfigConjunto,
     AsistentePrecioConjunto,
@@ -181,6 +182,28 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         for fila in db.query(User.id).filter(User.conjunto_id == conjunto_id).all()
     ]
 
+    claves_doc = [
+        f[0]
+        for f in db.query(DocumentEvidencePhoto.storage_key)
+        .filter(
+            DocumentEvidencePhoto.conjunto_id == conjunto_id,
+            DocumentEvidencePhoto.storage_key.isnot(None),
+        )
+        .all()
+    ]
+    claves_pkg = [
+        f[0]
+        for f in db.query(Package.photo_storage_key)
+        .filter(
+            Package.conjunto_id == conjunto_id,
+            Package.photo_storage_key.isnot(None),
+        )
+        .all()
+    ]
+    # El logo de marca se conserva en la retención (solo se desvincula creado_por_id
+    # más abajo); por eso solo se encolan fotos de documento y de paquetes purgados.
+    almacenamiento.encolar_borrado_storage(db, [*claves_doc, *claves_pkg])
+
     conteo["fotos_documento"] = (
         db.query(DocumentEvidencePhoto)
         .filter(DocumentEvidencePhoto.conjunto_id == conjunto_id)
@@ -236,6 +259,18 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
     if usuario_ids:
         for inicio in range(0, len(usuario_ids), _LOTE_IDS):
             lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            claves_ajenas = [
+                f[0]
+                for f in db.query(Package.photo_storage_key)
+                .filter(
+                    Package.conjunto_id != conjunto_id,
+                    Package.resident_id.in_(lote),
+                    Package.photo_storage_key.isnot(None),
+                )
+                .all()
+            ]
+            if claves_ajenas:
+                almacenamiento.encolar_borrado_storage(db, claves_ajenas)
             conteo["paquetes"] += (
                 db.query(Package)
                 .filter(

@@ -1294,6 +1294,10 @@ inglés en
 - Monitoreo en solo lectura de secuencias `INT4` en PostgreSQL (`/api/plataforma/secuencias`
   y mantenimiento periódico) con runbook y script opt-in de migración a `BIGINT`; ver
   [docs/runbook-bigint.md](docs/runbook-bigint.md).
+- Almacenamiento de objetos opcional compatible con S3/Cloudflare R2/MinIO (`VIE_STORAGE_BACKEND=s3`)
+  vía SigV4 sobre `httpx`, con cifrado PII verificado previo a la subida, lectura dual, cola
+  transaccional de purga (`storage_delete_queue`) y caché `ETag`/`304` en logos; ver
+  [docs/almacenamiento-objetos.md](docs/almacenamiento-objetos.md).
 - Cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin EXIF.
 - Invitaciones de un solo uso con token HMAC y vencimiento a 72 horas; los enlaces
   activos anteriores se siguen verificando hasta regenerarse.

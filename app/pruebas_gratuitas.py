@@ -32,7 +32,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
-from app import mercadopago, pii
+from app import almacenamiento, mercadopago, pii
 from app.contactos import ContactoInvalido, normalizar_email
 from app.github_issues import directorio_adjuntos
 from app.models import (
@@ -929,6 +929,47 @@ def _purgar_datos_de_conjuntos(
                     synchronize_session=False,
                 )
 
+    claves_storage: list[str] = []
+    for lote in _lotes(conjunto_ids):
+        claves_storage.extend(
+            f[0]
+            for f in db.query(DocumentEvidencePhoto.storage_key)
+            .filter(
+                DocumentEvidencePhoto.conjunto_id.in_(lote),
+                DocumentEvidencePhoto.storage_key.isnot(None),
+            )
+            .all()
+        )
+        claves_storage.extend(
+            f[0]
+            for f in db.query(Package.photo_storage_key)
+            .filter(
+                Package.conjunto_id.in_(lote),
+                Package.photo_storage_key.isnot(None),
+            )
+            .all()
+        )
+        claves_storage.extend(
+            f[0]
+            for f in db.query(MarcaLogo.storage_key)
+            .filter(
+                MarcaLogo.conjunto_id.in_(lote),
+                MarcaLogo.storage_key.isnot(None),
+            )
+            .all()
+        )
+    for lote in _lotes(paquetes_ajenos):
+        claves_storage.extend(
+            f[0]
+            for f in db.query(Package.photo_storage_key)
+            .filter(
+                Package.id.in_(lote),
+                Package.photo_storage_key.isnot(None),
+            )
+            .all()
+        )
+    almacenamiento.encolar_borrado_storage(db, claves_storage)
+
     conteo["fotos_documento"] += (
         db.query(DocumentEvidencePhoto)
         .filter(DocumentEvidencePhoto.conjunto_id.in_(conjunto_ids))
@@ -1385,6 +1426,17 @@ def _purgar_una_prueba(
             is not None
         ):
             continue
+        claves_org_logo = [
+            f[0]
+            for f in db.query(MarcaLogo.storage_key)
+            .filter(
+                MarcaLogo.organization_id == organizacion_id,
+                MarcaLogo.conjunto_id.is_(None),
+                MarcaLogo.storage_key.isnot(None),
+            )
+            .all()
+        ]
+        almacenamiento.encolar_borrado_storage(db, claves_org_logo)
         conteo["marca_logos"] += (
             db.query(MarcaLogo)
             .filter(
