@@ -8,12 +8,13 @@ configuran los límites. El código reduce abuso dirigido a la lógica de la app
 
 ## Alcance y decisiones
 
-- **Una instancia.** El plan Free de Railway ejecuta hasta 3 servicios por
-  proyecto, con 1 vCPU y 0.5 GB de RAM por servicio; suspende cada servicio tras
-  5–10 minutos sin tráfico saliente y lo despierta con la siguiente solicitud.
-  Los contadores viven en memoria y se reinician al redesplegar o despertar.
-  Para varias instancias habría que compartir los contadores en un almacén
-  externo (Redis o similar). No se añaden dependencias ni servicios pagos.
+- **Una o varias réplicas.** Sin `VIE_REDIS_URL`, los contadores viven en
+  memoria local y se reinician al redesplegar o despertar (suficiente para una
+  sola instancia). Antes de escalar a más de una réplica en producción, define
+  `VIE_REDIS_URL` para compartir los contadores de `app/limitador.py` (intentos
+  por ruta, límite global y cupos/cooldowns de correo) en Redis mediante
+  scripts Lua atómicos con `PEXPIRE`. Ver sección **Backend distribuido en
+  Redis** más abajo.
 - **Límite global por IP.** Token bucket configurable por variables de entorno:
   600 solicitudes de ráfaga y recarga de 600 cada 60 segundos por defecto. Al
   excederlo responde `429` con `Retry-After` en segundos.
@@ -104,8 +105,54 @@ Memoria y limpieza:
   operaciones cuando algún mapa alcanza el 80 % de `MAX_CLAVES`. El orden LRU de
   cada cola coincide con el último uso o intento, que es el mismo criterio de
   vencimiento.
-- Si se escala a varias instancias, este estado no se comparte; los límites por
-  IP seguirían siendo por proceso hasta migrar a un almacén compartido.
+- Si se escala a varias instancias sin `VIE_REDIS_URL`, este estado no se
+  comparte y el presupuesto efectivo de fuerza bruta se multiplica por el número
+  de réplicas. Para multi-réplica es obligatorio configurar Redis (sección
+  siguiente).
+
+## Backend distribuido en Redis (multi-réplica)
+
+Cuando `VIE_REDIS_URL` está definida, `app/limitador.py` almacena los
+contadores compartidos en Redis (`redis>=8.2.1`) usando scripts Lua atómicos
+(`EVALSHA`/`EVAL`) que fijan `PEXPIRE` en cada clave para evitar crecimiento
+sin límite de memoria. En el middleware `async` del límite global
+(`limite_global` en `app/main.py`), la llamada corre con `asyncio.to_thread`
+para no bloquear el event loop de Uvicorn ni `/health`.
+
+| Variable | Qué hace | Por defecto |
+|---|---|---|
+| `VIE_REDIS_URL` | URL de Redis (`rediss://...` o `redis://...`). Vacío mantiene memoria local | vacío |
+| `VIE_REDIS_PREFIX` | Prefijo de claves en Redis | `vie:rl` |
+| `VIE_REDIS_TIMEOUT_MS` | Timeout de conexión y lectura en ms (`50` a `5000`) | `500` |
+| `VIE_RATE_LIMIT_REDIS_POLICY` | Política ante fallo de Redis en rutas críticas: `fail_closed` o `fail_open` | `fail_closed` |
+| `VIE_REDIS_PERMITIR_SIN_TLS` | `1` permite `redis://` sin TLS en producción solo en VPC privada | `0` |
+| `VIE_RATE_LIMIT_REDIS_GLOBAL_FAIL_CLOSED` | `1` bloquea también el límite global si Redis cae (`0` degrada a memoria) | `0` |
+
+Reglas operativas y de seguridad:
+
+- **TLS obligatorio en producción:** al arrancar con `en_produccion(env)=True`,
+  `validar_configuracion_redis()` rechaza `redis://` hacia hosts públicos salvo
+  que apunte a `localhost`/`*.railway.internal` o se defina explícitamente
+  `VIE_REDIS_PERMITIR_SIN_TLS=1`.
+- **Credenciales redactadas:** `redactar_url_redis()` y `pii.redactar_pii()`
+  reemplazan usuario y contraseña de las URLs (`rediss://***@host:puerto`)
+  antes de escribir en logs.
+- **Circuit breaker corto:** tras 3 errores o timeouts consecutivos de Redis,
+  el circuito abre durante 10 s para evitar saturar el pool de hilos en ráfagas
+  y vuelve a probar al terminar la ventana.
+- **Política `fail_closed` vs `fail_open`:**
+  - Bajo `fail_closed` (por defecto), un fallo de Redis en rutas críticas
+    (`login`, `login-2fa`, `2fa-me`, `pw-me`, `invitacion`, pruebas gratuitas y
+    envíos de correo) responde `503` traducido en los 4 idiomas
+    (`error.api.limitador_no_disponible`, con `Retry-After: 30`) o retiene el
+    envío de correo; nunca desactiva el límite en silencio.
+  - Bajo `fail_open`, las rutas degradan al limitador acotado en memoria local
+    de cada instancia (nunca quedan sin límite) y registran una advertencia
+    acotada en logs.
+- **Diagnóstico:** `GET /api/plataforma/secuencias` (solo `superadmin`) expone
+  el backend activo (`redis` o `memoria`), política, estado del circuit breaker
+  y la salud de secuencias `INT4` en PostgreSQL (ver
+  [`docs/runbook-bigint.md`](runbook-bigint.md)).
 
 La ruta se normaliza (decodifica `%xx`, unifica separadores y resuelve `..`)
 antes de decidir si es `/health`, `/i18n` o `/static`; una ruta como

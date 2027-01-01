@@ -1524,6 +1524,7 @@
   "error.api.codigo_no_valido": "Code invalide",
   "error.api.autorizar_reporte": "Vous devez autoriser la publication du signalement et de ses pièces jointes sur GitHub",
   "error.api.demasiados_intentos": "Trop de tentatives; attendez quelques minutes",
+  "error.api.limitador_no_disponible": "Nous n'avons pas pu vérifier votre accès en raison d'un problème temporaire. Réessayez dans quelques minutes.",
   "error.api.documento_reclamante_requerido": "Saisissez le numéro de la {documento} de la personne qui réclame le colis",
   "error.api.csv_vacio": "Le CSV est vide",
   "error.api.csv_grande": "Le CSV ne peut pas dépasser 2 Mo",

@@ -332,10 +332,17 @@ def hmac_token(token: str) -> str:
 
 
 def redactar_pii(texto: str | None) -> str:
-    """Quita PII reconocible de logs y mensajes: correos, teléfonos/documentos y valores clave."""
+    """Quita PII reconocible de logs y mensajes: credenciales en URL, correos, teléfonos/documentos y valores clave."""
     if not texto:
         return ""
     salida = str(texto)
+    # Redacta credenciales embebidas en URLs (Redis, PostgreSQL, SMTP, HTTP) antes
+    # de que el patrón de correo las fragmente o deje el secreto expuesto.
+    salida = re.sub(
+        r"(?i)\b((?:rediss?|postgres(?:ql)?|amqps?|https?)://)([^/\s@]+)@",
+        r"\1***@",
+        salida,
+    )
     salida = re.sub(
         r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", "***@***", salida
     )

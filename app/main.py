@@ -36,6 +36,7 @@ from app import (
     integraciones,
     limitador,
     mercadopago,
+    monitoreo_escala,
     pii,
     pruebas_gratuitas,
     recordatorios,
@@ -3073,6 +3074,10 @@ def _ejecutar_mantenimiento_operativo() -> None:
                 "limpiar_fotos_documento_vencidas",
                 api.limpiar_fotos_documento_vencidas,
             ),
+            (
+                "monitorear_secuencias_int4",
+                monitoreo_escala.registrar_alerta_secuencias,
+            ),
         )
         for nombre, limpieza in limpiezas:
             with engine.connect() as conn:
@@ -3517,6 +3522,7 @@ class EsperarEsquemaMiddleware:
 async def lifespan(app: FastAPI):
     _verificar_secreto()
     limitador.avisar_configuracion_proxy()
+    limitador.validar_configuracion_redis()
     app.state.arranque_terminado = asyncio.Event()
     app.state.arranque_ok = False
     app.state.arranque_timeout = False
@@ -3744,7 +3750,10 @@ async def limite_global(request: Request, call_next):
         or limitador.ruta_sin_limite(request.url.path)
     ):
         return await call_next(request)
-    espera = limitador.consumir_global(request)
+    if limitador.usa_redis():
+        espera = await asyncio.to_thread(limitador.consumir_global, request)
+    else:
+        espera = limitador.consumir_global(request)
     if espera is not None:
         return JSONResponse(
             {"detail": i18n.tr(request, "error.demasiadas_peticiones")},

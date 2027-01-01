@@ -1,8 +1,14 @@
-"""Límites en memoria contra abuso: tasa por IP, intentos por ruta y tamaño.
+"""Límites contra abuso: tasa por IP, intentos por ruta, correos y tamaño.
 
-El despliegue gratuito es una sola instancia; si se escala a varias, los
-contadores deben compartirse en un almacén externo (Redis o similar). Este
-módulo no sustituye la protección volumétrica del borde (Railway).
+Soporta dos backends de estado:
+- **Memoria local** (por defecto cuando `VIE_REDIS_URL` no está definida):
+  suficiente para despliegues de una sola instancia.
+- **Redis compartido** (`VIE_REDIS_URL`, #467): obligatorio antes de escalar a
+  múltiples réplicas. Usa scripts Lua atómicos con TTL en todas las claves,
+  timeouts acotados, circuit breaker corto y política explícita ante fallos
+  (`VIE_RATE_LIMIT_REDIS_POLICY=fail_closed|fail_open`).
+
+Este módulo no sustituye la protección volumétrica del borde (Railway).
 """
 from __future__ import annotations
 
@@ -10,18 +16,21 @@ import ipaddress
 import logging
 import os
 import posixpath
+import secrets
 import sys
 import threading
 import time
 from collections import OrderedDict, deque
 from itertools import islice
 from math import ceil
-from urllib.parse import unquote
+from typing import Any
+from urllib.parse import unquote, urlparse
 
 from fastapi import HTTPException, Request
 from starlette.responses import JSONResponse
 
 from app import i18n
+from app.utils import en_produccion
 
 
 def _entero_entorno(nombre: str, defecto: int, minimo: int = 0) -> int:
@@ -50,6 +59,28 @@ def _redes_confiables_entorno() -> tuple:
     return tuple(redes)
 
 
+def _politica_redis_entorno(env=None) -> str:
+    fuente = os.environ if env is None else env
+    valor = str(fuente.get("VIE_RATE_LIMIT_REDIS_POLICY", "fail_closed")).strip().lower()
+    return valor if valor in ("fail_closed", "fail_open") else "fail_closed"
+
+
+def _timeout_redis_seg_entorno(env=None) -> float:
+    fuente = os.environ if env is None else env
+    try:
+        ms = int(str(fuente.get("VIE_REDIS_TIMEOUT_MS", "500")).strip())
+    except (TypeError, ValueError):
+        ms = 500
+    ms = max(50, min(5000, ms))
+    return ms / 1000.0
+
+
+def _prefijo_redis_entorno(env=None) -> str:
+    fuente = os.environ if env is None else env
+    bruto = str(fuente.get("VIE_REDIS_PREFIX", "vie:rl")).strip().strip(":")
+    return bruto or "vie:rl"
+
+
 HABILITADO = os.environ.get("VIE_RATE_LIMIT", "1") == "1"
 LIMITE_GLOBAL_MAX = _entero_entorno("VIE_RATE_LIMIT_GLOBAL", 600, 0)
 LIMITE_GLOBAL_VENTANA = _entero_entorno("VIE_RATE_LIMIT_GLOBAL_VENTANA", 60, 1)
@@ -66,11 +97,41 @@ CONFIAR_PROXY = os.environ.get("VIE_PROXY_CONFIABLE", "").strip().lower() in (
     "sí",
 )
 
+# Configuración del backend distribuido Redis (#467).
+REDIS_URL = os.environ.get("VIE_REDIS_URL", "").strip()
+REDIS_PREFIX = _prefijo_redis_entorno()
+REDIS_TIMEOUT_SEG = _timeout_redis_seg_entorno()
+POLITICA_REDIS = _politica_redis_entorno()
+REDIS_GLOBAL_FAIL_CLOSED = os.environ.get(
+    "VIE_RATE_LIMIT_REDIS_GLOBAL_FAIL_CLOSED", "0"
+).strip().lower() in ("1", "true", "si", "sí")
+
 _INTERVALO_PODA = 1024
 _INTERVALO_PODA_PRESION = 64
 _UMBRAL_PRESION = 0.8
 _MAX_LIMPIEZA_POR_PASO = 64
 _VENTANA_MAX_INTENTOS = 3600
+
+_CB_UMBRAL_FALLOS = 3
+_CB_COOLDOWN_SEG = 10.0
+_INTERVALO_AVISO_REDIS_SEG = 30.0
+_RETRY_AFTER_REDIS_CAIDO = 30
+
+# Rutas donde un fallo de Redis bajo `fail_closed` debe bloquear con 503 en
+# lugar de degradar, para evitar fuerza bruta sobre credenciales, 2FA o correos.
+_RUTAS_CRITICAS = frozenset(
+    {
+        "login",
+        "login-2fa",
+        "2fa-me",
+        "pw-me",
+        "invitacion",
+        "suscribirse-prueba",
+        "verificar-prueba",
+        "pase-visita-correo",
+        "pase-paquete-correo",
+    }
+)
 
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
@@ -78,13 +139,357 @@ _cupos_correo: OrderedDict[str, deque[float]] = OrderedDict()
 _ultimo_correo: OrderedDict[str, float] = OrderedDict()
 _lock = threading.Lock()
 _aviso_lock = threading.Lock()
+_redis_lock = threading.Lock()
 _operaciones = 0
 _aviso_sin_redes_emitido = False
+_redis_cliente: Any = None
+_redis_url_cliente: str = ""
+_redis_scripts: dict[str, Any] = {}
+_cb_fallos = 0
+_cb_abierto_hasta = 0.0
+_ultimo_aviso_redis = 0.0
 _log = logging.getLogger("vie")
+
+# --- Scripts Lua atómicos para Redis (todos fijan PEXPIRE en cada clave) ---
+
+_LUA_VERIFICAR_INTENTOS = """
+local key = KEYS[1]
+local ahora = tonumber(ARGV[1])
+local ventana = tonumber(ARGV[2])
+local maximo = tonumber(ARGV[3])
+local limite = ahora - ventana
+redis.call('ZREMRANGEBYSCORE', key, '-inf', limite)
+local cuenta = redis.call('ZCARD', key)
+if cuenta == 0 then
+  return 0
+end
+if cuenta >= maximo then
+  local primero = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+  if primero and #primero >= 2 then
+    local espera_ms = tonumber(primero[2]) + ventana - ahora
+    local espera = math.ceil(espera_ms / 1000.0)
+    if espera < 1 then espera = 1 end
+    return espera
+  end
+  return 1
+end
+return 0
+"""
+
+_LUA_REGISTRAR_INTENTO = """
+local key = KEYS[1]
+local ahora = tonumber(ARGV[1])
+local max_ventana = tonumber(ARGV[2])
+local max_eventos = tonumber(ARGV[3])
+local miembro = ARGV[4]
+redis.call('ZREMRANGEBYSCORE', key, '-inf', ahora - max_ventana)
+redis.call('ZADD', key, ahora, miembro)
+local cuenta = redis.call('ZCARD', key)
+if cuenta > max_eventos then
+  redis.call('ZREMRANGEBYRANK', key, 0, cuenta - max_eventos - 1)
+end
+redis.call('PEXPIRE', key, max_ventana)
+return 1
+"""
+
+_LUA_RESERVAR_CORREO = """
+local ahora = tonumber(ARGV[1])
+local tiene_cd = tonumber(ARGV[2])
+local cd_ms = tonumber(ARGV[3])
+local max_eventos = tonumber(ARGV[4])
+local max_ventana = tonumber(ARGV[5])
+local miembro_base = ARGV[6]
+
+local espera_ms = 0
+local idx_clave = 1
+if tiene_cd == 1 then
+  local cd_key = KEYS[1]
+  idx_clave = 2
+  local inicio = tonumber(redis.call('GET', cd_key))
+  if inicio then
+    local transcurrido = ahora - inicio
+    if transcurrido < cd_ms then
+      local faltante = cd_ms - transcurrido
+      if faltante > espera_ms then espera_ms = faltante end
+    end
+  end
+end
+
+local arg_i = 7
+for k = idx_clave, #KEYS do
+  local key = KEYS[k]
+  local maximo = tonumber(ARGV[arg_i])
+  local ventana = tonumber(ARGV[arg_i + 1])
+  arg_i = arg_i + 2
+  redis.call('ZREMRANGEBYSCORE', key, '-inf', ahora - ventana)
+  local cuenta = redis.call('ZCARD', key)
+  if cuenta >= maximo then
+    local primero = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+    if primero and #primero >= 2 then
+      local faltante = tonumber(primero[2]) + ventana - ahora
+      if faltante > espera_ms then espera_ms = faltante end
+    elseif espera_ms < 1000 then
+      espera_ms = 1000
+    end
+  end
+end
+
+if espera_ms > 0 then
+  local espera = math.ceil(espera_ms / 1000.0)
+  if espera < 1 then espera = 1 end
+  return espera
+end
+
+if tiene_cd == 1 then
+  redis.call('SET', KEYS[1], tostring(ahora), 'PX', cd_ms)
+end
+
+arg_i = 7
+for k = idx_clave, #KEYS do
+  local key = KEYS[k]
+  local ventana = tonumber(ARGV[arg_i + 1])
+  arg_i = arg_i + 2
+  redis.call('ZADD', key, ahora, miembro_base .. ':' .. tostring(k))
+  local cuenta = redis.call('ZCARD', key)
+  if cuenta > max_eventos then
+    redis.call('ZREMRANGEBYRANK', key, 0, cuenta - max_eventos - 1)
+  end
+  local ttl = math.max(ventana, max_ventana)
+  redis.call('PEXPIRE', key, ttl)
+end
+
+return 0
+"""
+
+_LUA_CONSUMIR_GLOBAL = """
+local key = KEYS[1]
+local ahora = tonumber(ARGV[1])
+local capacidad = tonumber(ARGV[2])
+local ventana_ms = tonumber(ARGV[3])
+local tasa = capacidad / (ventana_ms / 1000.0)
+local datos = redis.call('HMGET', key, 'tokens', 'ultimo')
+local tokens = tonumber(datos[1])
+local ultimo = tonumber(datos[2])
+if tokens == nil or ultimo == nil then
+  tokens = capacidad
+  ultimo = ahora
+else
+  local delta = math.max(0.0, (ahora - ultimo) / 1000.0)
+  tokens = math.min(capacidad, tokens + delta * tasa)
+end
+if tokens < 1.0 then
+  local espera = math.ceil((1.0 - tokens) / tasa)
+  if espera < 1 then espera = 1 end
+  redis.call('HSET', key, 'tokens', tostring(tokens), 'ultimo', tostring(ahora))
+  redis.call('PEXPIRE', key, ventana_ms)
+  return espera
+end
+redis.call('HSET', key, 'tokens', tostring(tokens - 1.0), 'ultimo', tostring(ahora))
+redis.call('PEXPIRE', key, ventana_ms)
+return 0
+"""
 
 
 def _ahora() -> float:
     return time.monotonic()
+
+
+def _ahora_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def redactar_url_redis(url: str) -> str:
+    """Oculta usuario y contraseña de una URL de Redis antes de escribir en logs."""
+    texto = (url or "").strip()
+    if not texto:
+        return ""
+    parsed = urlparse(texto)
+    if not parsed.scheme:
+        return "***"
+    host = parsed.hostname or ""
+    puerto = f":{parsed.port}" if parsed.port else ""
+    ruta = parsed.path or ""
+    if parsed.username is not None or parsed.password is not None:
+        return f"{parsed.scheme}://***@{host}{puerto}{ruta}"
+    return f"{parsed.scheme}://{host}{puerto}{ruta}"
+
+
+def _es_host_interno_redis(host: str) -> bool:
+    limpio = (host or "").strip().lower().strip("[]")
+    return (
+        limpio in ("localhost", "127.0.0.1", "::1")
+        or limpio.endswith(".railway.internal")
+    )
+
+
+def validar_configuracion_redis(env=None) -> None:
+    """Valida esquema, TLS en producción y registra la política de Redis."""
+    fuente = os.environ if env is None else env
+    url = str(fuente.get("VIE_REDIS_URL", REDIS_URL)).strip()
+    if not url:
+        return
+    parsed = urlparse(url)
+    esquema = (parsed.scheme or "").lower()
+    if esquema not in ("redis", "rediss", "unix"):
+        raise RuntimeError(
+            "VIE_REDIS_URL tiene un esquema inválido; usa rediss://, redis:// o unix://."
+        )
+    permitir_sin_tls = str(
+        fuente.get("VIE_REDIS_PERMITIR_SIN_TLS", "0")
+    ).strip().lower() in ("1", "true", "si", "sí")
+    if (
+        en_produccion(fuente)
+        and esquema == "redis"
+        and not _es_host_interno_redis(parsed.hostname or "")
+        and not permitir_sin_tls
+    ):
+        raise RuntimeError(
+            "En producción VIE_REDIS_URL debe usar TLS (rediss://) o apuntar a "
+            "un host privado (*.railway.internal). Si usas una VPC privada sin "
+            "TLS define explícitamente VIE_REDIS_PERMITIR_SIN_TLS=1."
+        )
+    _log.info(
+        "limitador_redis_configurado url=%s politica=%s timeout_ms=%s",
+        redactar_url_redis(url),
+        _politica_redis_entorno(fuente),
+        int(round(_timeout_redis_seg_entorno(fuente) * 1000)),
+    )
+
+
+def configurar_redis(
+    *,
+    url: str | None = None,
+    cliente: Any = None,
+    politica: str | None = None,
+    prefijo: str | None = None,
+    timeout_seg: float | None = None,
+    global_fail_closed: bool | None = None,
+) -> None:
+    """Reconfigura el backend de Redis en tiempo de ejecución (útil en pruebas)."""
+    global REDIS_URL, POLITICA_REDIS, REDIS_PREFIX, REDIS_TIMEOUT_SEG
+    global REDIS_GLOBAL_FAIL_CLOSED, _redis_cliente, _redis_url_cliente
+    global _redis_scripts, _cb_fallos, _cb_abierto_hasta, _ultimo_aviso_redis
+    with _redis_lock:
+        if url is not None:
+            REDIS_URL = url.strip()
+        if politica is not None:
+            POLITICA_REDIS = (
+                politica if politica in ("fail_closed", "fail_open") else "fail_closed"
+            )
+        if prefijo is not None:
+            REDIS_PREFIX = prefijo.strip().strip(":") or "vie:rl"
+        if timeout_seg is not None:
+            REDIS_TIMEOUT_SEG = max(0.05, min(5.0, float(timeout_seg)))
+        if global_fail_closed is not None:
+            REDIS_GLOBAL_FAIL_CLOSED = bool(global_fail_closed)
+        _redis_cliente = cliente
+        _redis_url_cliente = REDIS_URL if cliente is not None else ""
+        _redis_scripts = {}
+        _cb_fallos = 0
+        _cb_abierto_hasta = 0.0
+        _ultimo_aviso_redis = 0.0
+
+
+def usa_redis() -> bool:
+    """True cuando el backend distribuido de Redis está activo."""
+    return bool(REDIS_URL or _redis_cliente is not None)
+
+
+def estado_redis() -> dict[str, Any]:
+    """Resumen seguro del backend del limitador para diagnóstico de plataforma."""
+    with _redis_lock:
+        abierto = _ahora() < _cb_abierto_hasta
+        fallos = _cb_fallos
+    activo = usa_redis()
+    return {
+        "backend": "redis" if activo else "memoria",
+        "url_redactada": redactar_url_redis(REDIS_URL) if REDIS_URL else "",
+        "politica": POLITICA_REDIS if activo else "local",
+        "timeout_ms": int(round(REDIS_TIMEOUT_SEG * 1000)),
+        "circuito_abierto": abierto,
+        "fallos_consecutivos": fallos,
+    }
+
+
+def _obtener_cliente_redis() -> Any:
+    global _redis_cliente, _redis_url_cliente, _redis_scripts
+    with _redis_lock:
+        if _redis_cliente is not None and (_redis_url_cliente == REDIS_URL or not REDIS_URL):
+            return _redis_cliente
+        if not REDIS_URL:
+            return None
+        import redis
+
+        _redis_cliente = redis.Redis.from_url(
+            REDIS_URL,
+            socket_connect_timeout=REDIS_TIMEOUT_SEG,
+            socket_timeout=REDIS_TIMEOUT_SEG,
+            retry_on_timeout=False,
+            decode_responses=True,
+        )
+        _redis_url_cliente = REDIS_URL
+        _redis_scripts = {}
+        return _redis_cliente
+
+
+def _circuito_abierto() -> bool:
+    with _redis_lock:
+        return _ahora() < _cb_abierto_hasta
+
+
+def _registrar_exito_redis() -> None:
+    global _cb_fallos, _cb_abierto_hasta
+    with _redis_lock:
+        _cb_fallos = 0
+        _cb_abierto_hasta = 0.0
+
+
+def _registrar_fallo_redis(exc: BaseException, operacion: str) -> None:
+    global _cb_fallos, _cb_abierto_hasta, _ultimo_aviso_redis
+    ahora = _ahora()
+    emitir = False
+    circuito = False
+    with _redis_lock:
+        _cb_fallos += 1
+        if _cb_fallos >= _CB_UMBRAL_FALLOS:
+            _cb_abierto_hasta = ahora + _CB_COOLDOWN_SEG
+            circuito = True
+        if ahora - _ultimo_aviso_redis >= _INTERVALO_AVISO_REDIS_SEG:
+            _ultimo_aviso_redis = ahora
+            emitir = True
+    if emitir:
+        _log.warning(
+            "limitador_redis_error operacion=%s tipo=%s politica=%s circuito_abierto=%s",
+            operacion,
+            type(exc).__name__,
+            POLITICA_REDIS,
+            circuito,
+        )
+
+
+def _clave_redis(espacio: str, clave: str) -> str:
+    return f"{REDIS_PREFIX}:{espacio}:{clave}"
+
+
+def _eval_lua(cliente: Any, nombre: str, script: str, keys: list[str], args: list[Any]) -> Any:
+    registrado = None
+    with _redis_lock:
+        registrado = _redis_scripts.get(nombre)
+        if registrado is None and hasattr(cliente, "register_script"):
+            registrado = cliente.register_script(script)
+            _redis_scripts[nombre] = registrado
+    if registrado is not None:
+        return registrado(keys=keys, args=args)
+    return cliente.eval(script, len(keys), *keys, *args)
+
+
+def _es_ruta_critica(nombre: str) -> bool:
+    return (
+        nombre in _RUTAS_CRITICAS
+        or nombre.startswith("login")
+        or nombre.startswith("2fa")
+        or nombre.startswith("pw-")
+    )
 
 
 def avisar_configuracion_proxy() -> None:
@@ -119,8 +524,9 @@ def avisar_configuracion_proxy() -> None:
 
 
 def reiniciar() -> None:
-    """Borra todos los contadores en memoria (para pruebas y mantenimiento)."""
+    """Borra todos los contadores en memoria y reinicia el circuit breaker."""
     global _operaciones, _aviso_sin_redes_emitido
+    global _cb_fallos, _cb_abierto_hasta, _ultimo_aviso_redis
     with _lock:
         _intentos.clear()
         _cubos.clear()
@@ -129,16 +535,14 @@ def reiniciar() -> None:
         _operaciones = 0
     with _aviso_lock:
         _aviso_sin_redes_emitido = False
+    with _redis_lock:
+        _cb_fallos = 0
+        _cb_abierto_hasta = 0.0
+        _ultimo_aviso_redis = 0.0
 
 
 def _identificador_peer(peer: str) -> str:
-    """Clave estable para el peer: IP normalizada o literal del socket.
-
-    `testclient` y otros nombres de socket locales no son IPs; se conservan
-    como literales para no mezclarlos con peers distintos. Si el servidor no
-    entrega `client`, no hay identidad disponible y todas esas solicitudes
-    comparten `desconocida` (uvicorn siempre lo entrega).
-    """
+    """Clave estable para el peer: IP normalizada o literal del socket."""
     ip = _normalizar_ip(peer)
     if ip:
         return ip
@@ -188,12 +592,6 @@ def _ip_en_redes(ip: str) -> bool:
 
 
 def _peer_confiable(peer: str) -> bool:
-    """Indica si se acepta la cabecera de IP presentada por este peer.
-
-    Con `VIE_TRUSTED_PROXIES` solo se aceptan esos peers. Sin redes, la
-    cabecera solo se acepta si `VIE_PROXY_CONFIABLE=1` declara explícitamente
-    que el servicio está detrás de un borde confiable; por defecto se ignora.
-    """
     if not PROXIES_CONFIABLES:
         return CONFIAR_PROXY
     return _ip_en_redes(peer)
@@ -206,27 +604,18 @@ def _ip_desde_cabecera(request: Request) -> str:
             return ""
         return _normalizar_ip(valores[0])
     if MODO_IP == "x-forwarded-for":
-        # Con más de un salto no se puede distinguir qué entradas anexó el
-        # borde sin redes confiables: se ignora la cabecera completa.
         if PROXY_HOPS > 1 and not PROXIES_CONFIABLES:
             return ""
         valores = request.headers.getlist("x-forwarded-for")
-        # Varias cabeceras X-Forwarded-For permiten dejar una entrada del
-        # cliente a la derecha; solo se acepta una cabecera con la lista.
         if len(valores) != 1:
             return ""
         entradas = [parte.strip() for parte in valores[0].split(",")]
         if len(entradas) < PROXY_HOPS:
             return ""
-        # Las entradas a la derecha del cliente son proxies intermedios (el
-        # peer del socket no aparece en X-Forwarded-For): deben pertenecer a
-        # las redes confiables cuando hay redes configuradas.
         if PROXIES_CONFIABLES and PROXY_HOPS > 1:
             for salto in entradas[-(PROXY_HOPS - 1):]:
                 if not _ip_en_redes(salto):
                     return ""
-        # Los proxies confiables anexan sus entradas por la derecha; la primera
-        # entrada la puede escribir el cliente y no se usa nunca.
         return _normalizar_ip(entradas[-PROXY_HOPS])
     return ""
 
@@ -250,14 +639,7 @@ def ip_socket(request: Request) -> str:
 
 
 def ip_cliente(request: Request) -> str:
-    """IP del cliente según la política de proxy configurada.
-
-    Sin `VIE_CLIENT_IP_HEADER` se usa la IP del socket y se ignoran todas las
-    cabeceras: un cliente no puede falsificar su IP. Detrás de un proxy
-    confiable se lee la cabecera configurada; con X-Forwarded-For se cuentan
-    los saltos confiables desde la derecha, nunca la primera entrada. Si la
-    cabecera falta, se repite o no es una IP válida, se usa la IP del socket.
-    """
+    """IP del cliente según la política de proxy configurada."""
     peer = _peer(request)
     if not MODO_IP:
         return _identificador_peer(peer)
@@ -272,13 +654,7 @@ def ip_cliente(request: Request) -> str:
 
 
 def cabecera_borde_confiable(request: Request) -> bool:
-    """Indica si el peer puede dictar cabeceras de ciudad de Cloudflare.
-
-    Es la autoridad única de confianza: exige modo `cf-connecting-ip` y
-    `VIE_TRUSTED_PROXIES` definido, y que el peer pertenezca a esas redes.
-    `VIE_PROXY_CONFIABLE=1` sin redes no basta para cabeceras de ciudad porque
-    un cliente directo podría falsificarlas.
-    """
+    """Indica si el peer puede dictar cabeceras de ciudad de Cloudflare."""
     if MODO_IP != "cf-connecting-ip" or not PROXIES_CONFIABLES:
         return False
     return _peer_confiable(_peer(request))
@@ -353,7 +729,7 @@ def _podar_si_toca(ahora: float) -> None:
 
 
 def limpiar_expirados(ahora: float | None = None) -> None:
-    """Limpia claves vencidas; útil para pruebas y mantenimiento."""
+    """Limpia claves vencidas en memoria; útil para pruebas y mantenimiento."""
     momento = _ahora() if ahora is None else ahora
     with _lock:
         _limpiar_intentos(momento)
@@ -361,19 +737,7 @@ def limpiar_expirados(ahora: float | None = None) -> None:
         _limpiar_cupos_correo(momento)
 
 
-def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
-    """Lanza 429 con Retry-After si ya se superó el máximo de intentos.
-
-    `max_intentos` es un literal de código de los llamadores (máximo actual
-    120) y debe quedar por debajo de `MAX_EVENTOS_POR_CLAVE` (1024), el tope de
-    memoria por clave; no proviene de variables de entorno.
-    """
-    if not HABILITADO:
-        return
-    # Si un futuro llamador pide más que el tope de memoria, se aplica el
-    # tope en vez de desactivar el límite silenciosamente.
-    max_intentos = min(max_intentos, MAX_EVENTOS_POR_CLAVE)
-    k = _clave(request, nombre)
+def _verificar_limite_memoria(k: str, max_intentos: int, ventana_seg: int) -> None:
     ahora = _ahora()
     with _lock:
         dq = _intentos.get(k)
@@ -393,18 +757,12 @@ def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_s
             )
 
 
-def registrar_intento(request: Request, nombre: str) -> None:
-    """Suma un intento (fallos de login/clave o cada escaneo)."""
-    if not HABILITADO:
-        return
-    k = _clave(request, nombre)
+def _registrar_intento_memoria(k: str) -> None:
     ahora = _ahora()
     with _lock:
         _podar_si_toca(ahora)
         dq = _intentos.get(k)
         if dq is None:
-            # Evicción LRU O(1): la limpieza de vencidas corre en la poda
-            # periódica para que rotar IPs no vuelva cara cada solicitud.
             if len(_intentos) >= MAX_CLAVES:
                 _intentos.popitem(last=False)
             dq = deque()
@@ -414,55 +772,109 @@ def registrar_intento(request: Request, nombre: str) -> None:
         while dq and dq[0] < ahora - _VENTANA_MAX_INTENTOS:
             dq.popleft()
         dq.append(ahora)
-        # Se conservan los últimos MAX_EVENTOS_POR_CLAVE intentos; con
-        # max_intentos <= MAX_EVENTOS_POR_CLAVE (validado en verificar_limite)
-        # la cola alcanza para decidir cualquier ventana. popleft descarta el
-        # evento más antiguo, no el más reciente.
         while len(dq) > MAX_EVENTOS_POR_CLAVE:
             dq.popleft()
         while len(_intentos) > MAX_CLAVES:
             _intentos.popitem(last=False)
 
 
-def reservar_envio_correo(
+def _lanzar_503_limitador() -> None:
+    raise HTTPException(
+        503,
+        "error.api.limitador_no_disponible",
+        headers={"Retry-After": str(_RETRY_AFTER_REDIS_CAIDO)},
+    )
+
+
+def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
+    """Lanza 429 con Retry-After si ya se superó el máximo de intentos.
+
+    Con `VIE_REDIS_URL` activa, consulta Redis vía script Lua atómico. Ante
+    fallo o circuit breaker abierto:
+    - Rutas críticas (`login`, `login-2fa`, `2fa-me`, `pw-me`, `invitacion`,
+      pruebas y correo) bajo `fail_closed` responden `503` traducido.
+    - Bajo `fail_open` o en rutas no críticas, degrada al limitador acotado en
+      memoria local (nunca desactiva el límite en silencio).
+    """
+    if not HABILITADO:
+        return
+    max_intentos = min(max_intentos, MAX_EVENTOS_POR_CLAVE)
+    k = _clave(request, nombre)
+    if usa_redis():
+        if _circuito_abierto():
+            if POLITICA_REDIS == "fail_closed" and _es_ruta_critica(nombre):
+                _lanzar_503_limitador()
+            _verificar_limite_memoria(k, max_intentos, ventana_seg)
+            return
+        try:
+            cliente = _obtener_cliente_redis()
+            espera = int(
+                _eval_lua(
+                    cliente,
+                    "verificar_intentos",
+                    _LUA_VERIFICAR_INTENTOS,
+                    [_clave_redis("int", k)],
+                    [_ahora_ms(), int(ventana_seg * 1000), int(max_intentos)],
+                )
+            )
+            _registrar_exito_redis()
+        except Exception as exc:
+            _registrar_fallo_redis(exc, "verificar_limite")
+            if POLITICA_REDIS == "fail_closed" and _es_ruta_critica(nombre):
+                _lanzar_503_limitador()
+            _verificar_limite_memoria(k, max_intentos, ventana_seg)
+            return
+        if espera > 0:
+            raise HTTPException(
+                429,
+                "error.api.demasiados_intentos",
+                headers={"Retry-After": str(espera)},
+            )
+        return
+    _verificar_limite_memoria(k, max_intentos, ventana_seg)
+
+
+def registrar_intento(request: Request, nombre: str) -> None:
+    """Suma un intento (fallos de login/clave o cada escaneo)."""
+    if not HABILITADO:
+        return
+    k = _clave(request, nombre)
+    if usa_redis():
+        if _circuito_abierto():
+            _registrar_intento_memoria(k)
+            return
+        try:
+            cliente = _obtener_cliente_redis()
+            ahora_ms = _ahora_ms()
+            miembro = f"{ahora_ms}:{secrets.token_hex(6)}"
+            _eval_lua(
+                cliente,
+                "registrar_intento",
+                _LUA_REGISTRAR_INTENTO,
+                [_clave_redis("int", k)],
+                [
+                    ahora_ms,
+                    _VENTANA_MAX_INTENTOS * 1000,
+                    MAX_EVENTOS_POR_CLAVE,
+                    miembro,
+                ],
+            )
+            _registrar_exito_redis()
+            return
+        except Exception as exc:
+            _registrar_fallo_redis(exc, "registrar_intento")
+            _registrar_intento_memoria(k)
+            return
+    _registrar_intento_memoria(k)
+
+
+def _reservar_envio_correo_memoria(
     claves: list[tuple[str, int, int]],
     *,
     cooldown_clave: str | None = None,
     cooldown_seg: int = 0,
     ahora: float | None = None,
 ) -> int | None:
-    """Reserva cupos de envío de correo o devuelve los segundos de espera.
-
-    `claves` contiene `(clave, máximo, ventana_seg)` y se evalúan todas antes
-    de registrar el envío: si una está llena no se consume ninguna. Con
-    `cooldown_clave` y `cooldown_seg`, exige además que haya pasado ese tiempo
-    desde el envío reservado anteriormente para esa clave. Devuelve `None` si
-    reservó o un entero >= 1 con el `Retry-After` sugerido si debe esperar.
-    Respeta `VIE_RATE_LIMIT=0` (`HABILITADO=False`): no limita ni guarda estado.
-    """
-    if not HABILITADO:
-        return None
-    if not claves and not (cooldown_clave and cooldown_seg > 0):
-        return None
-    # Deduplica por clave y acota ventanas al máximo que poda el limpiador.
-    acotadas: dict[str, tuple[int, int]] = {}
-    for clave, maximo, ventana_seg in claves:
-        if maximo <= 0:
-            continue
-        ventana = min(max(1, int(ventana_seg)), _VENTANA_MAX_INTENTOS)
-        actual = acotadas.get(clave)
-        if (
-            actual is None
-            or maximo < actual[0]
-            or (maximo == actual[0] and ventana > actual[1])
-        ):
-            acotadas[clave] = (maximo, ventana)
-    claves = [
-        (clave, maximo, ventana)
-        for clave, (maximo, ventana) in acotadas.items()
-    ]
-    if cooldown_seg > 0:
-        cooldown_seg = min(cooldown_seg, _VENTANA_MAX_INTENTOS)
     momento = _ahora() if ahora is None else float(ahora)
     with _lock:
         espera = 0.0
@@ -500,7 +912,6 @@ def reservar_envio_correo(
             and len(_ultimo_correo) >= MAX_CLAVES
         )
         if necesita_cupo or necesita_cooldown:
-            # Una sola poda acotada por reserva cuando algún mapa está lleno.
             _limpiar_cupos_correo(momento)
         for clave, maximo, ventana_seg in claves:
             if maximo <= 0:
@@ -525,6 +936,101 @@ def reservar_envio_correo(
         return None
 
 
+def reservar_envio_correo(
+    claves: list[tuple[str, int, int]],
+    *,
+    cooldown_clave: str | None = None,
+    cooldown_seg: int = 0,
+    ahora: float | None = None,
+) -> int | None:
+    """Reserva cupos de envío de correo o devuelve los segundos de espera.
+
+    `claves` contiene `(clave, máximo, ventana_seg)` y se evalúan todas
+    atómicamente (en memoria bajo `_lock` o en Redis con un solo script Lua)
+    antes de registrar el envío: si una está llena no se consume ninguna.
+    """
+    if not HABILITADO:
+        return None
+    if not claves and not (cooldown_clave and cooldown_seg > 0):
+        return None
+    acotadas: dict[str, tuple[int, int]] = {}
+    for clave, maximo, ventana_seg in claves:
+        if maximo <= 0:
+            continue
+        ventana = min(max(1, int(ventana_seg)), _VENTANA_MAX_INTENTOS)
+        actual = acotadas.get(clave)
+        if (
+            actual is None
+            or maximo < actual[0]
+            or (maximo == actual[0] and ventana > actual[1])
+        ):
+            acotadas[clave] = (maximo, ventana)
+    claves = [
+        (clave, maximo, ventana)
+        for clave, (maximo, ventana) in acotadas.items()
+    ]
+    if cooldown_seg > 0:
+        cooldown_seg = min(cooldown_seg, _VENTANA_MAX_INTENTOS)
+
+    if usa_redis():
+        if _circuito_abierto():
+            if POLITICA_REDIS == "fail_closed":
+                return _RETRY_AFTER_REDIS_CAIDO
+            return _reservar_envio_correo_memoria(
+                claves,
+                cooldown_clave=cooldown_clave,
+                cooldown_seg=cooldown_seg,
+                ahora=ahora,
+            )
+        try:
+            cliente = _obtener_cliente_redis()
+            ahora_ms = _ahora_ms() if ahora is None else int(float(ahora) * 1000)
+            tiene_cd = 1 if (cooldown_clave and cooldown_seg > 0) else 0
+            keys: list[str] = []
+            if tiene_cd:
+                keys.append(_clave_redis("mail_cd", str(cooldown_clave)))
+            args: list[Any] = [
+                ahora_ms,
+                tiene_cd,
+                int(cooldown_seg * 1000) if tiene_cd else 0,
+                MAX_EVENTOS_POR_CLAVE,
+                _VENTANA_MAX_INTENTOS * 1000,
+                f"{ahora_ms}:{secrets.token_hex(6)}",
+            ]
+            for clave, maximo, ventana_seg in claves:
+                keys.append(_clave_redis("mail", clave))
+                args.append(int(maximo))
+                args.append(int(ventana_seg * 1000))
+            espera = int(
+                _eval_lua(
+                    cliente,
+                    "reservar_correo",
+                    _LUA_RESERVAR_CORREO,
+                    keys,
+                    args,
+                )
+            )
+            _registrar_exito_redis()
+            return espera if espera > 0 else None
+        except Exception as exc:
+            _registrar_fallo_redis(exc, "reservar_envio_correo")
+            if POLITICA_REDIS == "fail_closed":
+                return _RETRY_AFTER_REDIS_CAIDO
+            return _reservar_envio_correo_memoria(
+                claves,
+                cooldown_clave=cooldown_clave,
+                cooldown_seg=cooldown_seg,
+                ahora=ahora,
+            )
+
+    return _reservar_envio_correo_memoria(
+        claves,
+        cooldown_clave=cooldown_clave,
+        cooldown_seg=cooldown_seg,
+        ahora=ahora,
+    )
+
+
 def reservar_cupo(
     clave: str,
     maximo: int,
@@ -541,7 +1047,7 @@ def reservar_cupo(
 def limpiar_cupos_correo(
     ahora: float | None = None, *, max_ventana: int = _VENTANA_MAX_INTENTOS
 ) -> None:
-    """Poda cupos de correo vencidos; útil para pruebas y mantenimiento."""
+    """Poda cupos de correo vencidos en memoria; útil para pruebas."""
     momento = _ahora() if ahora is None else float(ahora)
     with _lock:
         for clave in list(_cupos_correo):
@@ -556,16 +1062,7 @@ def limpiar_cupos_correo(
                 del _ultimo_correo[clave]
 
 
-def consumir_global(request: Request) -> int | None:
-    """Consume un token del límite global por IP.
-
-    Devuelve los segundos de espera si se superó el límite, o None si se
-    permitió la solicitud. Usa un token bucket: la memoria por IP es constante
-    y no crece con la cantidad de solicitudes.
-    """
-    if not HABILITADO or LIMITE_GLOBAL_MAX <= 0:
-        return None
-    ip = ip_cliente(request)
+def _consumir_global_memoria(ip: str) -> int | None:
     ahora = _ahora()
     capacidad = float(LIMITE_GLOBAL_MAX)
     tasa = capacidad / float(max(1, LIMITE_GLOBAL_VENTANA))
@@ -581,8 +1078,6 @@ def consumir_global(request: Request) -> int | None:
             tokens, ultimo = cubo
             tokens = min(capacidad, tokens + max(0.0, ahora - ultimo) * tasa)
         if tokens < 1.0:
-            # Un cubo nuevo empieza lleno (capacidad >= 1), así que aquí no
-            # puede ser None; se guarda el saldo restante sin consumir.
             espera = max(1, int(ceil((1.0 - tokens) / tasa)))
             cubo[0] = tokens
             cubo[1] = ahora
@@ -597,14 +1092,49 @@ def consumir_global(request: Request) -> int | None:
         return None
 
 
+def consumir_global(request: Request) -> int | None:
+    """Consume un token del límite global por IP (token bucket).
+
+    En modo Redis usa un script Lua atómico con `PEXPIRE`; ante fallo o
+    circuit breaker abierto degrada al token bucket local en memoria (o
+    bloquea con 30 s solo si `VIE_RATE_LIMIT_REDIS_GLOBAL_FAIL_CLOSED=1`).
+    """
+    if not HABILITADO or LIMITE_GLOBAL_MAX <= 0:
+        return None
+    ip = ip_cliente(request)
+    if usa_redis():
+        if _circuito_abierto():
+            if REDIS_GLOBAL_FAIL_CLOSED:
+                return _RETRY_AFTER_REDIS_CAIDO
+            return _consumir_global_memoria(ip)
+        try:
+            cliente = _obtener_cliente_redis()
+            ventana_ms = max(1, LIMITE_GLOBAL_VENTANA) * 1000
+            espera = int(
+                _eval_lua(
+                    cliente,
+                    "consumir_global",
+                    _LUA_CONSUMIR_GLOBAL,
+                    [_clave_redis("glb", ip)],
+                    [_ahora_ms(), float(LIMITE_GLOBAL_MAX), ventana_ms],
+                )
+            )
+            _registrar_exito_redis()
+            return espera if espera > 0 else None
+        except Exception as exc:
+            _registrar_fallo_redis(exc, "consumir_global")
+            if REDIS_GLOBAL_FAIL_CLOSED:
+                return _RETRY_AFTER_REDIS_CAIDO
+            return _consumir_global_memoria(ip)
+    return _consumir_global_memoria(ip)
+
+
 class _SolicitudDemasiadoGrande(Exception):
     """Señal interna del middleware para cortar un cuerpo demasiado grande."""
 
 
 def _largo_declarado(scope) -> int | None:
     encabezados = scope.get("headers", [])
-    # Con Transfer-Encoding el cuerpo puede venir troceado y Content-Length no
-    # describe el tamaño real: se ignora y el corte se cuenta al leer.
     if any(nombre.lower() == b"transfer-encoding" for nombre, _ in encabezados):
         return None
     mayor = None
@@ -633,17 +1163,7 @@ async def _responder_413(scope, receive, send) -> None:
 
 
 class LimiteSolicitudMiddleware:
-    """Rechaza con 413 solicitudes que superen `MAX_SOLICITUD_BYTES`.
-
-    Revisa `Content-Length` antes de leer el cuerpo y, si el cliente miente o
-    usa transferencia troceada, corta al superar el límite mientras la app
-    consume el cuerpo. Es defensa de mejor esfuerzo: si el cliente se
-    desconecta (`http.disconnect`) o la app responde sin leer el resto, no hay
-    más bytes que contar. No acumula el cuerpo en memoria ni drena el resto:
-    el servidor ASGI cierra o descarta la conexión. Si la app ya inició la
-    respuesta, no se puede cambiar el estado a 413; se cierra el cuerpo y se
-    registra una advertencia.
-    """
+    """Rechaza con 413 solicitudes que superen `MAX_SOLICITUD_BYTES`."""
 
     def __init__(self, app):
         self.app = app
@@ -680,15 +1200,11 @@ class LimiteSolicitudMiddleware:
                 if total > limite:
                     excedido = True
                     raise _SolicitudDemasiadoGrande()
-            # `http.disconnect` se entrega a la app: no hay más bytes que contar.
             return mensaje
 
         async def enviar(mensaje):
             nonlocal respuesta_iniciada, respuesta_terminada, estado_enviado
             if respondido_413 or (excedido and not respuesta_iniciada):
-                # La app intentó responder después del corte (FastAPI puede
-                # convertir el error de parseo en 400 o 500): se descarta y
-                # este middleware envía el 413.
                 return
             if mensaje.get("type") == "http.response.start":
                 respuesta_iniciada = True

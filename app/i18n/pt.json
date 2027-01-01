@@ -632,6 +632,7 @@
   "error.api.cuenta_no_conjunto": "A conta não pertence a um condomínio",
   "error.api.cuenta_sin_invitacion_pendiente": "A conta não tem um convite pendente; atribua uma senha se precisar",
   "error.api.demasiados_intentos": "Muitas tentativas; aguarde alguns minutos",
+  "error.api.limitador_no_disponible": "Não foi possível verificar seu acesso devido a um problema temporário. Tente novamente em alguns minutos.",
   "error.api.documento_reclamante_requerido": "Digite o número da {documento} de quem está retirando o pacote",
   "error.api.falta_codigo_o_qr": "Falta o código ou o QR",
   "error.api.foto_documento_invalida": "A foto do documento não é válida: {detalle}",
