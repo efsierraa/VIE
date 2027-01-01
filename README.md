@@ -423,9 +423,11 @@ en los metadatos de la captura. Detalle en [docs/modo-developer.md](docs/modo-de
    envía el formulario; la guía queda en el registro. Sin guía, el guarda va directo a
    **Registrar paquete**.
    Para encontrar al residente escribe al menos dos caracteres de su nombre, apellido, usuario,
-   **torre**, **apartamento** o las palabras del destino (por ejemplo `Bloque 4`, `1005`,
-   `T4 1005`, `4-1005` o `T4.1005`); la etiqueta configurada de torre se acepta junto al
-   destino. La etiqueta sola no lista a todos los residentes.
+   **torre**, **apartamento** o las palabras del destino (por ejemplo `Bloque 4`,
+   `Bloque 4 1005`, `4-1005` o `4.1005` con la etiqueta configurada); los formatos heredados
+   `T4 1005` y `T4.1005` se siguen aceptando. La etiqueta configurada de torre se acepta
+   junto al destino. La etiqueta sola no lista a todos los residentes, y un fragmento de la
+   etiqueta tampoco.
 2. El residente ve el aviso en su app: foto, descripción, código corto y **QR o código de
    barras para reclamarlo**, según el formato configurado. Si su cuenta tiene correo,
    también recibe el aviso por SMTP, y si WhatsApp está activo y tiene celular, por

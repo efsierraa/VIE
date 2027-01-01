@@ -52,8 +52,9 @@
     <a class="small" href="{{ urls_estado.resuelta }}"{% if f_estado == "resuelta" %} aria-current="true"{% endif %} data-pill-estado="resuelta" data-conteo="{{ disputas_resumen.resueltas }}">{{ t('disputas.filtro_resueltas', n=disputas_resumen.resueltas) }}</a>
   </nav>
 
+  {% set campos_disputas = t('ubicacion.campos_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) if cfg.usa_torre else (cfg.etiqueta_apartamento|lower) %}
   <details class="disputas-mas-filtros">
-    <summary>{{ t('disputas.mas_filtros') }}{% if filtros_avanzados %} <span>· {{ t('disputas.filtros_activos', n=filtros_avanzados) }}</span>{% else %} <span>{{ t('disputas.mas_filtros_detalle') }}</span>{% endif %}</summary>
+    <summary>{{ t('disputas.mas_filtros') }}{% if filtros_avanzados %} <span>· {{ t('disputas.filtros_activos', n=filtros_avanzados) }}</span>{% else %} <span>{{ t('disputas.mas_filtros_detalle', campos=campos_disputas) }}</span>{% endif %}</summary>
     <div class="disputas-filtros-avanzados">
       {% if cfg.usa_torre %}
       <label for="disputas-torre">{{ t('disputas.filtro_torre', torre=cfg.etiqueta_torre) }}

@@ -69,7 +69,7 @@ In `/piscina`:
 
 The **At the pool now** search works by group: if any member matches, the complete group is shown with its exit button, and searching for a child's name returns their companion's card. It accepts:
 
-- **Keyterms:** every word must match the name (adult resident, child, guest, or sponsor), username, tower, apartment, or destination composed with the configured label. It accepts the label with the tower (`Bloque 4`), the tower or apartment (`1005`, `101-A`), and destinations such as `T4 1005`, `4-1005`, `T4.1005`, or `Bloque 4 1005`; at least 2 characters are required. The label alone (`Bloque`) does not list every resident; combine it with the tower or apartment. If the building does not use towers, search by apartment (`101`, `101-A`) or by name.
+- **Keyterms:** every word must match the name (adult resident, child, guest, or sponsor), username, tower, apartment, or destination composed with the configured label. It accepts the label with the tower (`Bloque 4`), the tower or apartment (`1005`, `101-A`), and destinations such as `Bloque 4 1005`, `4-1005`, or `4.1005`; at least 2 characters are required. Legacy formats `T4 1005` and `T4.1005` are still accepted. The label alone (`Bloque`) or a fragment of it does not list every resident; combine it with the tower or apartment. If the building does not use towers, search by apartment (`101`, `101-A`) or by name.
 - **Name:** every word with letters must appear in the adult resident's, child's, guest's, or sponsor's name.
 - Pagination keeps the search text.
 
@@ -110,7 +110,7 @@ The `piscina` role is created from **Administration → Accounts** or by CSV. It
 
 ## Configurable tower and labels
 
-Administration decides in `/admin` whether the building uses towers and what the fields are called. With towers enabled, a resident requires tower and apartment and keyterm search accepts the configured label, the tower, the apartment, and combined destinations (`Bloque 4`, `1005`, `T4 1005`, `4-1005`, `T4.1005`, or the configured label). With towers disabled, a resident requires apartment only, search accepts apartment (`101`, `101-A`) or name, and the tower field disappears from forms and filters. Historical destinations keep their tower and show it with the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
+Administration decides in `/admin` whether the building uses towers and what the fields are called. With towers enabled, a resident requires tower and apartment and keyterm search accepts the configured label, the tower, the apartment, and combined destinations (`Bloque 4`, `Bloque 4 1005`, `4-1005`, `4.1005`, or the configured label; legacy `T4 1005` and `T4.1005` are still accepted). With towers disabled, a resident requires apartment only, search accepts apartment (`101`, `101-A`) or name, and the tower field disappears from forms and filters. Historical destinations keep their tower and show it with the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 Technical detail: [`docs/piscina-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/piscina-en.md).
 

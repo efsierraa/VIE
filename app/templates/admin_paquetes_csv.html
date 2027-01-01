@@ -37,7 +37,7 @@
         <tbody>
           <tr><td><code>fecha_hora</code></td><td>{{ t('paquetes_csv.obligatoria_si') }}</td><td>{{ t('paquetes_csv.regla_fecha_hora') }}</td></tr>
           <tr><td><code>destinatario</code></td><td>{{ t('paquetes_csv.obligatoria_si') }}</td><td>{{ t('paquetes_csv.regla_destinatario') }}</td></tr>
-          <tr><td><code>usuario</code></td><td>{{ t('paquetes_csv.obligatoria_condicional') }}</td><td>{{ t('paquetes_csv.regla_usuario') }}</td></tr>
+          <tr><td><code>usuario</code></td><td>{{ t('paquetes_csv.obligatoria_condicional') }}</td><td>{% if cfg.usa_torre %}{{ t('paquetes_csv.regla_usuario', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) }}{% else %}{{ t('paquetes_csv.regla_usuario_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower)) }}{% endif %}</td></tr>
           <tr><td><code>nombres</code></td><td>{{ t('paquetes_csv.obligatoria_condicional') }}</td><td>{{ t('paquetes_csv.regla_nombres') }}</td></tr>
           <tr><td><code>apellidos</code></td><td>{{ t('paquetes_csv.obligatoria_condicional') }}</td><td>{{ t('paquetes_csv.regla_apellidos') }}</td></tr>
           <tr><td><code>torre</code></td><td>{% if cfg.usa_torre %}{{ t('paquetes_csv.obligatoria_si') }}{% else %}{{ t('paquetes_csv.obligatoria_no') }}{% endif %}</td><td>{% if cfg.usa_torre %}{{ t('paquetes_csv.regla_torre', torre=cfg.etiqueta_torre) }}{% else %}{{ t('paquetes_csv.regla_torre_sin_torre', torre=cfg.etiqueta_torre) }}{% endif %}</td></tr>
@@ -51,7 +51,7 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">{{ t('paquetes_csv.regla_destino_tercero') }}</p>
+    <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes_csv.regla_destino_tercero', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) }}{% else %}{{ t('paquetes_csv.regla_destino_tercero_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower)) }}{% endif %}</p>
     <p class="hint">{{ t('paquetes_csv.ejemplo_titulo') }}</p>
     <pre class="paquetes-csv-ejemplo"><code>{{ t('paquetes_csv.ejemplo') }}</code></pre>
   </details>

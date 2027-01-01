@@ -122,6 +122,11 @@ test("un guarda busca un residente por la etiqueta configurada de bloque", async
   await expect(browser).toHaveURL("/guarda/paquetes");
   const campo = screen.getByLabel("Residente");
   await expect(campo).toBeVisible();
+  await expect(
+    screen.getByText(
+      "Por nombre, apellido, usuario, bloque, departamento o palabras del destino: bloque 4, bloque 4 1005, 4-1005 o 4.1005; escribe al menos 2 caracteres.",
+    ),
+  ).toBeVisible();
 
   await campo.fill("Bloque 4");
   const resultado = screen

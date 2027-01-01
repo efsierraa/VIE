@@ -66,7 +66,7 @@ aviso y actualiza la lista.
 | `POST /piscina/ingreso-nino` | Entrada de uno o varios niños con su acompañante (`acompanante_id`, `ninos[]`). Si el adulto no estaba dentro, lo crea y lo vincula |
 | `POST /piscina/ingreso-invitado` | Entrada de invitado (`nombres`, `apellidos`, `padrino_id`, `ninos[]` opcional) |
 | `POST /piscina/salida/{fila_id}` | Salida individual (adulto/invitado) o del grupo con sus niños |
-| `GET /api/residentes?q=` | Buscador de residentes para armar el flujo (nombre o destino `T4 1005`); disponible para guarda, piscina y admin |
+| `GET /api/residentes?q=` | Buscador de residentes para armar el flujo (nombre o destino con la etiqueta configurada, por ejemplo `Bloque 4 1005`); disponible para guarda, piscina y admin |
 
 Todos los endpoints de escritura exigen rol `piscina` o `admin`. La página exige
 el permiso `piscina` (`require_page` / `require_api` en `app/auth.py`).
@@ -103,10 +103,10 @@ niño huérfano también se encuentra por su nombre y se muestra en su tarjeta d
 - **Términos clave:** cada palabra debe coincidir en el nombre (adulto residente, niño,
   invitado o padrino), usuario, torre, apartamento o destino compuesto con la etiqueta
   configurada. Acepta la etiqueta con la torre (`Bloque 4`), la torre o el apartamento
-  (`1005`, `101-A`) y los destinos `T4 1005`, `4-1005`, `T4.1005` o `Bloque 4 1005`; se
-  requieren al menos 2 caracteres. La etiqueta sola no lista a todos los residentes; si el
-  conjunto no usa torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por
-  nombre.
+  (`1005`, `101-A`) y los destinos `Bloque 4 1005`, `4-1005` o `4.1005`; se requieren al
+  menos 2 caracteres. Los formatos heredados `T4 1005` y `T4.1005` se siguen aceptando. La
+  etiqueta sola o un fragmento de ella no lista a todos los residentes; si el conjunto no
+  usa torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por nombre.
 - **Nombre:** cada palabra con letras debe aparecer en el nombre del adulto residente,
   del niño, del invitado o del padrino.
 - La paginación conserva el texto buscado (`q`) y numera grupos.

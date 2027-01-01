@@ -66,7 +66,7 @@ atualiza a lista.
 | `POST /piscina/ingreso-nino` | Entrada de uma ou mais crianças com seu acompanhante (`acompanante_id`, `ninos[]`). Se o adulto não estava dentro, cria-o e o vincula |
 | `POST /piscina/ingreso-invitado` | Entrada de convidado (`nombres`, `apellidos`, `padrino_id`, `ninos[]` opcional) |
 | `POST /piscina/salida/{fila_id}` | Saída individual (adulto/convidado) ou do grupo com suas crianças |
-| `GET /api/residentes?q=` | Buscador de residentes para montar o fluxo (nome ou destino `T4 1005`); disponível para guarda, piscina e admin |
+| `GET /api/residentes?q=` | Buscador de residentes para montar o fluxo (nome ou destino com o rótulo configurado, por exemplo `Bloco 4 1005`); disponível para guarda, piscina e admin |
 
 Todos os endpoints de escrita exigem papel `piscina` ou `admin`. A página exige
 a permissão `piscina` (`require_page` / `require_api` em `app/auth.py`).
@@ -103,9 +103,10 @@ Uma criança órfã também é encontrada pelo nome e aparece em seu cartão de 
 - **Termos-chave:** cada palavra deve coincidir no nome (adulto morador, criança, convidado
   ou padrinho), usuário, torre, apartamento ou destino composto com o rótulo configurado.
   Aceita o rótulo com a torre (`Bloco 4`), a torre ou o apartamento (`1005`, `101-A`) e os
-  destinos `T4 1005`, `4-1005`, `T4.1005` ou `Bloco 4 1005`; são exigidos pelo menos 2
-  caracteres. O rótulo sozinho não lista todos os moradores; se o condomínio não usa torre,
-  busca-se por apartamento (por exemplo `101` ou `101-A`) ou por nome.
+  destinos `Bloco 4 1005`, `4-1005` ou `4.1005`; são exigidos pelo menos 2 caracteres. Os
+  formatos legados `T4 1005` e `T4.1005` continuam aceitos. O rótulo sozinho ou um fragmento
+  dele não lista todos os moradores; se o condomínio não usa torre, busca-se por
+  apartamento (por exemplo `101` ou `101-A`) ou por nome.
 - **Nome:** cada palavra com letras deve aparecer no nome do adulto morador, da criança,
   do convidado ou do padrinho.
 - A paginação conserva o texto buscado (`q`) e numera grupos.

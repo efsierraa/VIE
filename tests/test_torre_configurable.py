@@ -1,7 +1,9 @@
 """Configuración de torre opcional y etiquetas por conjunto (#227)."""
 import io
+import json
 import re
 import uuid as uuid_mod
+from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -725,6 +727,13 @@ def test_busqueda_por_terminos_clave_con_etiqueta_configurada(client):
     assert resid_b in ids("101-A")
     assert resid_b not in ids("Bloque")  # la etiqueta sola no lista a todos
     assert resid_4 not in ids("Bloque")
+    for fragmento in ("Blo", "blo", "que"):
+        assert resid_4 not in ids(fragmento), fragmento
+        assert resid_b not in ids(fragmento), fragmento
+    assert resid_b in ids("Blo B")
+    assert resid_4 not in ids("Blo B")
+    assert resid_4 in ids("Blo 4 1005")
+    assert resid_b not in ids("Blo 4 1005")
     assert ids("B") == set()  # mínimo 2 caracteres en servidor
     r = client.get("/api/residentes", params={"q": "%"})
     assert r.status_code == 200 and r.json()["residentes"] == []
@@ -943,6 +952,94 @@ def test_paquete_sin_torre_con_residente_historico_se_reclama_y_confirma(client)
         fila = db.query(PoolAccess).filter(PoolAccess.resident_id == rid).order_by(PoolAccess.id.desc()).first()
         assert fila.tower == "B"
         assert fila.apartment == "A1"
+
+
+def test_busqueda_no_lista_por_fragmento_de_etiqueta(client):
+    """Un fragmento de la etiqueta no activa los campos compuestos con ella."""
+    _configurar(True, "Torre", "Apartamento")
+    sufijo = uuid_mod.uuid4().hex[:8]
+    res_torre = crear_cuenta_activa(
+        _username("frag_t"),
+        nombres="Ana",
+        apellidos=f"Sol{sufijo}",
+        tower="7",
+        apartment="701",
+    )
+    res_nombre = crear_cuenta_activa(
+        _username("frag_n"),
+        nombres="Víctor",
+        apellidos=f"Real{sufijo}",
+        tower="8",
+        apartment="801",
+    )
+    login(client, "guarda1")
+
+    def ids(consulta):
+        r = client.get("/api/residentes", params={"q": consulta})
+        assert r.status_code == 200, r.text
+        return {res["id"] for res in r.json()["residentes"]}
+
+    for fragmento in ("Tor", "tor", "To", "rre", "Torre Pr"):
+        assert res_torre not in ids(fragmento), fragmento
+    assert res_torre in ids("Tor 7 701")
+    assert res_nombre in ids("Tor 8 801")
+    assert res_torre in ids("Torre 7")
+    assert res_torre in ids("7-701")
+    assert res_torre in ids("7.701")
+    assert res_nombre in ids("tor")  # un campo real que contiene el fragmento sí coincide
+
+
+def test_ayudas_usan_etiquetas_configuradas_y_sin_t4_fijo(client):
+    _configurar(True, "Bloque", "Apto")
+    login(client, "guarda1")
+    page = client.get("/guarda/paquetes").text
+    assert "Bloque 4 1005" in page
+    assert "bloque 4, bloque 4 1005, 4-1005 o 4.1005" in page
+    assert "T4 1005" not in page
+    assert "T4.1005" not in page
+    assert "Torre y apartamento son obligatorios" not in page
+    assert page.count("son obligatorios: todo paquete tiene destino") == 1
+
+    login(client, "admin1")
+    page = client.get("/admin/cuentas").text
+    assert "bloque y apto" in page
+    assert "bloque 4 1005, 4-1005" in page
+    assert "T4 1005" not in page
+
+    page = client.get("/admin/paquetes/csv").text
+    assert "los campos bloque y apto deben coincidir con los del residente" in page
+    assert "los campos bloque y apto se guardan tal como vienen en la etiqueta" in page
+    assert "Si se escribe, torre y apartamento" not in page
+
+    page = client.get("/admin/disputas").text
+    assert "bloque y apto, fecha y orden" in page
+
+    _configurar(False, "Bloque", "Apto")
+    login(client, "admin1")
+    page = client.get("/admin/paquetes/csv").text
+    assert "el campo apto debe coincidir con el del residente" in page
+    assert "el campo apto se guarda tal como viene en la etiqueta" in page
+    assert "Si se escribe, torre y apartamento" not in page
+    assert "Para un tercero, torre y apartamento" not in page
+    page = client.get("/admin/disputas").text
+    assert "apto, fecha y orden" in page
+
+    login(client, "guarda1")
+    page = client.get("/guarda/paquetes").text
+    assert "Por nombre, apellido, usuario o apto; escribe al menos 2 caracteres." in page
+    assert "T4 1005" not in page
+
+
+def test_catalogos_sin_t4_fijo_en_ayudas_de_ubicacion():
+    for idioma in ("es", "en", "pt", "fr"):
+        datos = json.loads(
+            Path(f"app/i18n/{idioma}.json").read_text(encoding="utf-8")
+        )
+        for clave in (
+            "paquetes.residente_ayuda_con_torre",
+            "cuentas.resumen_destino_con_torre",
+        ):
+            assert "T4" not in datos[clave], (idioma, clave)
 
 
 def test_campos_de_etiquetas_alineados_en_rejilla(client):

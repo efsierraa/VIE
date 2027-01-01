@@ -109,10 +109,16 @@ como `Bloco 4 · 1005`. Com rótulos compostos («Torre Central») o formato é
 As buscas de moradores, piscina, encomendas de terceiros, contas, histórico e disputas usam
 termos-chave: cada palavra deve coincidir em algum campo, incluindo torre, apartamento e o
 destino composto com o rótulo efetivo. O rótulo configurado é aceito junto à torre ou ao
-apartamento (por exemplo `Bloco 4`, `Bloco 4 1005`, `1005`, `101-A` ou `T4 1005`), exige
-pelo menos 2 caracteres e não lista todos os moradores quando digitado sozinho. Os rótulos
-podem ser qualquer palavra válida, por exemplo `A`, `B`, `Torre` ou `Bloco`; não há lista
-fechada. Os filtros separados de torre e apartamento são mantidos onde existem.
+apartamento (por exemplo `Bloco 4`, `Bloco 4 1005`, `1005`, `101-A`, `4-1005` ou `4.1005`),
+exige pelo menos 2 caracteres e não lista todos os moradores quando digitado sozinho. O
+rótulo ou um fragmento dele usados sozinhos (por exemplo `Blo` ou `Tor`) também não listam
+moradores; se o fragmento for combinado com outros termos (por exemplo `Blo 4`), a busca
+continua funcionando e os campos reais (nome, usuário, torre, apartamento) mantêm sua
+correspondência. Os formatos legados `T4 1005` e `T4.1005` continuam aceitos. Os textos
+visíveis (ajuda de busca, placeholders, CSV e
+documentação) usam o rótulo configurado e não anunciam `T4` quando o rótulo não é «Torre».
+Os rótulos podem ser qualquer palavra válida, por exemplo `A`, `B`, `Torre` ou `Bloco`; não
+há lista fechada. Os filtros separados de torre e apartamento são mantidos onde existem.
 
 ## Valores alfanuméricos
 

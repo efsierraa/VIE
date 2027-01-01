@@ -40,7 +40,7 @@ notice and refreshes the list.
 | `POST /piscina/ingreso-nino` | Entry of one or more children with their companion (`acompanante_id`, `ninos[]`). If the adult was not inside, it creates and links them |
 | `POST /piscina/ingreso-invitado` | Guest entry (`nombres`, `apellidos`, `padrino_id`, optional `ninos[]`) |
 | `POST /piscina/salida/{fila_id}` | Individual exit (adult/guest) or group exit with children |
-| `GET /api/residentes?q=` | Resident search to build the flow (name or destination `T4 1005`); available to guard, pool, and admin |
+| `GET /api/residentes?q=` | Resident search to build the flow (name or destination with the configured label, for example `Bloque 4 1005`); available to guard, pool, and admin |
 
 All write endpoints require the `piscina` or `admin` role. The page requires the `piscina` permission (`require_page` / `require_api` in `app/auth.py`).
 
@@ -76,9 +76,10 @@ found by name and shown in their warning card.
 - **Keyterms:** every word must match the name (adult resident, child, guest, or sponsor),
   username, tower, apartment, or destination composed with the configured label. It
   accepts the label with the tower (`Bloque 4`), the tower or apartment (`1005`, `101-A`),
-  and destinations such as `T4 1005`, `4-1005`, `T4.1005`, or `Bloque 4 1005`; at least 2
-  characters are required. The label alone does not list every resident; if the building
-  does not use towers, search by apartment (for example `101` or `101-A`) or by name.
+  and destinations such as `Bloque 4 1005`, `4-1005`, or `4.1005`; at least 2 characters are
+  required. Legacy formats `T4 1005` and `T4.1005` are still accepted. The label alone or a
+  fragment of it does not list every resident; if the building does not use towers, search
+  by apartment (for example `101` or `101-A`) or by name.
 - **Name:** every word with letters must appear in the adult resident's, child's, guest's,
   or sponsor's name.
 - Pagination keeps the search text (`q`) and numbers groups.
