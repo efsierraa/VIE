@@ -36,7 +36,7 @@ sequenceDiagram
 | `finalizada` | La visite est terminée. | Sortie marquée ou sortie automatique à l’expiration. | Consultation seulement; figée. |
 | `cancelada` | La visite n’a pas été utilisée. | Annulation d’une visite `pendiente`. | Consultation seulement; figée. |
 
-Une visite qui est `dentro` quand son laissez-passer expire passe automatiquement à `finalizada`, avec heure de sortie égale à l’expiration et la note « sortie automatique ». Les statuts terminaux (`finalizada` et `cancelada`) et les visites `pendiente` expirées qui ne sont jamais entrées (`entry_at` vide, 12 mois après l’expiration) sont purgés après 12 mois; les `pendiente` actives et `dentro` ne sont pas purgées. Une visite `pendiente` expirée affiche l’état effectif `vencida` pour le résident et l’historique, et l’administration peut filtrer par `vencida`; le scan à la guérite répond « Laissez-passer expiré ».
+Une visite qui est `dentro` quand son laissez-passer expire passe automatiquement à `finalizada`, avec heure de sortie égale à l’expiration et la note « sortie automatique ». Les statuts terminaux (`finalizada` et `cancelada`) et les visites `pendiente` expirées (12 mois après l’expiration) sont purgés après 12 mois; les `pendiente` actives et `dentro` ne sont pas purgées. Une visite `pendiente` expirée affiche l’état effectif `vencida` pour le résident et l’historique, et l’administration peut filtrer par `vencida`; le scan à la guérite répond « Laissez-passer expiré ».
 
 ![Liste Mes visites avec une visite en attente valide et une visite expirée ; l’expirée ne propose aucune action.](residente-visitas-fr.webp)
 

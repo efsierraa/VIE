@@ -36,7 +36,7 @@ sequenceDiagram
 | `finalizada` | The visit ended. | Exit marked or automatic exit on expiry. | View only; frozen. |
 | `cancelada` | The visit was not used. | Cancelling a `pendiente` visit. | View only; frozen. |
 
-A visit that is `dentro` when its pass expires becomes `finalizada` automatically, with exit time equal to expiry and the note "salida automática". Terminal states (`finalizada` and `cancelada`) and expired `pendiente` visits that never entered (`entry_at` empty, 12 months after expiry) are purged after 12 months; active `pendiente` and `dentro` visits are not purged. An expired `pendiente` visit shows the effective state `vencida` for the resident and history, and administration can filter by `vencida`; the gate scan responds "Pass expired".
+A visit that is `dentro` when its pass expires becomes `finalizada` automatically, with exit time equal to expiry and the note "salida automática". Terminal states (`finalizada` and `cancelada`) and expired `pendiente` visits (12 months after expiry) are purged after 12 months; active `pendiente` and `dentro` visits are not purged. An expired `pendiente` visit shows the effective state `vencida` for the resident and history, and administration can filter by `vencida`; the gate scan responds "Pass expired".
 
 ![My visits list with a valid pending visit and an expired visit; the expired one offers no actions.](residente-visitas-en.webp)
 

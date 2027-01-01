@@ -425,7 +425,10 @@ def estado_efectivo_visita(status, expires_at, ahora=None):
 def filtro_estado_visita(query, estado, ahora=None):
     """Aplica un estado efectivo de visita a una consulta SQLAlchemy.
 
-    `estado` debe ser uno de `ESTADOS_VISITA_FILTRO`.
+    `estado` debe ser uno de `ESTADOS_VISITA_FILTRO`. Aunque `Visit.expires_at`
+    es NOT NULL, un NULL hipotético se trata como `pendiente` (no `vencida`),
+    igual que `estado_efectivo_visita`; por eso `vencida` exige `isnot(None)`
+    y `pendiente` acepta `IS NULL OR expires_at > ahora`.
     """
     if estado not in ESTADOS_VISITA_FILTRO:
         raise ValueError(f"Estado de visita no válido: {estado!r}")

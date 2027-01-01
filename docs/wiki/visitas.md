@@ -36,7 +36,7 @@ sequenceDiagram
 | `finalizada` | La visita terminó. | Salida marcada o salida automática al vencer. | Solo consultar; queda congelada. |
 | `cancelada` | La visita no se usó. | Cancelación de una visita `pendiente`. | Solo consultar; queda congelada. |
 
-Una visita `dentro` cuyo pase vence pasa a `finalizada` automáticamente, con hora de salida igual a la expiración y la nota «salida automática». Los estados terminales (`finalizada` y `cancelada`) y las visitas `pendiente` vencidas que nunca entraron (`entry_at` vacío, 12 meses desde el vencimiento) se purgan a los 12 meses; las `pendiente` vigentes y `dentro` no se purgan. Una visita `pendiente` vencida muestra el estado efectivo `vencida` en el residente y en el historial, y la administración puede filtrar por `vencida`; el escaneo de portería responde «Pase expirado».
+Una visita `dentro` cuyo pase vence pasa a `finalizada` automáticamente, con hora de salida igual a la expiración y la nota «salida automática». Los estados terminales (`finalizada` y `cancelada`) y las visitas `pendiente` vencidas (12 meses desde el vencimiento) se purgan a los 12 meses; las `pendiente` vigentes y `dentro` no se purgan. Una visita `pendiente` vencida muestra el estado efectivo `vencida` en el residente y en el historial, y la administración puede filtrar por `vencida`; el escaneo de portería responde «Pase expirado».
 
 ![Lista Mis visitas con una visita pendiente vigente y una visita vencida; la vencida no ofrece acciones.](residente-visitas-es.webp)
 
