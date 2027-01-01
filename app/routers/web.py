@@ -5084,6 +5084,8 @@ def admin_historial_page(
     pager_ingresos = pager(1, False, False, "/admin/historial", {}, "pagina_v")
     if ver_ingresos:
         query = db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id).order_by(Visit.id.desc())
+        if estado and estado in ESTADOS_VISITA_FILTRO:
+            query = filtro_estado_visita(query, estado)
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia, zona)
             if estado == "vencida":
@@ -5093,8 +5095,6 @@ def admin_historial_page(
                 )
             else:
                 query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
-        if estado and estado in ESTADOS_VISITA_FILTRO:
-            query = filtro_estado_visita(query, estado)
         filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
         if filtrar:
             if q and (q_corta or not tokens_q):

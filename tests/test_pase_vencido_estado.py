@@ -146,6 +146,8 @@ def test_residente_ve_vencida_y_sin_acciones_de_pase(client):
     assert f'data-cancel="{uuid_vencida}"' not in fila
     assert f"/api/visits/{uuid_vencida}/pass/imagen" not in fila
     assert '<td data-etiqueta="Acciones"></td>' in fila
+    assert 'data-status="vencida"' in fila
+    assert 'data-estado-persistido="pendiente"' in fila
 
     fila_vigente = _fila(page, f"{MARCA} Residente Vigente")
     assert "status-pendiente" in fila_vigente
