@@ -270,14 +270,16 @@
   const botonAnterior = document.getElementById("admin-soporte-anterior");
   const botonSiguiente = document.getElementById("admin-soporte-siguiente");
   const paginaTexto = document.getElementById("admin-soporte-pagina");
+  const bloqueSalto = document.getElementById("admin-soporte-salto-bloque");
   const campoSalto = document.getElementById("admin-soporte-salto");
   const botonIr = document.getElementById("admin-soporte-ir");
 
+  function totalPaginasReportes() {
+    return Math.max(1, Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA));
+  }
+
   function pintarPaginaReportes() {
-    const paginas = Math.max(
-      1,
-      Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA),
-    );
+    const paginas = totalPaginasReportes();
     paginaReportes = Math.min(Math.max(1, paginaReportes), paginas);
     lista.textContent = "";
     if (!reportesTodos.length) {
@@ -296,6 +298,7 @@
     }
     if (!paginador) return;
     paginador.hidden = paginas <= 1;
+    if (bloqueSalto) bloqueSalto.hidden = paginas <= 2;
     if (paginaTexto) {
       paginaTexto.textContent = window.tSeguro("comun.pagina_de", {
         pagina: paginaReportes,
@@ -320,18 +323,28 @@
 
   function irAPaginaReportes() {
     if (!campoSalto) return;
-    const paginas = Math.max(
-      1,
-      Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA),
-    );
-    const bruto = Number(campoSalto.value);
-    const destino = Number.isFinite(bruto)
-      ? Math.min(Math.max(1, Math.trunc(bruto)), paginas)
-      : 1;
+    const texto = campoSalto.value.trim();
+    if (!texto) return;
+    const bruto = Number(texto);
+    if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
+      campoSalto.value = String(paginaReportes);
+      return;
+    }
+    const destino = Math.min(bruto, totalPaginasReportes());
     campoSalto.value = String(destino);
     if (destino === paginaReportes) return;
     paginaReportes = destino;
     pintarPaginaReportes();
+  }
+
+  function conectarSalto(campo, boton, ir) {
+    if (!campo || !boton) return;
+    boton.addEventListener("click", ir);
+    campo.addEventListener("keydown", (evento) => {
+      if (evento.key !== "Enter") return;
+      evento.preventDefault();
+      ir();
+    });
   }
 
   if (botonAnterior) {
@@ -343,23 +356,12 @@
   }
   if (botonSiguiente) {
     botonSiguiente.addEventListener("click", () => {
-      const paginas = Math.max(
-        1,
-        Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA),
-      );
-      if (paginaReportes >= paginas) return;
+      if (paginaReportes >= totalPaginasReportes()) return;
       paginaReportes += 1;
       pintarPaginaReportes();
     });
   }
-  if (botonIr) botonIr.addEventListener("click", irAPaginaReportes);
-  if (campoSalto) {
-    campoSalto.addEventListener("keydown", (evento) => {
-      if (evento.key !== "Enter") return;
-      evento.preventDefault();
-      irAPaginaReportes();
-    });
-  }
+  conectarSalto(campoSalto, botonIr, irAPaginaReportes);
 
   function actualizarReporte(articulo, datos) {
     const estado = datos.estado || datos.status;

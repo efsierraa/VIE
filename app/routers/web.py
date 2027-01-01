@@ -2687,7 +2687,7 @@ def _contexto_pagina_suscripcion(
         "pagina_org",
         total_paginas=res_org["total_paginas"],
         total_items=res_org["total_filtrados"],
-        ancla="organizacion-conjuntos",
+        ancla="plan-organizacion",
     )
     return {
         "user": user,
@@ -5232,34 +5232,55 @@ def admin_asistente_page(
             datos_error = i18n.tr(
                 request, "asistente.config_almacenamiento_no_disponible"
             )
-    if usuarios is not None:
-        paginas_u = _total_paginas(
-            usuarios.get("total", 0), max(1, usuarios.get("por_pagina", 15))
-        )
-        if usuarios.get("pagina", 1) > paginas_u:
-            usuarios = asistente_presupuesto.listar_usuarios(
-                db,
-                desde=periodo["desde"],
-                hasta=periodo["hasta"],
-                pagina=paginas_u,
-                por_pagina=15,
-                conjunto_id=cid,
-                clave_origen="propia",
+    try:
+        if usuarios is not None:
+            paginas_u = _total_paginas(
+                usuarios.get("total", 0), max(1, usuarios.get("por_pagina", 15))
             )
-    if eventos is not None:
-        paginas_e = _total_paginas(
-            eventos.get("total", 0), max(1, eventos.get("por_pagina", 20))
-        )
-        if eventos.get("pagina", 1) > paginas_e:
-            eventos = asistente_presupuesto.listar_eventos(
-                db,
-                desde=periodo["desde"],
-                hasta=periodo["hasta"],
-                pagina=paginas_e,
-                por_pagina=20,
-                conjunto_id=cid,
-                clave_origen="propia",
+            if usuarios.get("pagina", 1) > paginas_u:
+                usuarios = asistente_presupuesto.listar_usuarios(
+                    db,
+                    desde=periodo["desde"],
+                    hasta=periodo["hasta"],
+                    pagina=paginas_u,
+                    por_pagina=15,
+                    conjunto_id=cid,
+                    clave_origen="propia",
+                )
+        if eventos is not None:
+            paginas_e = _total_paginas(
+                eventos.get("total", 0), max(1, eventos.get("por_pagina", 20))
             )
+            if eventos.get("pagina", 1) > paginas_e:
+                eventos = asistente_presupuesto.listar_eventos(
+                    db,
+                    desde=periodo["desde"],
+                    hasta=periodo["hasta"],
+                    pagina=paginas_e,
+                    por_pagina=20,
+                    conjunto_id=cid,
+                    clave_origen="propia",
+                )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        datos_error = datos_error or i18n.tr(request, exc.clave, **exc.parametros)
+        usuarios = None
+        eventos = None
+    except SQLAlchemyError as exc:
+        log.warning(
+            "admin_asistente_recorte_error usuario=%s tipo=%s",
+            user.username,
+            type(exc).__name__,
+            exc_info=True,
+        )
+        try:
+            db.rollback()
+        except SQLAlchemyError:
+            log.warning("admin_asistente_rollback_error", exc_info=True)
+        datos_error = i18n.tr(
+            request, "asistente.config_almacenamiento_no_disponible"
+        )
+        usuarios = None
+        eventos = None
     pager_usuarios = None
     pager_eventos = None
     filtros_asistente = {"desde": periodo["desde"], "hasta": periodo["hasta"]}
@@ -5833,6 +5854,12 @@ def admin_historial_page(
         tipo = "ambos"
     cfg = configuracion_ubicacion(user)
     q = q.strip()[:60]
+    paginas_hist = {
+        "pagina_v": _pagina(pagina_v),
+        "pagina_p": _pagina(pagina_p),
+        "pagina_s": _pagina(pagina_s),
+        "pagina_ed": _pagina(pagina_ed),
+    }
     q_corta = bool(q) and len(q) < MIN_LARGO_BUSQUEDA
     tokens_q, usar_etiqueta_q = (
         preparar_consulta(cfg, q) if q and not q_corta else ([], True)
@@ -5920,7 +5947,18 @@ def admin_historial_page(
             visits, v_pag, v_total, v_pags = paginar_query_total(
                 query, _pagina(pagina_v), 50
             )
-        params_ingresos = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
+        params_ingresos = {
+            "tipo": tipo,
+            "fecha": fecha,
+            "estado": estado,
+            "q": q,
+            "apto": apto,
+            **{
+                clave: valor
+                for clave, valor in paginas_hist.items()
+                if clave != "pagina_v" and valor > 1
+            },
+        }
         if cfg["usa_torre"]:
             params_ingresos["torre"] = torre
         pager_ingresos = pager(
@@ -5991,7 +6029,19 @@ def admin_historial_page(
             pkgs, p_pag, p_total, p_pags = paginar_query_total(
                 query, _pagina(pagina_p), 50
             )
-        params_paquetes = {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "apto": apto}
+        params_paquetes = {
+            "tipo": tipo,
+            "fecha": fecha,
+            "estado": estado,
+            "tercero": tercero,
+            "q": q,
+            "apto": apto,
+            **{
+                clave: valor
+                for clave, valor in paginas_hist.items()
+                if clave != "pagina_p" and valor > 1
+            },
+        }
         if cfg["usa_torre"]:
             params_paquetes["torre"] = torre
         pager_paquetes = pager(
@@ -6068,7 +6118,18 @@ def admin_historial_page(
             filas_piscina, s_pag, s_total, s_pags = paginar_query_total(
                 query, _pagina(pagina_s), 50
             )
-        params_piscina = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
+        params_piscina = {
+            "tipo": tipo,
+            "fecha": fecha,
+            "estado": estado,
+            "q": q,
+            "apto": apto,
+            **{
+                clave: valor
+                for clave, valor in paginas_hist.items()
+                if clave != "pagina_s" and valor > 1
+            },
+        }
         if cfg["usa_torre"]:
             params_piscina["torre"] = torre
         pager_piscina = pager(
@@ -6099,6 +6160,11 @@ def admin_historial_page(
         "tercero": tercero,
         "q": q,
         "apto": apto,
+        **{
+            clave: valor
+            for clave, valor in paginas_hist.items()
+            if clave != "pagina_ed" and valor > 1
+        },
     }
     if cfg["usa_torre"]:
         params_ed["torre"] = torre

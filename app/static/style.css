@@ -1133,8 +1133,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   color: var(--gris-texto);
 }
 /* El salto a página lleva a la sección con ancla; deja aire sobre el título. */
-h2[id],
-section[id] {
+:where(h2[id], section[id]) {
   scroll-margin-top: 1rem;
 }
 .paginador-salto {

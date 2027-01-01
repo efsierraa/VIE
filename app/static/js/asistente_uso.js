@@ -2786,11 +2786,17 @@ function enlazarEventosUso() {
   const botonIrUsuarios = document.getElementById("asistente-uso-usuarios-ir");
   const irAPaginaUsuarios = () => {
     if (!campoPaginaUsuarios) return;
+    const texto = campoPaginaUsuarios.value.trim();
+    if (!texto) return;
+    const bruto = Number(texto);
+    if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
+      campoPaginaUsuarios.value = String(
+        Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1),
+      );
+      return;
+    }
     const paginas = Math.max(1, numeroUso(tarjetaUso.dataset.paginas) ?? 1);
-    const bruto = Number(campoPaginaUsuarios.value);
-    const destino = Number.isFinite(bruto)
-      ? Math.min(Math.max(1, Math.trunc(bruto)), paginas)
-      : 1;
+    const destino = Math.min(bruto, paginas);
     campoPaginaUsuarios.value = String(destino);
     const actual = Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1);
     if (destino === actual) return;

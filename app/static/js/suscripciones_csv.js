@@ -491,14 +491,24 @@
     if (btnSig) btnSig.disabled = pagina >= totalPaginas;
   }
 
-  function conectarSaltoLocal(campo, boton, obtenerPaginas, ir) {
+  function conectarSaltoLocal(
+    campo,
+    boton,
+    obtenerPaginas,
+    ir,
+    { tope = true } = {},
+  ) {
     if (!campo || !boton) return;
     const intentar = () => {
+      const texto = campo.value.trim();
+      if (!texto) return;
+      const bruto = Number(texto);
+      if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
+        campo.value = "1";
+        return;
+      }
       const paginas = Math.max(1, Number(obtenerPaginas()) || 1);
-      const bruto = Number(campo.value);
-      const valor = Number.isFinite(bruto)
-        ? Math.min(Math.max(1, Math.trunc(bruto)), paginas)
-        : 1;
+      const valor = tope ? Math.min(bruto, paginas) : bruto;
       campo.value = String(valor);
       ir(valor);
     };
@@ -1245,6 +1255,7 @@
         pagina,
       });
     },
+    { tope: false },
   );
 
   document.addEventListener("click", async (evento) => {
