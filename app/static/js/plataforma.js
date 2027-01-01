@@ -250,6 +250,15 @@ if (formFiltrosPlataforma) {
   if (filtroPendientes)
     filtroPendientes.addEventListener("change", enviarFiltros);
   if (selectorOrden) selectorOrden.addEventListener("change", enviarFiltros);
+  formFiltrosPlataforma.addEventListener("submit", () => {
+    formFiltrosPlataforma.setAttribute("aria-busy", "true");
+    const botonEnviar = formFiltrosPlataforma.querySelector(
+      'button[type="submit"]',
+    );
+    if (botonEnviar instanceof HTMLButtonElement) {
+      botonEnviar.setAttribute("aria-busy", "true");
+    }
+  });
   resaltarCoincidenciasPagina();
 }
 

@@ -237,7 +237,10 @@
         cerrarLista();
         anunciar(textoI18n("plataforma.combobox_error"));
       } finally {
-        if (turno === pedidoActual && typeof entrada.removeAttribute === "function") {
+        if (
+          turno === pedidoActual &&
+          typeof entrada.removeAttribute === "function"
+        ) {
           entrada.removeAttribute("aria-busy");
         } else if (turno === pedidoActual) {
           entrada.setAttribute("aria-busy", "false");

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% macro encabezados_suscripciones(claves) %}
         <tr>
           {% for clave in claves %}
@@ -16,6 +17,7 @@
     {% endif %}
   </div>
   <ul id="{{ id_campo }}-lista" role="listbox" class="combobox-lista" data-combobox-lista hidden></ul>
+  <p class="combobox-mas" data-combobox-mas hidden></p>
   <p class="combobox-vacio" data-combobox-vacio hidden></p>
   <span class="solo-lector" role="status" aria-live="polite" data-combobox-estado></span>
 </div>
@@ -157,24 +159,19 @@
   </div>
   {% endif %}
 
-  {% if pager_orgs.anterior or pager_orgs.siguiente %}
-  <nav class="paginador" aria-label="{{ t('plataforma.paginacion_aria') }}">
-    {% if pager_orgs.anterior %}<a class="small" href="{{ pager_orgs.url_anterior }}#catalogo-organizaciones">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_orgs.pagina) }}</span>
-    {% if pager_orgs.siguiente %}<a class="small" href="{{ pager_orgs.url_siguiente }}#catalogo-organizaciones">{{ t('comun.siguiente') }}</a>{% endif %}
-  </nav>
-  {% endif %}
+  {{ paginador_bloque(pager_orgs, t('plataforma.paginacion_aria'), 'catalogo-organizaciones') }}
 </section>
 
 <h2 id="operacion-global-titulo" class="operacion-global-titulo">{{ t('plataforma.operacion_global_titulo') }}</h2>
 
-<details class="card" id="modo-developer">
+{% set dev_total = cuentas_developer_total if cuentas_developer_total is defined else (cuentas_developer|length) %}
+<details class="card" id="modo-developer"{% if pager_developer is defined and pager_developer.pagina > 1 %} open{% endif %}>
   <summary>
     <span class="integracion-linea">
       <span>{{ t('plataforma.developer_titulo') }}</span>
       <span class="integracion-resumen">
-        <span class="chip">{{ cuentas_developer|length }} {{ t('plataforma.developer_cuentas') }}</span>
-        <span class="chip {{ 'estado-activo' if cuentas_developer else 'estado-inactivo' }}">{{ t('plataforma.developer_activo_chip') if cuentas_developer else t('plataforma.developer_inactivo_chip') }}</span>
+        <span class="chip">{{ dev_total }} {{ t('plataforma.developer_cuentas') }}</span>
+        <span class="chip {{ 'estado-activo' if dev_total else 'estado-inactivo' }}">{{ t('plataforma.developer_activo_chip') if dev_total else t('plataforma.developer_inactivo_chip') }}</span>
       </span>
     </span>
   </summary>
@@ -215,6 +212,7 @@
   {% else %}
   <p class="hint">{{ t('plataforma.developer_sin_cuentas') }}</p>
   {% endif %}
+  {% if pager_developer is defined %}{{ paginador_bloque(pager_developer, t('plataforma.developer_paginacion_aria'), 'modo-developer') }}{% endif %}
 </details>
 
 <details class="card" id="integraciones">
@@ -835,6 +833,21 @@
   <p id="pagos-manuales-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
 
   <h3>{{ t('plataforma.pagos_manuales_pendientes_tabla_aria') }}</h3>
+  {% set sol_q_val = solicitudes_q|default('') %}
+  <form method="get" action="/plataforma#pagos-manuales" class="form inline filters" id="pagos-manuales-filtros-form">
+    {% if f_q %}<input type="hidden" name="q" value="{{ f_q }}">{% endif %}
+    {% if f_solo_pendientes %}<input type="hidden" name="solo_pendientes" value="1">{% endif %}
+    {% if f_orden and f_orden != 'nombre' %}<input type="hidden" name="orden" value="{{ f_orden }}">{% endif %}
+    {% if filtro_suscripcion %}<input type="hidden" name="suscripcion_estado" value="{{ filtro_suscripcion }}">{% endif %}
+    {% if suscripciones_q|default('') %}<input type="hidden" name="susc_q" value="{{ suscripciones_q }}">{% endif %}
+    <label>{{ t('comun.buscar') }}
+      <input type="search" name="sol_q" value="{{ sol_q_val }}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.pagos_manuales_buscar_placeholder') }}">
+    </label>
+    <button type="submit">{{ t('comun.buscar') }}</button>
+    {% if sol_q_val %}
+    <a class="small" href="/plataforma#pagos-manuales">{{ t('comun.limpiar') }}</a>
+    {% endif %}
+  </form>
   {% if solicitudes_manuales %}
   <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_pendientes_tabla_aria')|e }}">
     <table class="tabla-cartas">
@@ -884,8 +897,9 @@
   {% if solicitudes_truncadas %}
   <p class="hint">{{ t('plataforma.suscripciones_solicitudes_truncadas', total=solicitudes_manuales_total) }}</p>
   {% endif %}
+  {% if pager_solicitudes is defined %}{{ paginador_bloque(pager_solicitudes, t('plataforma.pagos_manuales_paginacion_aria'), 'pagos-manuales') }}{% endif %}
 
-  <details id="pagos-manuales-historial-pagos" class="pagos-manuales-historial">
+  <details id="pagos-manuales-historial-pagos" class="pagos-manuales-historial"{% if historial_pagos_pagina is defined and historial_pagos_pagina > 1 %} open{% endif %}>
     <summary>{{ t('plataforma.pagos_manuales_historial_pagos_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_pagos_manuales|length, total=historial_pagos_manuales_total) if historial_pagos_manuales_truncado else historial_pagos_manuales_total }}</span></summary>
     {% if historial_pagos_manuales %}
     <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_pagos_titulo')|e }}">
@@ -929,9 +943,10 @@
     {% if historial_pagos_manuales_truncado %}
     <p class="hint">{{ t('plataforma.pagos_manuales_historial_pagos_truncado') }}</p>
     {% endif %}
+    {% if pager_hist_pagos is defined %}{{ paginador_bloque(pager_hist_pagos, t('plataforma.pagos_manuales_hist_pagos_paginacion_aria'), 'pagos-manuales-historial-pagos') }}{% endif %}
   </details>
 
-  <details id="pagos-manuales-historial-solicitudes" class="pagos-manuales-historial">
+  <details id="pagos-manuales-historial-solicitudes" class="pagos-manuales-historial"{% if historial_solicitudes_pagina is defined and historial_solicitudes_pagina > 1 %} open{% endif %}>
     <summary>{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_solicitudes_manuales|length, total=historial_solicitudes_manuales_total) if historial_solicitudes_manuales_truncado else historial_solicitudes_manuales_total }}</span></summary>
     {% if historial_solicitudes_manuales %}
     <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo')|e }}">
@@ -976,6 +991,7 @@
     {% if historial_solicitudes_manuales_truncado %}
     <p class="hint">{{ t('plataforma.pagos_manuales_historial_solicitudes_truncado') }}</p>
     {% endif %}
+    {% if pager_hist_sol is defined %}{{ paginador_bloque(pager_hist_sol, t('plataforma.pagos_manuales_hist_sol_paginacion_aria'), 'pagos-manuales-historial-solicitudes') }}{% endif %}
   </details>
 
   <dialog id="dialogo-activar-pago-manual" class="dialogo-uso" data-max-referencia="{{ max_referencia_manual|default(500) }}" closedby="closerequest" aria-labelledby="dialogo-activar-pago-manual-titulo" aria-describedby="dialogo-activar-pago-manual-resumen">
@@ -1056,7 +1072,12 @@
   <section id="suscripciones-csv-vista" aria-labelledby="suscripciones-csv-vista-titulo" hidden>
     <h3 id="suscripciones-csv-vista-titulo" tabindex="-1">{{ t('plataforma.suscripciones_csv_vista_titulo') }}</h3>
     <p id="suscripciones-csv-resumen" class="hint" role="status" aria-live="polite"></p>
-    <div class="table-wrap tabla-wrap-cartas">
+    <div id="suscripciones-csv-vista-filtros" class="row csv-filtros-rapidos" role="group" aria-label="{{ t('plataforma.suscripciones_csv_vista_titulo') }}" hidden>
+      <button type="button" class="small" data-csv-filtro="todos" aria-pressed="true"></button>
+      <button type="button" class="small" data-csv-filtro="errores" aria-pressed="false"></button>
+      <button type="button" class="small" data-csv-filtro="listos" aria-pressed="false"></button>
+    </div>
+    <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-labelledby="suscripciones-csv-vista-titulo">
       <table id="suscripciones-csv-tabla" class="tabla-cartas" aria-labelledby="suscripciones-csv-vista-titulo">
         <thead>
           {{ encabezados_suscripciones([
@@ -1073,6 +1094,13 @@
         <tbody id="suscripciones-csv-filas"></tbody>
       </table>
     </div>
+    <nav id="suscripciones-csv-vista-paginador" class="paginador" aria-label="{{ t('plataforma.suscripciones_csv_paginacion_aria') }}" hidden>
+      <div class="paginador-controles">
+        <button type="button" class="small" id="suscripciones-csv-vista-anterior">{{ t('comun.anterior') }}</button>
+        <span id="suscripciones-csv-vista-pagina" class="paginador-estado"></span>
+        <button type="button" class="small" id="suscripciones-csv-vista-siguiente">{{ t('comun.siguiente') }}</button>
+      </div>
+    </nav>
     <div class="row">
       <button type="button" id="suscripciones-csv-confirmar" aria-describedby="suscripciones-csv-confirmar-ayuda" disabled>{{ t('plataforma.suscripciones_csv_confirmar') }}</button>
     </div>
@@ -1082,7 +1110,7 @@
     <h3 id="suscripciones-csv-resultado-titulo" tabindex="-1">{{ t('plataforma.suscripciones_csv_resultado_titulo') }}</h3>
     <p id="suscripciones-csv-resultado-resumen" class="hint" role="status" aria-live="polite"></p>
     <p class="hint">{{ t('plataforma.suscripciones_csv_resultado_ayuda') }}</p>
-    <div class="table-wrap tabla-wrap-cartas">
+    <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-labelledby="suscripciones-csv-resultado-titulo">
       <table id="suscripciones-csv-enlaces-tabla" class="tabla-cartas" aria-labelledby="suscripciones-csv-resultado-titulo">
         <thead>
           {{ encabezados_suscripciones([
@@ -1096,6 +1124,13 @@
         <tbody id="suscripciones-csv-enlaces-filas"></tbody>
       </table>
     </div>
+    <nav id="suscripciones-csv-resultado-paginador" class="paginador" aria-label="{{ t('plataforma.suscripciones_csv_paginacion_aria') }}" hidden>
+      <div class="paginador-controles">
+        <button type="button" class="small" id="suscripciones-csv-resultado-anterior">{{ t('comun.anterior') }}</button>
+        <span id="suscripciones-csv-resultado-pagina" class="paginador-estado"></span>
+        <button type="button" class="small" id="suscripciones-csv-resultado-siguiente">{{ t('comun.siguiente') }}</button>
+      </div>
+    </nav>
     <p id="suscripciones-csv-copia-error" class="alert error" role="alert" hidden></p>
     <p id="suscripciones-csv-enlaces-vacio" class="hint" hidden>{{ t('plataforma.suscripciones_csv_sin_resultados') }}</p>
     <p class="row"><a id="suscripciones-csv-descargar-enlaces" class="button secundario" href="#" download hidden>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a></p>
@@ -1106,7 +1141,9 @@
 </section>
 
 {% include "_dialogo_enlaces_org.html" %}
-<details class="card" id="suscripciones-config"{% if filtro_suscripcion or filtro_suscripcion_invalido %} open{% endif %}>
+{% set susc_q_val = suscripciones_q|default('') %}
+{% set susc_abierto = filtro_suscripcion or filtro_suscripcion_invalido or susc_q_val or (suscripciones_pagina is defined and suscripciones_pagina > 1) %}
+<details class="card" id="suscripciones-config"{% if susc_abierto %} open{% endif %}>
   <summary>
     <span class="integracion-linea">
       <span>{{ t('plataforma.suscripciones_titulo') }}</span>
@@ -1170,7 +1207,33 @@
     <button type="submit">{{ t('comun.guardar') }}</button>
   </form>
 
-  <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
+  <h3 id="suscripciones-tabla">{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
+  <form method="get" action="/plataforma#suscripciones-tabla" class="form inline filters" id="suscripciones-filtros-form">
+    {% if f_q %}<input type="hidden" name="q" value="{{ f_q }}">{% endif %}
+    {% if f_solo_pendientes %}<input type="hidden" name="solo_pendientes" value="1">{% endif %}
+    {% if f_orden and f_orden != 'nombre' %}<input type="hidden" name="orden" value="{{ f_orden }}">{% endif %}
+    {% if solicitudes_q|default('') %}<input type="hidden" name="sol_q" value="{{ solicitudes_q }}">{% endif %}
+    <label>{{ t('comun.buscar') }}
+      <input type="search" name="susc_q" value="{{ susc_q_val }}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.suscripciones_buscar_placeholder') }}">
+    </label>
+    <label>{{ t('comun.estado') }}
+      <select name="suscripcion_estado">
+        <option value="">{{ t('plataforma.suscripciones_estado_todos') }}</option>
+        <option value="activas"{% if filtro_suscripcion == 'activas' %} selected{% endif %}>{{ t('plataforma.web_estado_suscripciones') }}</option>
+        <option value="gracia"{% if filtro_suscripcion == 'gracia' %} selected{% endif %}>{{ t('plataforma.web_estado_gracia') }}</option>
+        <option value="prueba"{% if filtro_suscripcion == 'prueba' %} selected{% endif %}>{{ t('plataforma.web_estado_pruebas') }}</option>
+        <option value="prueba_por_vencer"{% if filtro_suscripcion == 'prueba_por_vencer' %} selected{% endif %}>{{ t('plataforma.web_estado_por_vencer') }}</option>
+        <option value="vencida"{% if filtro_suscripcion == 'vencida' %} selected{% endif %}>{{ t('plataforma.web_estado_vencidas') }}</option>
+        <option value="cancelada"{% if filtro_suscripcion == 'cancelada' %} selected{% endif %}>{{ t('plataforma.web_estado_canceladas') }}</option>
+        <option value="pendiente"{% if filtro_suscripcion == 'pendiente' %} selected{% endif %}>{{ t('plataforma.web_estado_pendientes') }}</option>
+        <option value="prueba_vencida"{% if filtro_suscripcion == 'prueba_vencida' %} selected{% endif %}>{{ t('plataforma.web_estado_pruebas_vencidas') }}</option>
+      </select>
+    </label>
+    <button type="submit">{{ t('comun.buscar') }}</button>
+    {% if susc_q_val or filtro_suscripcion %}
+    <a class="small" href="{{ url_quitar_filtro_suscripcion }}">{{ t('comun.limpiar') }}</a>
+    {% endif %}
+  </form>
   {% if filtro_suscripcion_invalido %}
   <p class="alert alerta" role="alert">{{ t('plataforma.suscripciones_filtro_invalido') }}</p>
   <a class="small" href="{{ url_quitar_filtro_suscripcion }}">{{ t('plataforma.suscripciones_filtro_quitar') }}</a>
@@ -1260,6 +1323,7 @@
   <p class="hint">{{ t('plataforma.suscripciones_lista_truncada') }}</p>
   {% endif %}
   {% endif %}
+  {% if pager_suscripciones is defined %}{{ paginador_bloque(pager_suscripciones, t('plataforma.suscripciones_paginacion_aria'), 'suscripciones-tabla') }}{% endif %}
 </details>
 {% endif %}
 {% endblock %}

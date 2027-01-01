@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block title %}{{ t('suscripcion.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set config = config|default({}) %}
@@ -152,13 +153,10 @@
   {% if org.puede_agregar and org_disponibles > 0 %}
   <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form" data-organizacion-form>
     <label>{{ t('suscripcion.organizacion.cantidad') }}
-      <select name="cantidad" data-cantidad-conjuntos>
-        {% for numero in range(1, org_disponibles + 1) %}
-        <option value="{{ numero }}"{% if (formulario_org.cantidad|default(1))|int == numero %} selected{% endif %}>{{ numero }}</option>
-        {% endfor %}
-      </select>
+      <input type="number" name="cantidad" min="1" max="{{ org_disponibles }}" step="1" inputmode="numeric" value="{{ formulario_org.cantidad|default(1)|int }}" required data-cantidad-conjuntos>
     </label>
     <p class="hint">{{ t('suscripcion.organizacion.cantidad_ayuda', maximo=formatear_entero(org.disponibles, idioma)) }}</p>
+    <p class="alert alerta" role="status" data-cantidad-aviso hidden>{{ t('suscribirse.cantidad_lote_grande_aviso', limite=50) }}</p>
     <div id="organizacion-conjuntos" data-conjuntos-extra data-conjuntos-modo="total">
       <div class="row plan-extra-fila">
         <label>{{ t('suscribirse.conjunto') }}
@@ -206,8 +204,26 @@
   <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
   {% endif %}
   {% with maximo_ventas=org.max_conjuntos if org.max_conjuntos is defined else none %}{% include "_aviso_ventas.html" %}{% endwith %}
-  {% if org.conjuntos > 1 and org.lista %}
+  {% if org.conjuntos > 1 %}
   <h3>{{ t('suscripcion.organizacion.lista_titulo') }}</h3>
+  <form method="get" action="/suscripcion#plan-organizacion" class="form inline filters" id="suscripcion-org-filtros">
+    <label>{{ t('comun.buscar') }}
+      <input type="search" name="q_org" value="{{ org.q|default('') }}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="{{ t('suscripcion.organizacion.buscar_placeholder') }}">
+    </label>
+    <label>{{ t('comun.estado') }}
+      <select name="estado_org">
+        <option value="">{{ t('plataforma.suscripciones_estado_todos') }}</option>
+        {% for est_opt in ('activa', 'pendiente', 'prueba', 'prueba_vencida', 'gracia', 'vencida', 'cancelada_al_final', 'cancelada', 'exenta') %}
+        <option value="{{ est_opt }}"{% if org.estado|default('') == est_opt %} selected{% endif %}>{{ t('suscripcion.estado.' ~ est_opt) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">{{ t('comun.buscar') }}</button>
+    {% if org.hay_filtro|default(false) %}
+    <a class="small" href="/suscripcion#plan-organizacion">{{ t('comun.limpiar') }}</a>
+    {% endif %}
+  </form>
+  {% if org.lista %}
   <ul class="suscripcion-organizacion-lista">
     {% for item in org.lista %}
     <li>
@@ -226,6 +242,12 @@
     </li>
     {% endfor %}
   </ul>
+  {% else %}
+  <p class="hint">{{ t('suscripcion.organizacion.sin_coincidencias') }}</p>
+  {% endif %}
+  {% if pager_organizacion is defined and pager_organizacion %}
+  {{ paginador_bloque(pager_organizacion, t('suscripcion.organizacion.paginacion_aria'), 'plan-organizacion') }}
+  {% endif %}
   {% endif %}
 </section>
 {% endif %}
