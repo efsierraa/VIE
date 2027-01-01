@@ -2534,14 +2534,12 @@ def _agregar_soporte_org_admin() -> None:
                     ).all()
                     if r[0]
                 )
+            from app.tenancy import desempatar_codigo_organizacion
+
             for org_id, org_name in filas:
-                codigo = generar_codigo_organizacion(org_name or "", int(org_id))
-                if codigo in codigos_usados:
-                    codigo = f"org-{int(org_id)}"
-                    suf = 1
-                    while codigo in codigos_usados:
-                        codigo = f"org-{int(org_id)}-{suf}"
-                        suf += 1
+                codigo = desempatar_codigo_organizacion(
+                    org_name or "", int(org_id), codigos_usados
+                )
                 codigos_usados.add(codigo)
                 conn.execute(
                     text("UPDATE organizations SET code = :code WHERE id = :id"),

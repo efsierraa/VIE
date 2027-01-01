@@ -2535,9 +2535,15 @@ def _suscripcion_de_admin(user: User) -> Suscripcion | None:
 def _conjunto_esperado_coincide(
     user: User, conjunto_id_esperado: str | None
 ) -> bool:
-    """Protección multi-pestaña en formularios POST nativos de /suscripcion para `org_admin`."""
-    if user.role != ROLE_ORG_ADMIN or not conjunto_id_esperado:
+    """Protección multi-pestaña en formularios POST nativos de /suscripcion para `org_admin`.
+
+    Exige explícitamente `conjunto_id_esperado` cuando el actor es `org_admin`
+    para impedir mutaciones desde formularios cacheados o sin contexto de pestaña.
+    """
+    if user.role != ROLE_ORG_ADMIN:
         return True
+    if not conjunto_id_esperado:
+        return False
     valor = conjunto_id_esperado.strip()
     if not (valor.isascii() and valor.isdigit()):
         return False

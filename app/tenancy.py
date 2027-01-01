@@ -66,6 +66,21 @@ def organizacion_por_codigo(db: Session, codigo: str) -> Organization | None:
     )
 
 
+def desempatar_codigo_organizacion(
+    nombre: str, org_id: int, ocupados: set[str]
+) -> str:
+    """Devuelve el primer código `org-...` libre frente a un conjunto de códigos ocupados."""
+    candidato = generar_codigo_organizacion(nombre, org_id)
+    if candidato not in ocupados:
+        return candidato
+    candidato = f"org-{int(org_id)}"
+    sufijo = 1
+    while candidato in ocupados:
+        candidato = f"org-{int(org_id)}-{sufijo}"
+        sufijo += 1
+    return candidato
+
+
 def generar_codigo_organizacion_unico(
     db: Session, nombre: str, org_id: int
 ) -> str:
@@ -76,15 +91,20 @@ def generar_codigo_organizacion_unico(
         and organizacion_por_codigo(db, candidato) is None
     ):
         return candidato
-    candidato = f"org-{int(org_id)}"
-    sufijo = 1
-    while (
-        conjunto_por_codigo(db, candidato) is not None
-        or organizacion_por_codigo(db, candidato) is not None
-    ):
-        candidato = f"org-{int(org_id)}-{sufijo}"
-        sufijo += 1
-    return candidato
+    ocupados = {
+        c
+        for (c,) in db.query(func.lower(Conjunto.code))
+        .filter(Conjunto.code.isnot(None))
+        .all()
+        if c
+    } | {
+        c
+        for (c,) in db.query(func.lower(Organization.code))
+        .filter(Organization.code.isnot(None))
+        .all()
+        if c
+    }
+    return desempatar_codigo_organizacion(nombre, org_id, ocupados)
 
 
 def fijar_conjunto_activo(user: User, conjunto: Conjunto | None) -> None:

@@ -36,7 +36,6 @@ from app import almacenamiento, mercadopago, pii
 from app.contactos import ContactoInvalido, normalizar_email
 from app.github_issues import directorio_adjuntos
 from app.models import (
-    ROLE_ORG_ADMIN,
     AsistenteAuditoria,
     AsistenteConfigConjunto,
     AsistentePrecioConjunto,
@@ -1419,6 +1418,8 @@ def _purgar_una_prueba(
         ids_finales,
     )
     db.expire_all()
+    from app.retencion_suscripciones import purgar_org_admins_organizacion
+
     for organizacion_id in organizaciones_afectadas:
         if (
             db.query(Conjunto.id)
@@ -1427,134 +1428,13 @@ def _purgar_una_prueba(
             is not None
         ):
             continue
-        org_admin_ids = [
-            fila[0]
-            for fila in db.query(User.id)
-            .filter(
-                User.organization_id == organizacion_id,
-                User.role == ROLE_ORG_ADMIN,
-                User.conjunto_id.is_(None),
-            )
-            .all()
-        ]
-        if org_admin_ids:
-            for lote in _lotes(org_admin_ids, 400):
-                db.query(MarcaLogo).filter(
-                    MarcaLogo.creado_por_id.in_(lote)
-                ).update({MarcaLogo.creado_por_id: None}, synchronize_session=False)
-                db.query(AuditoriaMarcaOrganizacion).filter(
-                    AuditoriaMarcaOrganizacion.actor_id.in_(lote)
-                ).update(
-                    {
-                        AuditoriaMarcaOrganizacion.actor_id: None,
-                        AuditoriaMarcaOrganizacion.actor_username: "",
-                    },
-                    synchronize_session=False,
-                )
-                db.query(DocumentEvidencePhoto).filter(
-                    DocumentEvidencePhoto.created_by_id.in_(lote)
-                ).update(
-                    {DocumentEvidencePhoto.created_by_id: None},
-                    synchronize_session=False,
-                )
-                db.query(PackageDocumentCheck).filter(
-                    PackageDocumentCheck.verifier_id.in_(lote)
-                ).update(
-                    {PackageDocumentCheck.verifier_id: None},
-                    synchronize_session=False,
-                )
-                db.query(DeveloperCapture).filter(
-                    DeveloperCapture.label_confirmed_by_id.in_(lote)
-                ).update(
-                    {DeveloperCapture.label_confirmed_by_id: None},
-                    synchronize_session=False,
-                )
-                conteo["ediciones"] += (
-                    db.query(EditLog)
-                    .filter(EditLog.editor_id.in_(lote))
-                    .delete(synchronize_session=False)
-                )
-                conteo["politicas_asistente"] += (
-                    db.query(AsistenteUsuarioPolitica)
-                    .filter(AsistenteUsuarioPolitica.user_id.in_(lote))
-                    .delete(synchronize_session=False)
-                )
-                conteo["invitaciones"] += (
-                    db.query(Invitation)
-                    .filter(Invitation.user_id.in_(lote))
-                    .delete(synchronize_session=False)
-                )
-                conteo["eventos_asistente"] += (
-                    db.query(AsistenteUsoEvento)
-                    .filter(AsistenteUsoEvento.user_id.in_(lote))
-                    .delete(synchronize_session=False)
-                )
-                conteo["auditoria_asistente"] += (
-                    db.query(AsistenteAuditoria)
-                    .filter(AsistenteAuditoria.actor_id.in_(lote))
-                    .delete(synchronize_session=False)
-                )
-                db.query(Suscripcion).filter(
-                    Suscripcion.admin_id.in_(lote)
-                ).update({Suscripcion.admin_id: None}, synchronize_session=False)
-                fb_ids = [
-                    fila[0]
-                    for fila in db.query(Feedback.id)
-                    .filter(Feedback.user_id.in_(lote))
-                    .all()
-                ]
-                if fb_ids:
-                    for lote_fb in _lotes(fb_ids):
-                        archivos.extend(
-                            fila[0]
-                            for fila in db.query(FeedbackAttachment.storage_key)
-                            .filter(FeedbackAttachment.feedback_id.in_(lote_fb))
-                            .all()
-                        )
-                        conteo["adjuntos_feedback"] += (
-                            db.query(FeedbackAttachment)
-                            .filter(FeedbackAttachment.feedback_id.in_(lote_fb))
-                            .delete(synchronize_session=False)
-                        )
-                        conteo["feedback"] += (
-                            db.query(Feedback)
-                            .filter(Feedback.id.in_(lote_fb))
-                            .delete(synchronize_session=False)
-                        )
-                conteo["capturas_developer"] += (
-                    db.query(DeveloperCapture)
-                    .filter(DeveloperCapture.user_id.in_(lote))
-                    .delete(synchronize_session=False)
-                )
-                conteo["auditoria_developer"] += (
-                    db.query(DeveloperAccessAudit)
-                    .filter(DeveloperAccessAudit.target_user_id.in_(lote))
-                    .delete(synchronize_session=False)
-                )
-                db.query(DeveloperAccessAudit).filter(
-                    DeveloperAccessAudit.target_user_id.in_(lote)
-                ).update(
-                    {
-                        DeveloperAccessAudit.target_user_id: None,
-                        DeveloperAccessAudit.target_username: "",
-                    },
-                    synchronize_session=False,
-                )
-                db.query(DeveloperAccessAudit).filter(
-                    DeveloperAccessAudit.actor_id.in_(lote)
-                ).update(
-                    {
-                        DeveloperAccessAudit.actor_id: None,
-                        DeveloperAccessAudit.actor_username: "",
-                    },
-                    synchronize_session=False,
-                )
-            conteo["usuarios"] += _borrar_por_lotes(
-                db,
-                db.query(User),
-                User.id,
-                org_admin_ids,
-            )
+        extra_oa, archivos_oa = purgar_org_admins_organizacion(
+            db, organizacion_id, eliminar_contenido=True
+        )
+        for clave, valor in extra_oa.items():
+            if clave in conteo:
+                conteo[clave] += valor
+        archivos.extend(archivos_oa)
         claves_org_logo = [
             f[0]
             for f in db.query(MarcaLogo.storage_key)

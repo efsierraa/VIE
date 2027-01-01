@@ -694,7 +694,7 @@ def _exigir_contacto_visita(
 def _puede_ver_email_visita(visit: Visit, user: User) -> bool:
     """Matriz única de lectura del correo del visitante."""
     if es_admin_conjunto(user):
-        return True
+        return visit.conjunto_id == conjunto_activo_id(user)
     if user.role == "residente":
         return visit.resident_id == user.id
     if user.role == "guarda":
@@ -720,7 +720,7 @@ def _puede_ver_email_paquete(pkg: Package, user: User) -> bool:
     if not pkg.tercero:
         return False
     if es_admin_conjunto(user):
-        return True
+        return pkg.conjunto_id == conjunto_activo_id(user)
     if user.role != "guarda":
         return False
     registrador = (

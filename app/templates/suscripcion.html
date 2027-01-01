@@ -169,7 +169,7 @@
     <label>{{ t('suscripcion.organizacion.cantidad') }}
       <input type="number" name="cantidad" min="1" max="{{ org_disponibles }}" step="1" inputmode="numeric" value="{{ formulario_org.cantidad|default(1)|int }}" required data-cantidad-conjuntos>
     </label>
-    <p class="hint">{{ t('suscripcion.organizacion.cantidad_ayuda_org_admin', maximo=formatear_entero(org.disponibles, idioma)) if user.role == 'org_admin' else t('suscripcion.organizacion.cantidad_ayuda', maximo=formatear_entero(org.disponibles, idioma)) }}</p>
+    <p class="hint">{{ t('suscripcion.organizacion.cantidad_ayuda_org_admin', maximo=formatear_entero(org_disponibles, idioma)) if user.role == 'org_admin' else t('suscripcion.organizacion.cantidad_ayuda', maximo=formatear_entero(org_disponibles, idioma)) }}</p>
     <p class="alert alerta" role="status" data-cantidad-aviso hidden>{{ t('suscribirse.cantidad_lote_grande_aviso', limite=50) }}</p>
     <div id="organizacion-conjuntos" data-conjuntos-extra data-conjuntos-modo="total">
       <div class="row plan-extra-fila">
