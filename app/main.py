@@ -55,7 +55,12 @@ from app.database import (
     restaurar_statement_timeout,
     sin_statement_timeout,
 )
-from app.models import ROLE_ADMIN, ROLE_SUPERADMIN, User
+from app.models import (
+    ROLE_ADMIN,
+    ROLE_SUPERADMIN,
+    User,
+    normalizar_busqueda_institucional,
+)
 from app.origen import exigir_origen
 from app.paises import PAIS_DEFECTO
 from app.routers import api, suscripciones_api, web
@@ -2701,6 +2706,7 @@ def _ensure_schema():
     # en bases anteriores a multi-conjunto.
     _agregar_formato_codigo_conjunto()
     _asegurar_suscripciones_datos_purgados_en()
+    _asegurar_columnas_busqueda_catalogo()
     _asegurar_indices_escala()
 
 
@@ -2774,7 +2780,146 @@ _INDICES_ESCALA: tuple[tuple[str, str, str, str | None], ...] = (
     ("ix_package_document_checks_verifier_id", "package_document_checks", "verifier_id", None),
     ("ix_marca_logos_creado_por_id", "marca_logos", "creado_por_id", None),
     ("ix_auditoria_marca_organizacion_actor_id", "auditoria_marca_organizacion", "actor_id", None),
+    ("ix_organizations_name_norm", "organizations", "name_norm", None),
+    ("ix_conjuntos_name_norm", "conjuntos", "name_norm", None),
+    ("ix_conjuntos_code_norm", "conjuntos", "code_norm", None),
+    ("ix_conjuntos_org_name_norm_id", "conjuntos", "organization_id, name_norm, id", None),
 )
+
+
+def _asegurar_columnas_busqueda_catalogo() -> None:
+    """Agrega y rellena `name_norm`/`code_norm` (no PII) y GIN `pg_trgm` best-effort (#466)."""
+    insp = inspect(engine)
+    tablas = set(insp.get_table_names())
+    postgres = engine.dialect.name == "postgresql"
+    agregar = "ADD COLUMN IF NOT EXISTS" if postgres else "ADD COLUMN"
+
+    if "organizations" in tablas:
+        cols_org = {c["name"] for c in insp.get_columns("organizations")}
+        if "name_norm" not in cols_org:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE organizations {agregar} name_norm VARCHAR(200)"
+                )
+        ultimo_org_id = 0
+        for _ in range(10000):
+            with engine.begin() as conn:
+                filas = conn.execute(
+                    text(
+                        "SELECT id, name FROM organizations "
+                        "WHERE id > :ultimo_id AND name_norm IS NULL "
+                        "ORDER BY id LIMIT 500"
+                    ),
+                    {"ultimo_id": ultimo_org_id},
+                ).all()
+                if not filas:
+                    break
+                ultimo_org_id = int(filas[-1][0])
+                for oid, nombre in filas:
+                    conn.execute(
+                        text("UPDATE organizations SET name_norm = :norm WHERE id = :id"),
+                        {
+                            "norm": normalizar_busqueda_institucional(nombre),
+                            "id": oid,
+                        },
+                    )
+                if len(filas) < 500:
+                    break
+
+    if "conjuntos" in tablas:
+        cols_con = {c["name"] for c in insp.get_columns("conjuntos")}
+        if "name_norm" not in cols_con:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE conjuntos {agregar} name_norm VARCHAR(200)"
+                )
+        if "code_norm" not in cols_con:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE conjuntos {agregar} code_norm VARCHAR(80)"
+                )
+        ultimo_conj_id = 0
+        for _ in range(10000):
+            with engine.begin() as conn:
+                filas = conn.execute(
+                    text(
+                        "SELECT id, name, code FROM conjuntos "
+                        "WHERE id > :ultimo_id AND (name_norm IS NULL OR code_norm IS NULL) "
+                        "ORDER BY id LIMIT 500"
+                    ),
+                    {"ultimo_id": ultimo_conj_id},
+                ).all()
+                if not filas:
+                    break
+                ultimo_conj_id = int(filas[-1][0])
+                for cid, nombre, codigo in filas:
+                    conn.execute(
+                        text(
+                            "UPDATE conjuntos SET name_norm = :nn, code_norm = :cn "
+                            "WHERE id = :id"
+                        ),
+                        {
+                            "nn": normalizar_busqueda_institucional(nombre),
+                            "cn": normalizar_busqueda_institucional(codigo),
+                            "id": cid,
+                        },
+                    )
+                if len(filas) < 500:
+                    break
+
+    if postgres and {"organizations", "conjuntos"} <= tablas:
+        with advisory_lock_pg(LOCK_DDL_ESQUEMA, motor=engine) as obtenido:
+            if not obtenido:
+                _vie_log.info("busqueda_norm_gin_otro_worker_activo")
+                return
+            with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
+                desactivar_statement_timeout(conn)
+                try:
+                    try:
+                        conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+                    except (OperationalError, DBAPIError) as exc:
+                        _vie_log.warning(
+                            "pg_trgm_no_disponible degradando_a_btree=true tipo=%s",
+                            type(exc).__name__,
+                        )
+                        return
+                    esquema = (
+                        conn.execute(text("SELECT current_schema()")).scalar() or "public"
+                    )
+                    esquema_sql = str(esquema).replace('"', '""')
+                    for idx_nombre, tabla, columna in (
+                        ("ix_organizations_name_norm_trgm", "organizations", "name_norm"),
+                        ("ix_conjuntos_name_norm_trgm", "conjuntos", "name_norm"),
+                        ("ix_conjuntos_code_norm_trgm", "conjuntos", "code_norm"),
+                    ):
+                        try:
+                            fila = conn.execute(
+                                text(
+                                    "SELECT i.indisvalid FROM pg_class c "
+                                    "JOIN pg_index i ON i.indexrelid = c.oid "
+                                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                                    "WHERE c.relname = :nombre AND n.nspname = :esquema"
+                                ),
+                                {"nombre": idx_nombre, "esquema": esquema},
+                            ).first()
+                            if fila is not None:
+                                if bool(fila[0]):
+                                    continue
+                                conn.exec_driver_sql(
+                                    f'DROP INDEX CONCURRENTLY IF EXISTS "{esquema_sql}"."{idx_nombre}"'
+                                )
+                            conn.exec_driver_sql(
+                                f'CREATE INDEX CONCURRENTLY IF NOT EXISTS "{idx_nombre}" '
+                                f'ON "{esquema_sql}"."{tabla}" USING gin ("{columna}" gin_trgm_ops)'
+                            )
+                        except (OperationalError, DBAPIError) as exc:
+                            _vie_log.warning(
+                                "pg_trgm_indice_omitido indice=%s tipo=%s",
+                                idx_nombre,
+                                type(exc).__name__,
+                            )
+                finally:
+                    restaurar_statement_timeout(conn)
 
 
 def _asegurar_suscripciones_datos_purgados_en() -> None:

@@ -302,6 +302,11 @@ def hmac_campo(campo: str, valor) -> str | None:
     return hmac.new(_clave_hmac_actual(), mensaje, hashlib.sha256).hexdigest()
 
 
+def hmac_candidatos(campo: str, valor) -> list[str]:
+    """Digests HMAC candidatos (clave vigente y previa en rotación) para búsquedas SQL."""
+    return _digests_hmac(campo, valor)
+
+
 def _digests_hmac(campo: str, valor) -> list[str]:
     if valor is None:
         return []

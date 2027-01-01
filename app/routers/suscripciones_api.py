@@ -12,7 +12,7 @@ import logging
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
@@ -505,10 +505,14 @@ async def importar_suscripciones_csv(
 def enlaces_suscripciones_organizacion(
     organization_id: int,
     request: Request,
+    q: str = "",
+    estado: str = "",
+    pagina: int | None = None,
+    por_pagina: int | None = None,
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Todos los conjuntos de la organización con su enlace público, sin corte."""
+    """Enlaces públicos de cobro de la organización (con búsqueda, filtro y paginación)."""
     origen.exigir_origen(
         request, db, requerido=False, clave_error="error.origen_no_permitido"
     )
@@ -516,8 +520,17 @@ def enlaces_suscripciones_organizacion(
     registrar_intento(request, "suscripciones-csv-enlaces")
     try:
         base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
-        return suscripciones_csv.listar_enlaces_organizacion(
-            db, organization_id, base_url=base_url
+        datos = suscripciones_csv.listar_enlaces_organizacion(
+            db,
+            organization_id,
+            base_url=base_url,
+            q=q,
+            estado=estado,
+            pagina=pagina,
+            por_pagina=por_pagina,
+        )
+        return JSONResponse(
+            datos, headers={"Cache-Control": "private, no-store"}
         )
     except SQLAlchemyError:
         return _respuesta_error_db("enlaces", organization_id, admin.username)
@@ -534,7 +547,7 @@ def enlaces_suscripciones_organizacion_csv(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Descarga CSV con BOM de los enlaces de cobro de la organización."""
+    """Descarga CSV en streaming con BOM de los enlaces de cobro de la organización."""
     origen.exigir_origen(
         request, db, requerido=False, clave_error="error.origen_no_permitido"
     )
@@ -542,15 +555,15 @@ def enlaces_suscripciones_organizacion_csv(
     registrar_intento(request, "suscripciones-csv-enlaces")
     try:
         base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
-        contenido = suscripciones_csv.csv_enlaces_organizacion(
+        flujo = suscripciones_csv.iterar_csv_enlaces_organizacion(
             db, organization_id, base_url=base_url
         )
     except SQLAlchemyError:
         return _respuesta_error_db("enlaces_csv", organization_id, admin.username)
     except HTTPException as exc:
         return _respuesta_error_csv(exc)
-    return Response(
-        content=contenido,
+    return StreamingResponse(
+        flujo,
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": (

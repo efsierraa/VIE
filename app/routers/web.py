@@ -964,15 +964,33 @@ def _ordenar_disputas(items: list[Package], estado: str, orden: str) -> list[Pac
     )
 
 
-def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict, clave: str) -> dict:
-    """Contexto del paginador; los enlaces conservan todos los filtros."""
+def pager(
+    pagina: int,
+    anterior: bool,
+    siguiente: bool,
+    ruta: str,
+    filtros: dict,
+    clave: str,
+    *,
+    total_paginas: int | None = None,
+    total_items: int | None = None,
+    ancla: str = "",
+) -> dict:
+    """Contexto del paginador; los enlaces conservan todos los filtros y el ancla."""
     limpios = {k: v for k, v in filtros.items() if v}
+    sufijo = f"#{ancla}" if ancla else ""
     return {
         "pagina": pagina,
         "anterior": anterior,
         "siguiente": siguiente,
-        "url_anterior": ruta + "?" + urlencode({**limpios, clave: pagina - 1}),
-        "url_siguiente": ruta + "?" + urlencode({**limpios, clave: pagina + 1}),
+        "total_paginas": total_paginas,
+        "total_items": total_items,
+        "clave": clave,
+        "ruta": ruta,
+        "filtros": limpios,
+        "ancla": ancla,
+        "url_anterior": ruta + "?" + urlencode({**limpios, clave: pagina - 1}) + sufijo,
+        "url_siguiente": ruta + "?" + urlencode({**limpios, clave: pagina + 1}) + sufijo,
     }
 
 
@@ -2432,6 +2450,9 @@ def _contexto_pagina_suscripcion(
     error_texto: str | None = None,
     formulario_org: dict[str, str] | None = None,
     aviso_ventas_error: bool = False,
+    q_org: str | None = None,
+    estado_org: str | None = None,
+    pagina_org: int = 1,
 ) -> dict:
     """Contexto común de gestión de suscripción y plan Organización."""
     resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
@@ -2442,13 +2463,35 @@ def _contexto_pagina_suscripcion(
         if suscripcion is not None
         else suscripciones.enlace_correo_contacto(config.email_soporte)
     )
+    res_org = suscripciones.resumen_organizacion(
+        db,
+        user.conjunto,
+        config=config,
+        q=q_org,
+        estado=estado_org,
+        pagina=pagina_org,
+        por_pagina=suscripciones.CONJUNTOS_ORG_POR_PAGINA,
+    )
+    pager_org = pager(
+        res_org["pagina"],
+        res_org["hay_anterior"],
+        res_org["hay_siguiente"],
+        "/suscripcion",
+        {
+            "q_org": res_org["q"],
+            "estado_org": res_org["estado"],
+        },
+        "pagina_org",
+        total_paginas=res_org["total_paginas"],
+        total_items=res_org["total_filtrados"],
+        ancla="organizacion-conjuntos",
+    )
     return {
         "user": user,
         "tabs": _nav_con_disputas(db, user, "suscripcion") if resumen["acceso"] else [],
         "resumen": resumen,
-        "resumen_organizacion": suscripciones.resumen_organizacion(
-            db, user.conjunto, config=config
-        ),
+        "resumen_organizacion": res_org,
+        "pager_organizacion": pager_org,
         "config": config,
         "aviso": _mensaje_de_tabla(AVISOS_SUSCRIPCION, aviso),
         "error": error_texto
@@ -2473,6 +2516,9 @@ def suscripcion_page(
     aviso: str | None = None,
     error: str | None = None,
     manual: str | None = None,
+    q_org: str | None = None,
+    estado_org: str | None = None,
+    pagina_org: str = "1",
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
@@ -2481,7 +2527,15 @@ def suscripcion_page(
     return templates.TemplateResponse(
         request,
         "suscripcion.html",
-        _contexto_pagina_suscripcion(db, user, aviso=aviso, error=error),
+        _contexto_pagina_suscripcion(
+            db,
+            user,
+            aviso=aviso,
+            error=error,
+            q_org=q_org,
+            estado_org=estado_org,
+            pagina_org=_pagina(pagina_org),
+        ),
     )
 
 
@@ -2778,65 +2832,47 @@ def _url_plataforma_con_parametro(
     return f"{ruta}{sufijo}{ancla}"
 
 
-def _contexto_suscripciones_plataforma(
-    db: Session, filtro_suscripcion: str | None = None
-) -> dict:
-    """Configuración, suscripciones y solicitudes manuales para /plataforma.
+_SUSC_POR_PAGINA = 25
+_SOLICITUDES_POR_PAGINA = 25
+_HISTORIAL_MANUAL_POR_PAGINA = 20
+_DEV_POR_PAGINA = 50
 
-    Con un filtro válido se aplica sobre todas las suscripciones antes del
-    recorte de 100 y se devuelve el total exacto de coincidencias.
-    """
+
+def _contexto_suscripciones_plataforma(
+    db: Session,
+    filtro_suscripcion: str | None = None,
+    *,
+    susc_q: str | None = None,
+    susc_pagina: int = 1,
+    sol_q: str | None = None,
+    sol_pagina: int = 1,
+    hist_pagos_pagina: int = 1,
+    hist_sol_pagina: int = 1,
+) -> dict:
+    """Configuración, suscripciones y solicitudes manuales paginadas en SQL (#466)."""
     config = suscripciones.config_lectura(db)
     ahora = utcnow()
     filtro = filtro_suscripcion or None
-    if filtro is not None:
-        ids_filtrados, suscripciones_total, suscripciones_truncadas = (
-            suscripciones.filtrar_suscripciones_plataforma(
-                db,
-                filtro,
-                ahora=ahora,
-                dias_aviso=config.prueba_dias_aviso,
-            )
+    susc_q_limpio = plataforma_catalogo.limpiar_consulta(susc_q)
+    sol_q_limpio = plataforma_catalogo.limpiar_consulta(sol_q)
+    susc_pag_num = max(1, int(susc_pagina or 1))
+    sol_pag_num = max(1, int(sol_pagina or 1))
+    hist_pagos_num = max(1, int(hist_pagos_pagina or 1))
+    hist_sol_num = max(1, int(hist_sol_pagina or 1))
+
+    filas, suscripciones_total_real, susc_total_paginas = (
+        suscripciones.listar_suscripciones_plataforma_paginadas(
+            db,
+            filtro=filtro,
+            q=susc_q_limpio or None,
+            pagina=susc_pag_num,
+            por_pagina=_SUSC_POR_PAGINA,
+            ahora=ahora,
+            dias_aviso=config.prueba_dias_aviso,
         )
-        if ids_filtrados:
-            filas = (
-                db.query(Suscripcion)
-                .options(
-                    joinedload(Suscripcion.conjunto).joinedload(
-                        Conjunto.organization
-                    ),
-                    joinedload(Suscripcion.admin),
-                    joinedload(Suscripcion.prueba),
-                )
-                .filter(Suscripcion.id.in_(ids_filtrados))
-                .order_by(Suscripcion.id.desc())
-                .limit(max(0, len(ids_filtrados)))
-                .all()
-            )
-            # La consulta anterior ya decidió el orden y los IDs; aquí solo se
-            # hidratan hasta 100 filas con sus relaciones para la tabla.
-            por_id = {fila.id: fila for fila in filas}
-            filas = [
-                por_id[fila_id] for fila_id in ids_filtrados if fila_id in por_id
-            ]
-        else:
-            filas = []
-    else:
-        filas = (
-            db.query(Suscripcion)
-            .options(
-                joinedload(Suscripcion.conjunto).joinedload(Conjunto.organization),
-                joinedload(Suscripcion.admin),
-                joinedload(Suscripcion.prueba),
-            )
-            .order_by(Suscripcion.id.desc())
-            .limit(101)
-            .all()
-        )
-        suscripciones_truncadas = len(filas) > 100
-        filas = filas[:100]
-        # Sin filtro no se expone un total de coincidencias.
-        suscripciones_total = None
+    )
+    suscripciones_truncadas = susc_total_paginas > 1
+    suscripciones_total = suscripciones_total_real
     ids = [suscripcion.id for suscripcion in filas]
     pagos_por_suscripcion = (
         dict(
@@ -2848,45 +2884,86 @@ def _contexto_suscripciones_plataforma(
         if ids
         else {}
     )
+
+    # Solicitudes pendientes paginadas y buscables en SQL.
+    consulta_sol = db.query(SolicitudPagoManual).filter(
+        SolicitudPagoManual.estado == "pendiente"
+    )
+    cond_sol_q = suscripciones._condicion_busqueda_catalogo_sql(sol_q_limpio)
+    if cond_sol_q is not None:
+        consulta_sol = (
+            consulta_sol.join(
+                Suscripcion, Suscripcion.id == SolicitudPagoManual.suscripcion_id
+            )
+            .join(Conjunto, Conjunto.id == Suscripcion.conjunto_id)
+            .join(Organization, Organization.id == Conjunto.organization_id)
+            .filter(cond_sol_q)
+        )
+    solicitudes_total = int(
+        consulta_sol.with_entities(func.count(SolicitudPagoManual.id)).scalar() or 0
+    )
+    sol_total_paginas = (
+        max(1, math.ceil(solicitudes_total / _SOLICITUDES_POR_PAGINA))
+        if solicitudes_total
+        else 1
+    )
     solicitudes = (
-        db.query(SolicitudPagoManual)
-        .options(*_opciones_solicitud_manual())
-        .filter(SolicitudPagoManual.estado == "pendiente")
+        consulta_sol.options(*_opciones_solicitud_manual())
         .order_by(SolicitudPagoManual.id.desc())
-        .limit(101)
+        .offset((sol_pag_num - 1) * _SOLICITUDES_POR_PAGINA)
+        .limit(_SOLICITUDES_POR_PAGINA)
         .all()
     )
-    solicitudes_truncadas = len(solicitudes) > 100
-    solicitudes = solicitudes[:100]
-    solicitudes_total = (
-        int(
-            db.query(func.count(SolicitudPagoManual.id))
-            .filter(SolicitudPagoManual.estado == "pendiente")
-            .scalar()
-            or 0
-        )
-        if solicitudes_truncadas
-        else len(solicitudes)
+    solicitudes_truncadas = sol_total_paginas > 1
+
+    # Lookup exacto de solicitud pendiente para las suscripciones de la página visible
+    # (corrige badges faltantes cuando la solicitud queda más allá de la página 1).
+    pendientes_por_suscripcion: dict[int, SolicitudPagoManual] = {}
+    if ids:
+        for sol_fila in (
+            db.query(SolicitudPagoManual)
+            .filter(
+                SolicitudPagoManual.estado == "pendiente",
+                SolicitudPagoManual.suscripcion_id.in_(ids),
+            )
+            .order_by(SolicitudPagoManual.id.desc())
+            .all()
+        ):
+            pendientes_por_suscripcion.setdefault(sol_fila.suscripcion_id, sol_fila)
+
+    # Historiales manuales paginados en servidor (sin truncamiento inalcanzable).
+    historial_pagos_total = int(
+        db.query(func.count(PagoSuscripcion.id))
+        .filter(_filtro_pago_manual())
+        .scalar()
+        or 0
+    )
+    hist_pagos_total_paginas = (
+        max(1, math.ceil(historial_pagos_total / _HISTORIAL_MANUAL_POR_PAGINA))
+        if historial_pagos_total
+        else 1
     )
     historial_pagos = (
         db.query(PagoSuscripcion)
         .options(*_opciones_pago_manual())
         .filter(_filtro_pago_manual())
         .order_by(PagoSuscripcion.pagado_en.desc(), PagoSuscripcion.id.desc())
-        .limit(21)
+        .offset((hist_pagos_num - 1) * _HISTORIAL_MANUAL_POR_PAGINA)
+        .limit(_HISTORIAL_MANUAL_POR_PAGINA)
         .all()
     )
-    historial_pagos_truncado = len(historial_pagos) > 20
-    historial_pagos = historial_pagos[:20]
-    historial_pagos_total = (
-        int(
-            db.query(func.count(PagoSuscripcion.id))
-            .filter(_filtro_pago_manual())
-            .scalar()
-            or 0
-        )
-        if historial_pagos_truncado
-        else len(historial_pagos)
+    historial_pagos_truncado = hist_pagos_total_paginas > 1
+
+    historial_solicitudes_total = int(
+        db.query(func.count(SolicitudPagoManual.id))
+        .filter(_filtro_solicitud_historial())
+        .scalar()
+        or 0
+    )
+    hist_sol_total_paginas = (
+        max(1, math.ceil(historial_solicitudes_total / _HISTORIAL_MANUAL_POR_PAGINA))
+        if historial_solicitudes_total
+        else 1
     )
     historial_solicitudes = (
         db.query(SolicitudPagoManual)
@@ -2897,24 +2974,12 @@ def _contexto_suscripciones_plataforma(
             SolicitudPagoManual.creada_en.desc(),
             SolicitudPagoManual.id.desc(),
         )
-        .limit(21)
+        .offset((hist_sol_num - 1) * _HISTORIAL_MANUAL_POR_PAGINA)
+        .limit(_HISTORIAL_MANUAL_POR_PAGINA)
         .all()
     )
-    historial_solicitudes_truncado = len(historial_solicitudes) > 20
-    historial_solicitudes = historial_solicitudes[:20]
-    historial_solicitudes_total = (
-        int(
-            db.query(func.count(SolicitudPagoManual.id))
-            .filter(_filtro_solicitud_historial())
-            .scalar()
-            or 0
-        )
-        if historial_solicitudes_truncado
-        else len(historial_solicitudes)
-    )
-    pendientes_por_suscripcion: dict[int, SolicitudPagoManual] = {}
-    for solicitud in solicitudes:
-        pendientes_por_suscripcion.setdefault(solicitud.suscripcion_id, solicitud)
+    historial_solicitudes_truncado = hist_sol_total_paginas > 1
+
     vista = []
     for suscripcion in filas:
         conjunto = suscripcion.conjunto
@@ -2958,16 +3023,26 @@ def _contexto_suscripciones_plataforma(
         "suscripciones": vista,
         "suscripciones_truncadas": suscripciones_truncadas,
         "suscripciones_total": suscripciones_total,
+        "suscripciones_pagina": susc_pag_num,
+        "suscripciones_total_paginas": susc_total_paginas,
+        "suscripciones_q": susc_q_limpio,
         "filtro_suscripcion": filtro,
         "solicitudes": solicitudes_vista,
         "solicitudes_truncadas": solicitudes_truncadas,
         "solicitudes_total": solicitudes_total,
+        "solicitudes_pagina": sol_pag_num,
+        "solicitudes_total_paginas": sol_total_paginas,
+        "solicitudes_q": sol_q_limpio,
         "historial_pagos_manuales": historial_pagos,
         "historial_pagos_manuales_truncado": historial_pagos_truncado,
         "historial_pagos_manuales_total": historial_pagos_total,
+        "historial_pagos_pagina": hist_pagos_num,
+        "historial_pagos_total_paginas": hist_pagos_total_paginas,
         "historial_solicitudes_manuales": historial_solicitudes,
         "historial_solicitudes_manuales_truncado": historial_solicitudes_truncado,
         "historial_solicitudes_manuales_total": historial_solicitudes_total,
+        "historial_solicitudes_pagina": hist_sol_num,
+        "historial_solicitudes_total_paginas": hist_sol_total_paginas,
         "max_referencia_manual": suscripciones.MAX_REFERENCIA_MANUAL,
     }
 
@@ -2983,6 +3058,13 @@ def plataforma_page(
     pagina: str = "1",
     web_ventana: str | None = None,
     suscripcion_estado: str | None = None,
+    susc_q: str | None = None,
+    susc_pagina: str = "1",
+    sol_q: str | None = None,
+    sol_pagina: str = "1",
+    hist_pagos_pagina: str = "1",
+    hist_sol_pagina: str = "1",
+    dev_pagina: str = "1",
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -3111,6 +3193,8 @@ def plataforma_page(
         "/plataforma",
         filtros_pager_orgs,
         "pagina",
+        total_paginas=catalogo["total_paginas"],
+        total_items=catalogo["total_filtradas"],
     )
 
     filtro_suscripcion = suscripciones.normalizar_filtro_suscripcion(
@@ -3120,15 +3204,103 @@ def plataforma_page(
         bool((suscripcion_estado or "").strip()) and filtro_suscripcion is None
     )
     panel_suscripciones = _contexto_suscripciones_plataforma(
-        db, filtro_suscripcion=filtro_suscripcion
+        db,
+        filtro_suscripcion=filtro_suscripcion,
+        susc_q=susc_q,
+        susc_pagina=_pagina(susc_pagina),
+        sol_q=sol_q,
+        sol_pagina=_pagina(sol_pagina),
+        hist_pagos_pagina=_pagina(hist_pagos_pagina),
+        hist_sol_pagina=_pagina(hist_sol_pagina),
+    )
+    filtros_plataforma_base = {
+        "q": catalogo["q"],
+        "solo_pendientes": "1" if catalogo["solo_pendientes"] else "",
+        "orden": catalogo["orden"] if catalogo["orden"] != "nombre" else "",
+        "suscripcion_estado": panel_suscripciones["filtro_suscripcion"] or "",
+        "susc_q": panel_suscripciones["suscripciones_q"],
+        "sol_q": panel_suscripciones["solicitudes_q"],
+    }
+    pager_suscripciones = pager(
+        panel_suscripciones["suscripciones_pagina"],
+        panel_suscripciones["suscripciones_pagina"] > 1,
+        panel_suscripciones["suscripciones_pagina"]
+        < panel_suscripciones["suscripciones_total_paginas"],
+        "/plataforma",
+        filtros_plataforma_base,
+        "susc_pagina",
+        total_paginas=panel_suscripciones["suscripciones_total_paginas"],
+        total_items=panel_suscripciones["suscripciones_total"],
+        ancla="suscripciones-tabla",
+    )
+    pager_solicitudes = pager(
+        panel_suscripciones["solicitudes_pagina"],
+        panel_suscripciones["solicitudes_pagina"] > 1,
+        panel_suscripciones["solicitudes_pagina"]
+        < panel_suscripciones["solicitudes_total_paginas"],
+        "/plataforma",
+        filtros_plataforma_base,
+        "sol_pagina",
+        total_paginas=panel_suscripciones["solicitudes_total_paginas"],
+        total_items=panel_suscripciones["solicitudes_total"],
+        ancla="pagos-manuales",
+    )
+    pager_hist_pagos = pager(
+        panel_suscripciones["historial_pagos_pagina"],
+        panel_suscripciones["historial_pagos_pagina"] > 1,
+        panel_suscripciones["historial_pagos_pagina"]
+        < panel_suscripciones["historial_pagos_total_paginas"],
+        "/plataforma",
+        filtros_plataforma_base,
+        "hist_pagos_pagina",
+        total_paginas=panel_suscripciones["historial_pagos_total_paginas"],
+        total_items=panel_suscripciones["historial_pagos_manuales_total"],
+        ancla="pagos-manuales-historial-pagos",
+    )
+    pager_hist_sol = pager(
+        panel_suscripciones["historial_solicitudes_pagina"],
+        panel_suscripciones["historial_solicitudes_pagina"] > 1,
+        panel_suscripciones["historial_solicitudes_pagina"]
+        < panel_suscripciones["historial_solicitudes_total_paginas"],
+        "/plataforma",
+        filtros_plataforma_base,
+        "hist_sol_pagina",
+        total_paginas=panel_suscripciones["historial_solicitudes_total_paginas"],
+        total_items=panel_suscripciones["historial_solicitudes_manuales_total"],
+        ancla="pagos-manuales-historial-solicitudes",
+    )
+
+    dev_pag_num = _pagina(dev_pagina)
+    cuentas_developer_total = int(
+        db.query(func.count(User.id))
+        .filter(User.developer_mode.is_(True))
+        .scalar()
+        or 0
+    )
+    dev_total_paginas = (
+        max(1, math.ceil(cuentas_developer_total / _DEV_POR_PAGINA))
+        if cuentas_developer_total
+        else 1
     )
     cuentas_developer = (
         db.query(User)
         .options(joinedload(User.conjunto))
         .filter(User.developer_mode.is_(True))
-        .order_by(User.username)
-        .limit(200)
+        .order_by(User.id.desc())
+        .offset((dev_pag_num - 1) * _DEV_POR_PAGINA)
+        .limit(_DEV_POR_PAGINA)
         .all()
+    )
+    pager_developer = pager(
+        dev_pag_num,
+        dev_pag_num > 1,
+        dev_pag_num < dev_total_paginas,
+        "/plataforma",
+        filtros_plataforma_base,
+        "dev_pagina",
+        total_paginas=dev_total_paginas,
+        total_items=cuentas_developer_total,
+        ancla="modo-developer",
     )
     auditoria_developer = {}
     if cuentas_developer:
@@ -3207,12 +3379,20 @@ def plataforma_page(
                 db, base_peticion=str(request.base_url)
             ),
             "cuentas_developer": lista_developer,
+            "cuentas_developer_total": cuentas_developer_total,
+            "pager_developer": pager_developer,
             "asistente": asistente_soporte.estado_publico_seguro(db),
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
             "filtro_suscripcion": panel_suscripciones["filtro_suscripcion"],
             "filtro_suscripcion_invalido": filtro_suscripcion_invalido,
             "suscripciones_total": panel_suscripciones["suscripciones_total"],
+            "f_susc_q": panel_suscripciones["suscripciones_q"],
+            "f_sol_q": panel_suscripciones["solicitudes_q"],
+            "pager_suscripciones": pager_suscripciones,
+            "pager_solicitudes": pager_solicitudes,
+            "pager_hist_pagos": pager_hist_pagos,
+            "pager_hist_sol": pager_hist_sol,
             "urls_suscripcion_estado": {
                 clave: _url_plataforma_con_parametro(
                     request,
@@ -3332,6 +3512,8 @@ def plataforma_organizacion_page(
             "solo_pendientes": "1" if conjuntos_pag["solo_pendientes"] else "",
         },
         "pagina",
+        total_paginas=conjuntos_pag["total_paginas"],
+        total_items=conjuntos_pag["total_filtrados"],
     )
     response = templates.TemplateResponse(
         request,

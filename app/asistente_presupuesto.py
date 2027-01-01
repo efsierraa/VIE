@@ -1648,19 +1648,21 @@ def _agregados_uso(
     solo: set[str] | None = None,
     conjunto_id: int | None = None,
     clave_origen: str = "plataforma",
+    limite: int | None = None,
 ) -> list[tuple]:
     """Agrega por username_hash y toma el username del evento más reciente.
 
     No se usa MAX(username): sobre texto cifrado el orden lexicográfico no
     representa al usuario y puede devolver un token distinto tras una
-    rotación. El id máximo del grupo identifica un evento concreto y su
-    username se descifra por el ORM.
+    rotación. Con `limite` ordena y recorta en SQL antes de descifrar.
     """
+    col_solicitudes = func.count(AsistenteUsoEvento.id)
+    col_tokens = func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0)
     consulta = db.query(
         AsistenteUsoEvento.username_hash,
         func.max(AsistenteUsoEvento.id),
-        func.count(AsistenteUsoEvento.id),
-        func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+        col_solicitudes,
+        col_tokens,
         func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
         func.coalesce(
             func.sum(case((AsistenteUsoEvento.estado == "demorada", 1), else_=0)), 0
@@ -1679,7 +1681,14 @@ def _agregados_uso(
         if not solo:
             return []
         consulta = consulta.filter(AsistenteUsoEvento.username.in_(solo))
-    filas = consulta.group_by(AsistenteUsoEvento.username_hash).all()
+    consulta = consulta.group_by(AsistenteUsoEvento.username_hash)
+    if limite is not None and limite > 0:
+        consulta = consulta.order_by(
+            col_tokens.desc(),
+            col_solicitudes.desc(),
+            AsistenteUsoEvento.username_hash.asc(),
+        ).limit(int(limite))
+    filas = consulta.all()
     ids = [fila[1] for fila in filas]
     if not ids:
         return []
@@ -1882,7 +1891,8 @@ ultimos AS (
     WHERE e.clave_origen = :clave_origen __FILTRO_ULTIMO__
 ),
 user_first AS (
-    SELECT u.id, u.username_hash, u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
+    SELECT u.id, u.username_hash, u.nombres_hash, u.apellidos_hash,
+           u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
     FROM users u
     WHERE u.id = (
         SELECT MIN(u2.id) FROM users u2 WHERE u2.username_hash = u.username_hash
@@ -1891,28 +1901,35 @@ user_first AS (
 ),
 base AS (
     SELECT f.username_hash,
+           f.nombres_hash,
+           f.apellidos_hash,
            f.username,
            COALESCE(f.nombres, '') AS nombres,
            COALESCE(f.apellidos, '') AS apellidos,
            f.role AS rol_usuario,
-           c.name AS conjunto_usuario
+           c.name AS conjunto_usuario,
+           COALESCE(c.name_norm, LOWER(COALESCE(c.name, ''))) AS conjunto_norm
     FROM user_first f
     LEFT JOIN conjuntos c ON c.id = f.conjunto_id
     WHERE f.role <> 'superadmin' __FILTRO_BASE__
     UNION ALL
     SELECT f.username_hash,
+           f.nombres_hash,
+           f.apellidos_hash,
            f.username,
            COALESCE(f.nombres, '') AS nombres,
            COALESCE(f.apellidos, '') AS apellidos,
            f.role AS rol_usuario,
-           c.name AS conjunto_usuario
+           c.name AS conjunto_usuario,
+           COALESCE(c.name_norm, LOWER(COALESCE(c.name, ''))) AS conjunto_norm
     FROM user_first f
     LEFT JOIN conjuntos c ON c.id = f.conjunto_id
     JOIN agg a ON a.username_hash = f.username_hash
     WHERE f.role = 'superadmin' __FILTRO_BASE__
     UNION ALL
-    SELECT a.username_hash, ul.username, '' AS nombres, '' AS apellidos,
-           '' AS rol_usuario, '' AS conjunto_usuario
+    SELECT a.username_hash, NULL AS nombres_hash, NULL AS apellidos_hash,
+           ul.username, '' AS nombres, '' AS apellidos,
+           '' AS rol_usuario, '' AS conjunto_usuario, '' AS conjunto_norm
     FROM agg a
     JOIN ultimos ul ON ul.username_hash = a.username_hash
     WHERE NOT EXISTS (
@@ -1921,11 +1938,14 @@ base AS (
 ),
 detalle AS (
     SELECT b.username_hash,
+           b.nombres_hash,
+           b.apellidos_hash,
            b.username,
            b.nombres,
            b.apellidos,
            COALESCE(ul.rol, b.rol_usuario, '') AS rol,
            COALESCE(ul.conjunto, b.conjunto_usuario, '') AS conjunto,
+           b.conjunto_norm,
            COALESCE(a.solicitudes, 0) AS solicitudes,
            COALESCE(a.tokens_total, 0) AS tokens_total,
            COALESCE(a.costo_total, 0) AS costo_total,
@@ -1960,6 +1980,42 @@ def _cte_usuarios_sql(conjunto_id: int | None) -> str:
     return sql
 
 
+def _clausula_busqueda_usuarios_sql(
+    buscar: str | None, parametros: dict[str, Any]
+) -> str:
+    """Filtro SQL sin descifrar PII: HMAC exacto + LIKE en rol y conjunto (#466)."""
+    bruto = " ".join((buscar or "").split())
+    termino = _normalizar_texto_busqueda(bruto)
+    if not termino:
+        return ""
+    condiciones: list[str] = []
+    like_val = (
+        "%"
+        + termino.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        + "%"
+    )
+    parametros["q_like"] = like_val
+    condiciones.append("LOWER(d.rol) LIKE :q_like ESCAPE '\\'")
+    condiciones.append("LOWER(d.conjunto) LIKE :q_like ESCAPE '\\'")
+    condiciones.append("d.conjunto_norm LIKE :q_like ESCAPE '\\'")
+
+    for prefijo, campo, columna in (
+        ("h_user", "username", "d.username_hash"),
+        ("h_nom", "nombre", "d.nombres_hash"),
+        ("h_ape", "apellidos", "d.apellidos_hash"),
+    ):
+        valor_hash = bruto.lower() if campo == "username" else bruto
+        candidatos = pii.hmac_candidatos(campo, valor_hash)
+        if candidatos:
+            placeholders = []
+            for idx, valor in enumerate(candidatos):
+                clave = f"{prefijo}_{idx}"
+                parametros[clave] = valor
+                placeholders.append(f":{clave}")
+            condiciones.append(f"{columna} IN ({', '.join(placeholders)})")
+    return " WHERE (" + " OR ".join(condiciones) + ")"
+
+
 def listar_usuarios(
     db: Session,
     *,
@@ -1972,35 +2028,60 @@ def listar_usuarios(
     conjunto_id: int | None = None,
     clave_origen: str = "plataforma",
 ) -> dict:
-    """Lista usuarios del asistente con filtro y paginación.
+    """Lista usuarios del asistente paginando y filtrando en SQL antes de descifrar PII (#466).
 
-    La agregación se hace por `username_hash`; como los nombres y usuarios se
-    guardan cifrados, el texto se descifra y se filtra/ordena en memoria sobre
-    la página completa del periodo (el panel es de plataforma y acotado). Con
-    `conjunto_id` el alcance es solo ese conjunto y `clave_origen` propia; no
-    se devuelven políticas individuales del superadministrador.
+    Evita cargar millones de cuentas en RAM. Cuando `buscar` está definido,
+    busca por igualdad exacta de HMAC ciego (`username_hash`, `nombres_hash`,
+    `apellidos_hash`, vigente y clave previa) y coincidencia parcial sobre
+    campos no-PII (`rol` y `conjunto`). Solo se descifra la página devuelta.
     """
     momento = ahora or utcnow()
     inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
     numero_pagina, tamano_pagina = normalizar_paginacion(
         pagina, por_pagina, max_por_pagina=MAX_USUARIOS_POR_PAGINA
     )
-    termino = _normalizar_texto_busqueda(buscar)
-    parametros = {
+    parametros: dict[str, Any] = {
         "inicio": inicio.isoformat(),
         "fin": fin.isoformat(),
         "clave_origen": clave_origen,
     }
     if conjunto_id is not None:
         parametros["conjunto_id"] = conjunto_id
+    cte = _cte_usuarios_sql(conjunto_id)
+    clausula_where = _clausula_busqueda_usuarios_sql(buscar, parametros)
+
+    total = int(
+        db.execute(
+            text(cte + "SELECT COUNT(*) FROM detalle d" + clausula_where),
+            parametros,
+        ).scalar()
+        or 0
+    )
+    if not total:
+        return {
+            "ok": True,
+            "total": 0,
+            "pagina": numero_pagina,
+            "por_pagina": tamano_pagina,
+            "usuarios": [],
+        }
+
+    parametros_pagina = {
+        **parametros,
+        "_limite": tamano_pagina,
+        "_offset": (numero_pagina - 1) * tamano_pagina,
+    }
     ejecucion = db.execute(
         text(
-            _cte_usuarios_sql(conjunto_id)
+            cte
             + "SELECT d.username, d.nombres, d.apellidos, d.rol, d.conjunto, "
             "d.solicitudes, d.tokens_total, d.costo_total, d.demoradas, "
             "d.rechazadas FROM detalle d"
+            + clausula_where
+            + " ORDER BY d.solicitudes DESC, d.tokens_total DESC, d.username_hash ASC "
+            "LIMIT :_limite OFFSET :_offset"
         ),
-        parametros,
+        parametros_pagina,
     )
     filas = []
     for fila in ejecucion.all():
@@ -2009,18 +2090,12 @@ def listar_usuarios(
         nombres = pii.descifrar_texto(datos.get("nombres")) or ""
         apellidos = pii.descifrar_texto(datos.get("apellidos")) or ""
         nombre = f"{nombres} {apellidos}".strip()
-        rol = datos.get("rol") or ""
-        conjunto = datos.get("conjunto") or ""
-        if termino and termino not in _normalizar_texto_busqueda(
-            f"{username} {nombre} {rol} {conjunto}"
-        ):
-            continue
         filas.append(
             {
                 "username": username,
                 "nombre": nombre,
-                "rol": rol,
-                "conjunto": conjunto,
+                "rol": datos.get("rol") or "",
+                "conjunto": datos.get("conjunto") or "",
                 "solicitudes": int(datos.get("solicitudes") or 0),
                 "tokens_total": int(datos.get("tokens_total") or 0),
                 "costo_total": datos.get("costo_total") or 0,
@@ -2028,16 +2103,6 @@ def listar_usuarios(
                 "rechazadas": int(datos.get("rechazadas") or 0),
             }
         )
-    filas.sort(
-        key=lambda fila: (
-            -fila["solicitudes"],
-            -fila["tokens_total"],
-            fila["username"],
-        )
-    )
-    total = len(filas)
-    inicio_pagina = (numero_pagina - 1) * tamano_pagina
-    filas = filas[inicio_pagina : inicio_pagina + tamano_pagina]
     if not filas:
         return {
             "ok": True,
@@ -2314,6 +2379,7 @@ def _resumen_top_usuarios(
             fin,
             conjunto_id=conjunto_id,
             clave_origen=clave_origen,
+            limite=TOP_USUARIOS_LIMITE,
         )
     ]
     filas.sort(

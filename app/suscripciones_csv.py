@@ -23,24 +23,29 @@ import csv
 import hashlib
 import io
 import logging
+import math
 import re
 import secrets
 from urllib.parse import quote, urlparse
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app import i18n, suscripciones
+from app.database import SessionLocal
+from app.utils import utcnow
 from app.auditoria import registrar_edicion
 from app.contactos import ContactoInvalido, normalizar_email
 from app.models import (
     ROLE_ADMIN,
     Conjunto,
     Organization,
+    PruebaSuscripcion,
     Suscripcion,
     User,
+    normalizar_busqueda_institucional,
 )
 from app.paises import PAIS_DEFECTO, PaisInvalido, validar_codigo_pais
 from app.tenancy import validar_codigo
@@ -912,28 +917,128 @@ def importar_suscripciones_csv(
     }
 
 
+ENLACES_POR_PAGINA_DEFECTO = 25
+ENLACES_POR_PAGINA_MAX = 100
+_LOTE_CSV_STREAM = 200
+
+
+MAX_ENLACES_SIN_PAGINA = 1000
+
+
 def listar_enlaces_organizacion(
-    db: Session, organization_id: int, *, base_url: str | None = None
+    db: Session,
+    organization_id: int,
+    *,
+    base_url: str | None = None,
+    q: str | None = None,
+    estado: str | None = None,
+    pagina: int | None = None,
+    por_pagina: int | None = None,
 ) -> dict:
+    """Lista enlaces de cobro de una organización sin N+1 (paginable/buscable, #466)."""
     org = _organizacion_o_404(db, organization_id)
-    conjuntos = (
-        db.query(Conjunto)
-        .options(joinedload(Conjunto.suscripcion))
+    ahora = utcnow()
+    q_limpio = " ".join((q or "").split())[:120]
+    q_norm = normalizar_busqueda_institucional(q_limpio)
+    estado_limpio = (estado or "").strip().lower()
+    if estado_limpio not in suscripciones.ESTADOS_VISIBLES:
+        estado_limpio = ""
+
+    total_org = int(
+        db.query(func.count(Conjunto.id))
         .filter(Conjunto.organization_id == org.id)
-        .order_by(Conjunto.name, Conjunto.id)
-        .all()
+        .scalar()
+        or 0
     )
+
+    consulta_conteo = db.query(func.count(func.distinct(Conjunto.id))).filter(
+        Conjunto.organization_id == org.id
+    )
+    consulta = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+        .filter(Conjunto.organization_id == org.id)
+    )
+    if q_norm:
+        tokens = [t for t in q_norm.split(" ") if t][:12]
+        cond_q = and_(
+            *(
+                or_(
+                    Conjunto.name_norm.like(
+                        f"%{suscripciones._escapar_like_sql(t)}%", escape="\\"
+                    ),
+                    Conjunto.code_norm.like(
+                        f"%{suscripciones._escapar_like_sql(t)}%", escape="\\"
+                    ),
+                )
+                for t in tokens
+            )
+        )
+        consulta = consulta.filter(cond_q)
+        consulta_conteo = consulta_conteo.filter(cond_q)
+    if estado_limpio:
+        consulta = consulta.outerjoin(
+            Suscripcion, Suscripcion.conjunto_id == Conjunto.id
+        ).outerjoin(
+            PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
+        )
+        consulta_conteo = consulta_conteo.outerjoin(
+            Suscripcion, Suscripcion.conjunto_id == Conjunto.id
+        ).outerjoin(
+            PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
+        )
+        if estado_limpio == "exenta":
+            consulta = consulta.filter(Suscripcion.id.is_(None))
+            consulta_conteo = consulta_conteo.filter(Suscripcion.id.is_(None))
+        else:
+            cond_estado = and_(
+                Suscripcion.id.isnot(None),
+                suscripciones._estado_efectivo_sql(ahora) == estado_limpio,
+            )
+            consulta = consulta.filter(cond_estado)
+            consulta_conteo = consulta_conteo.filter(cond_estado)
+
+    hay_filtro = bool(q_norm or estado_limpio)
+    total_filtrados = (
+        int(consulta_conteo.scalar() or 0) if hay_filtro else total_org
+    )
+    consulta = consulta.order_by(Conjunto.name_norm, Conjunto.id)
+
+    paginando = pagina is not None or por_pagina is not None
+    if paginando:
+        tamano = max(
+            1, min(ENLACES_POR_PAGINA_MAX, int(por_pagina or ENLACES_POR_PAGINA_DEFECTO))
+        )
+        total_paginas = (
+            max(1, math.ceil(total_filtrados / tamano)) if total_filtrados else 1
+        )
+        pagina_segura = min(max(1, int(pagina or 1)), total_paginas)
+        conjuntos = (
+            consulta.offset((pagina_segura - 1) * tamano).limit(tamano + 1).all()
+        )
+        has_more = len(conjuntos) > tamano
+        conjuntos = conjuntos[:tamano]
+    else:
+        pagina_segura = 1
+        tamano = MAX_ENLACES_SIN_PAGINA
+        total_paginas = (
+            max(1, math.ceil(total_filtrados / tamano)) if total_filtrados else 1
+        )
+        conjuntos = consulta.limit(tamano + 1).all()
+        has_more = len(conjuntos) > tamano
+        conjuntos = conjuntos[:tamano]
+
     enlaces = []
     for conjunto in conjuntos:
         suscripcion = getattr(conjunto, "suscripcion", None)
-        estado = suscripciones.estado_efectivo(suscripcion)
+        estado_actual = suscripciones.estado_efectivo(suscripcion, ahora)
         precio_cop = int(suscripcion.precio_cop) if suscripcion is not None else None
         enlaces.append(
             {
                 "conjunto_id": conjunto.id,
                 "conjunto": conjunto.name,
                 "codigo": conjunto.code,
-                "estado": estado,
+                "estado": estado_actual,
                 "precio_cop": precio_cop,
                 "precio": suscripciones.formatear_cop(precio_cop)
                 if precio_cop is not None
@@ -944,7 +1049,14 @@ def listar_enlaces_organizacion(
     return {
         "ok": True,
         "organizacion": {"id": org.id, "name": org.name},
-        "total": len(enlaces),
+        "total": total_org,
+        "total_filtrados": total_filtrados,
+        "pagina": pagina_segura,
+        "por_pagina": tamano,
+        "total_paginas": total_paginas,
+        "has_more": has_more,
+        "q": q_limpio,
+        "estado": estado_limpio,
         "origen_publico": _origen_publico(base_url),
         "enlaces": enlaces,
     }
@@ -961,24 +1073,100 @@ def _celda_segura(valor) -> str:
     return texto
 
 
+def iterar_csv_enlaces_organizacion(
+    db: Session,
+    organization_id: int,
+    *,
+    base_url: str | None = None,
+):
+    """Generador streaming CSV con BOM y lotes por cursor (siempre sesión propia, #466).
+
+    Usa `db` únicamente para validar la existencia de la organización antes de
+    responder; cada lote del generador abre y cierra su propia `SessionLocal()`
+    para evitar fugas de conexión dentro de `StreamingResponse`. Captura
+    `ahora` una sola vez al inicio para mantener una instantánea consistente
+    del estado efectivo en todo el archivo.
+    """
+    org = _organizacion_o_404(db, organization_id)
+    org_id = int(org.id)
+    nombre_org = org.name
+    ahora = utcnow()
+
+    def _cargar_lote(sesion: Session, ultimo_id: int) -> list[Conjunto]:
+        return (
+            sesion.query(Conjunto)
+            .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+            .filter(
+                Conjunto.organization_id == org_id,
+                Conjunto.id > ultimo_id,
+            )
+            .order_by(Conjunto.id)
+            .limit(_LOTE_CSV_STREAM)
+            .all()
+        )
+
+    def _generar():
+        buf = io.StringIO()
+        escritor = csv.writer(buf, lineterminator="\r\n")
+        escritor.writerow(COLUMNAS_ENLACES)
+        yield ("\ufeff" + buf.getvalue()).encode("utf-8")
+
+        ultimo_id = 0
+        while True:
+            try:
+                with SessionLocal() as sesion_lote:
+                    lote = _cargar_lote(sesion_lote, ultimo_id)
+                    filas_lote = _formatear_lote_enlaces(
+                        lote, nombre_org=nombre_org, base_url=base_url, ahora=ahora
+                    )
+            except SQLAlchemyError:
+                log.exception(
+                    "enlaces_csv_stream_error org_id=%s ultimo_id=%s",
+                    org_id,
+                    ultimo_id,
+                )
+                return
+            if not lote:
+                break
+            ultimo_id = int(lote[-1].id)
+            buf = io.StringIO()
+            escritor = csv.writer(buf, lineterminator="\r\n")
+            for fila_csv in filas_lote:
+                escritor.writerow(fila_csv)
+            yield buf.getvalue().encode("utf-8")
+            if len(lote) < _LOTE_CSV_STREAM:
+                break
+
+    return _generar()
+
+
+def _formatear_lote_enlaces(
+    lote: list[Conjunto], *, nombre_org: str, base_url: str | None, ahora
+) -> list[list]:
+    filas = []
+    for conjunto in lote:
+        suscripcion = getattr(conjunto, "suscripcion", None)
+        estado_actual = suscripciones.estado_efectivo(suscripcion, ahora)
+        precio_cop = (
+            int(suscripcion.precio_cop) if suscripcion is not None else None
+        )
+        filas.append(
+            [
+                _celda_segura(nombre_org),
+                _celda_segura(conjunto.name),
+                _celda_segura(conjunto.code),
+                _celda_segura(estado_actual),
+                precio_cop if precio_cop is not None else "",
+                _celda_segura(_url_enlace(base_url, suscripcion) or ""),
+            ]
+        )
+    return filas
+
+
 def csv_enlaces_organizacion(
     db: Session, organization_id: int, *, base_url: str | None = None
 ) -> bytes:
     """CSV con BOM y una fila por conjunto de la organización (sin corte)."""
-    datos = listar_enlaces_organizacion(db, organization_id, base_url=base_url)
-    nombre_org = datos["organizacion"]["name"]
-    salida = io.StringIO()
-    escritor = csv.writer(salida, lineterminator="\r\n")
-    escritor.writerow(COLUMNAS_ENLACES)
-    for item in datos["enlaces"]:
-        escritor.writerow(
-            [
-                _celda_segura(nombre_org),
-                _celda_segura(item["conjunto"]),
-                _celda_segura(item["codigo"]),
-                _celda_segura(item["estado"]),
-                item["precio_cop"] if item["precio_cop"] is not None else "",
-                _celda_segura(item["enlace"] or ""),
-            ]
-        )
-    return ("\ufeff" + salida.getvalue()).encode("utf-8")
+    return b"".join(
+        iterar_csv_enlaces_organizacion(db, organization_id, base_url=base_url)
+    )

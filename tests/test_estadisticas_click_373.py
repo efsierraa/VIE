@@ -518,8 +518,8 @@ def test_filtro_muestra_subconjunto_y_encabezado(cliente_superadmin, crear_entor
 def test_filtro_valido_sin_coincidencias(cliente_superadmin, monkeypatch):
     monkeypatch.setattr(
         suscripciones,
-        "filtrar_suscripciones_plataforma",
-        lambda *args, **kwargs: ([], 0, False),
+        "listar_suscripciones_plataforma_paginadas",
+        lambda *args, **kwargs: ([], 0, 1),
     )
     panel = html_lib.unescape(
         cliente_superadmin.get("/plataforma?suscripcion_estado=vencida").text
@@ -542,8 +542,8 @@ def test_filtro_trunca_con_total_real(cliente_superadmin, crear_lote_vencidas):
     ).text
     bloque = _bloque_suscripciones(html_lib.unescape(html))
     assert f"{total} suscripciones coinciden." in bloque
-    assert f"Se muestran 100 de {total} suscripciones con este filtro." in bloque
-    assert bloque.count("chip-suscripcion-vencida") == 100
+    assert f"Se muestran 25 de {total} suscripciones con este filtro." in bloque
+    assert bloque.count("chip-suscripcion-vencida") == 25
 
 
 def test_filtro_requiere_superadmin(client):
