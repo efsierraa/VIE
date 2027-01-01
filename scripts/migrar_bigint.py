@@ -26,7 +26,12 @@ if str(ROOT) not in sys.path:
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import LOCK_DDL_ESQUEMA, SessionLocal, advisory_lock_pg, engine
+from app.database import (
+    LOCK_DDL_ESQUEMA,
+    SessionLocal,
+    advisory_lock_pg,
+    sin_statement_timeout,
+)
 from app.monitoreo_escala import (
     TABLAS_SECUENCIA_INT4,
     dependencias_fk_tabla,
@@ -105,13 +110,29 @@ def construir_plan_bigint(
     return plan
 
 
+class MigracionBigintError(RuntimeError):
+    """Fallo controlado al aplicar DDL de BIGINT; conserva sentencias ya confirmadas."""
+
+    def __init__(self, tabla: str, ejecutadas: list[str], causa: Exception):
+        super().__init__(f"Error migrando tabla {tabla}: {type(causa).__name__}: {causa}")
+        self.tabla = tabla
+        self.ejecutadas = list(ejecutadas)
+        self.causa = causa
+
+
 def aplicar_plan_bigint(
     db: Session,
     plan: list[dict],
     *,
     lock_timeout_ms: int = 5000,
 ) -> list[str]:
-    """Aplica las sentencias SQL del plan dentro de un advisory lock con lock_timeout."""
+    """Aplica las sentencias SQL del plan dentro de un advisory lock con lock_timeout.
+
+    Desactiva `statement_timeout` en la conexión mientras corre el DDL (igual que
+    el mantenimiento en `app/main.py`) para que un `ALTER TABLE` legítimo no se
+    corte por el límite web de 30 s, manteniendo `SET LOCAL lock_timeout` por
+    bloque para fallar rápido ante contención.
+    """
     if lock_timeout_ms < 100 or lock_timeout_ms > 60000:
         raise ValueError("lock_timeout_ms debe estar entre 100 y 60000")
     ejecutadas: list[str] = []
@@ -121,17 +142,26 @@ def aplicar_plan_bigint(
             raise RuntimeError(
                 "No se pudo obtener LOCK_DDL_ESQUEMA; hay otra operación DDL en curso."
             )
-        for bloque in plan:
-            sentencias = bloque.get("sentencias") or []
-            if not sentencias:
-                continue
-            # Cada tabla y sus FKs se aplican en su propia transacción con
-            # lock_timeout acotado para fallar rápido si hay contención.
-            db.execute(text(f"SET LOCAL lock_timeout = '{int(lock_timeout_ms)}ms'"))
-            for sql in sentencias:
-                db.execute(text(sql))
-                ejecutadas.append(sql)
-            db.commit()
+        conn = db.connection()
+        with sin_statement_timeout(conn):
+            for bloque in plan:
+                sentencias = bloque.get("sentencias") or []
+                if not sentencias:
+                    continue
+                tabla = str(bloque.get("tabla") or "desconocida")
+                aplicadas_bloque: list[str] = []
+                try:
+                    # `SessionLocal` corre con autocommit=False; cada bloque abre
+                    # su propia transacción y aplica SET LOCAL lock_timeout.
+                    db.execute(text(f"SET LOCAL lock_timeout = '{int(lock_timeout_ms)}ms'"))
+                    for sql in sentencias:
+                        db.execute(text(sql))
+                        aplicadas_bloque.append(sql)
+                    db.commit()
+                    ejecutadas.extend(aplicadas_bloque)
+                except Exception as exc:
+                    db.rollback()
+                    raise MigracionBigintError(tabla, ejecutadas, exc) from exc
     return ejecutadas
 
 
@@ -204,9 +234,24 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0
-        ejecutadas = aplicar_plan_bigint(
-            db, plan, lock_timeout_ms=args.lock_timeout_ms
-        )
+        try:
+            ejecutadas = aplicar_plan_bigint(
+                db, plan, lock_timeout_ms=args.lock_timeout_ms
+            )
+        except MigracionBigintError as exc:
+            print(
+                json.dumps(
+                    {
+                        "modo": "error",
+                        "tabla_fallida": exc.tabla,
+                        "error": f"{type(exc.causa).__name__}: {exc.causa}",
+                        "sentencias_ejecutadas": exc.ejecutadas,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            return 1
         post = estado_secuencias_int4(db)
         print(
             json.dumps(

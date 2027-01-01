@@ -247,6 +247,14 @@ def test_validar_configuracion_redis_exige_tls_en_produccion():
         limitador.validar_configuracion_redis(
             {"VIE_REDIS_URL": "http://localhost:6379"}
         )
+    # puerto o URL malformada no filtra contraseña ni propaga ValueError crudo
+    assert limitador.redactar_url_redis("rediss://user:claveSecreta@host:badport/0") == "rediss://***"
+    assert limitador.redactar_url_redis("rediss://user:claveSecreta@[::1") == "***"
+    with pytest.raises(RuntimeError, match="inválido") as exc_url:
+        limitador.validar_configuracion_redis(
+            {"VIE_REDIS_URL": "rediss://user:claveSecreta@host:badport/0"}
+        )
+    assert "claveSecreta" not in str(exc_url.value)
 
 
 def test_redis_intentos_compartidos_y_ttl(estado_limitador_limpio):

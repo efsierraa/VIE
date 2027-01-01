@@ -303,15 +303,22 @@ def redactar_url_redis(url: str) -> str:
     texto = (url or "").strip()
     if not texto:
         return ""
-    parsed = urlparse(texto)
+    try:
+        parsed = urlparse(texto)
+    except ValueError:
+        return "***"
     if not parsed.scheme:
         return "***"
+    try:
+        puerto = parsed.port
+    except ValueError:
+        return f"{parsed.scheme}://***"
     host = parsed.hostname or ""
-    puerto = f":{parsed.port}" if parsed.port else ""
+    sufijo_puerto = f":{puerto}" if puerto else ""
     ruta = parsed.path or ""
     if parsed.username is not None or parsed.password is not None:
-        return f"{parsed.scheme}://***@{host}{puerto}{ruta}"
-    return f"{parsed.scheme}://{host}{puerto}{ruta}"
+        return f"{parsed.scheme}://***@{host}{sufijo_puerto}{ruta}"
+    return f"{parsed.scheme}://{host}{sufijo_puerto}{ruta}"
 
 
 def _es_host_interno_redis(host: str) -> bool:
@@ -328,7 +335,13 @@ def validar_configuracion_redis(env=None) -> None:
     url = str(fuente.get("VIE_REDIS_URL", REDIS_URL)).strip()
     if not url:
         return
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+        _ = parsed.port
+    except ValueError as exc:
+        raise RuntimeError(
+            "VIE_REDIS_URL tiene formato o puerto inválido."
+        ) from exc
     esquema = (parsed.scheme or "").lower()
     if esquema not in ("redis", "rediss", "unix"):
         raise RuntimeError(
