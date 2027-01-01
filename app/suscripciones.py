@@ -54,7 +54,7 @@ from app.models import (
     validar_usuario,
 )
 from app.paises import PaisInvalido, validar_codigo_pais
-from app.tenancy import validar_codigo
+from app.tenancy import conjunto_activo_id, es_admin_conjunto, validar_codigo
 from app.utils import utcnow
 
 log = logging.getLogger("vie")
@@ -1188,11 +1188,12 @@ def crear_suscripciones_organizacion(
     la organización se valida con bloqueo de su fila para impedir que compras
     simultáneas lo superen.
     """
-    if admin.role != ROLE_ADMIN or admin.conjunto_id is None:
+    cid = conjunto_activo_id(admin)
+    if not es_admin_conjunto(admin) or cid is None:
         raise SuscripcionInvalida("suscripcion.error.solo_admin_organizacion")
     if not conjuntos:
         raise SuscripcionInvalida("suscripcion.error.conjuntos_incompletos")
-    actual = db.get(Conjunto, admin.conjunto_id)
+    actual = db.get(Conjunto, cid)
     if actual is None:
         raise SuscripcionInvalida("suscripcion.error.conjunto_no_encontrado")
     cfg = obtener_config(db, crear=True, commit=False)

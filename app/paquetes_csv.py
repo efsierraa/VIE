@@ -54,6 +54,7 @@ from sqlalchemy.exc import IntegrityError, InvalidRequestError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import i18n, pii
+from app.tenancy import conjunto_activo_id
 from app.configuracion_conjunto import (
     configuracion_ubicacion,
     falta_ubicacion,
@@ -839,7 +840,7 @@ def _procesar(
     if importar:
         _iniciar_transaccion_sqlite(db)
     filas_crudas, cabecera = _parsear_filas(raw)
-    cid = admin.conjunto_id
+    cid = conjunto_activo_id(admin)
     conjunto = db.get(Conjunto, cid) if cid is not None else None
     if conjunto is None:
         log.warning("paquetes_csv_sin_conjunto admin=%s cid=%s", admin.id, cid)

@@ -43,7 +43,7 @@ from app import (
     recordatorios,
     retencion_suscripciones,
 )
-from app.auth import SuscripcionVencida, current_user_or_none
+from app.auth import SinConjuntoActivo, SuscripcionVencida, current_user_or_none
 from app.contactos import ContactoInvalido
 from app.database import (
     LOCK_DDL_ESQUEMA,
@@ -59,14 +59,16 @@ from app.database import (
 )
 from app.models import (
     ROLE_ADMIN,
+    ROLE_ORG_ADMIN,
     ROLE_SUPERADMIN,
     User,
+    generar_codigo_organizacion,
     normalizar_busqueda_institucional,
 )
 from app.origen import exigir_origen
 from app.paises import PAIS_DEFECTO
 from app.routers import api, suscripciones_api, web
-from app.tenancy import validar_codigo
+from app.tenancy import es_admin_conjunto, validar_codigo
 from app.utils import utcnow
 
 
@@ -2494,10 +2496,87 @@ def _agregar_columnas_storage() -> None:
                 ) from error
 
 
+def _agregar_soporte_org_admin() -> None:
+    """Agrega columnas e índices parciales idempotentes para `org_admin` (#467)."""
+    inspector = inspect(engine)
+    tablas = set(inspector.get_table_names())
+    es_pg = engine.dialect.name == "postgresql"
+
+    if "organizations" in tablas:
+        cols_org = {c["name"] for c in inspector.get_columns("organizations")}
+        if "code" not in cols_org:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "ALTER TABLE organizations ADD COLUMN code VARCHAR(40)"
+                )
+        with engine.begin() as conn:
+            filas = conn.exec_driver_sql(
+                "SELECT id, name FROM organizations WHERE code IS NULL OR code = ''"
+            ).all()
+            for org_id, org_name in filas:
+                codigo = generar_codigo_organizacion(org_name or "", int(org_id))
+                conn.execute(
+                    text("UPDATE organizations SET code = :code WHERE id = :id"),
+                    {"code": codigo, "id": int(org_id)},
+                )
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_organizations_code "
+                "ON organizations (code)"
+            )
+
+    if "users" in tablas:
+        cols_user = {c["name"] for c in inspector.get_columns("users")}
+        if "organization_id" not in cols_user:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "ALTER TABLE users ADD COLUMN organization_id INTEGER "
+                    "REFERENCES organizations(id)"
+                )
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_users_organization_id "
+                "ON users (organization_id)"
+            )
+            # Reemplaza el índice legado de superadmin si no filtraba por `role`,
+            # para evitar colisión de username entre superadmin y org_admin.
+            recrear_super = False
+            if es_pg:
+                definicion = conn.execute(
+                    text(
+                        "SELECT indexdef FROM pg_indexes "
+                        "WHERE schemaname = current_schema() "
+                        "AND indexname = 'uq_users_superadmin_username_hash'"
+                    )
+                ).scalar()
+                if definicion and "superadmin" not in str(definicion):
+                    recrear_super = True
+            else:
+                definicion = conn.execute(
+                    text(
+                        "SELECT sql FROM sqlite_master "
+                        "WHERE type = 'index' AND name = 'uq_users_superadmin_username_hash'"
+                    )
+                ).scalar()
+                if definicion and "superadmin" not in str(definicion):
+                    recrear_super = True
+            if recrear_super:
+                conn.exec_driver_sql("DROP INDEX IF EXISTS uq_users_superadmin_username_hash")
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_superadmin_username_hash "
+                "ON users (username_hash) WHERE role = 'superadmin' AND conjunto_id IS NULL"
+            )
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_org_admin_username_hash "
+                "ON users (organization_id, username_hash) "
+                "WHERE role = 'org_admin' AND conjunto_id IS NULL"
+            )
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
     _agregar_columnas_storage()
+    _agregar_soporte_org_admin()
     _agregar_prueba_gratuita_config()
     _agregar_conversion_google_suscripcion()  # #386: marca de conversión de compra
     columnas_suscripcion = {
@@ -4034,6 +4113,11 @@ def login_required_handler(request: Request, exc: web.LoginRequired):
     return RedirectResponse("/login", status_code=303)
 
 
+@app.exception_handler(SinConjuntoActivo)
+def sin_conjunto_activo_handler(request: Request, exc: SinConjuntoActivo):
+    return RedirectResponse("/org/sin-conjuntos", status_code=303)
+
+
 @app.exception_handler(SuscripcionVencida)
 def suscripcion_vencida_handler(request: Request, exc: SuscripcionVencida):
     """Suscripción vencida: administración va a pagar; el resto ve el aviso.
@@ -4041,7 +4125,7 @@ def suscripcion_vencida_handler(request: Request, exc: SuscripcionVencida):
     El superadmin queda exento en `_suscripcion_bloqueada`; este `else` cubre
     a los demás roles operativos del conjunto.
     """
-    if exc.user.role == ROLE_ADMIN:
+    if es_admin_conjunto(exc.user):
         return RedirectResponse("/suscripcion", status_code=303)
     if exc.user.role == ROLE_SUPERADMIN:
         return RedirectResponse("/plataforma", status_code=303)

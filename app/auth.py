@@ -8,14 +8,27 @@ from typing import NoReturn
 import bcrypt
 from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
-from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, joinedload
 
 from app import i18n
 from app.database import get_db
-from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, Conjunto, Suscripcion, User
+from app.models import (
+    CODIGO_PLATAFORMA,
+    ROLE_ADMIN,
+    ROLE_ORG_ADMIN,
+    ROLE_SUPERADMIN,
+    Conjunto,
+    Suscripcion,
+    User,
+)
 from app.suscripciones import acceso_permitido
-from app.tenancy import CODIGO_RE
+from app.tenancy import (
+    CODIGO_RE,
+    conjunto_activo,
+    conjunto_activo_id,
+    fijar_conjunto_activo,
+)
 
 _log = logging.getLogger("vie")
 
@@ -32,7 +45,9 @@ CONJUNTO_MAX_AGE = 365 * 24 * 3600
 # Pre-autenticación 2FA: corta (5 min), no autoriza nada por sí sola
 PRE2FA_COOKIE = "vie_pre2fa"
 PRE2FA_MAX_AGE = 5 * 60
-_pre2fa = URLSafeTimedSerializer(os.environ.get("VIE_SECRET", "dev-secret-change-me"), salt="vie-pre2fa-v1")
+_pre2fa = URLSafeTimedSerializer(
+    os.environ.get("VIE_SECRET", "dev-secret-change-me"), salt="vie-pre2fa-v1"
+)
 
 
 def enforce_admin_2fa() -> bool:
@@ -40,10 +55,13 @@ def enforce_admin_2fa() -> bool:
     return os.environ.get("VIE_ENFORCE_ADMIN_2FA", "1") == "1"
 
 
-def create_pre2fa(response, user_id: int) -> None:
+def create_pre2fa(response, user_id: int, *, conjunto_activo_id: int | None = None) -> None:
+    payload: dict[str, int] = {"uid": int(user_id)}
+    if conjunto_activo_id is not None and int(conjunto_activo_id) > 0:
+        payload["cid"] = int(conjunto_activo_id)
     response.set_cookie(
         PRE2FA_COOKIE,
-        _pre2fa.dumps({"uid": user_id}),
+        _pre2fa.dumps(payload),
         max_age=PRE2FA_MAX_AGE,
         httponly=True,
         samesite="lax",
@@ -51,14 +69,36 @@ def create_pre2fa(response, user_id: int) -> None:
     )
 
 
-def read_pre2fa(request: Request) -> int | None:
+def _read_pre2fa_payload(request: Request) -> dict | None:
     token = request.cookies.get(PRE2FA_COOKIE)
     if not token:
         return None
     try:
-        return int(_pre2fa.loads(token, max_age=PRE2FA_MAX_AGE).get("uid"))
+        datos = _pre2fa.loads(token, max_age=PRE2FA_MAX_AGE)
     except (BadSignature, TypeError, ValueError):
         return None
+    return datos if isinstance(datos, dict) else None
+
+
+def read_pre2fa(request: Request) -> int | None:
+    datos = _read_pre2fa_payload(request)
+    if not datos:
+        return None
+    try:
+        return int(datos.get("uid"))
+    except (TypeError, ValueError):
+        return None
+
+
+def read_pre2fa_cid(request: Request) -> int | None:
+    datos = _read_pre2fa_payload(request)
+    if not datos or datos.get("cid") is None:
+        return None
+    try:
+        cid = int(datos.get("cid"))
+    except (TypeError, ValueError):
+        return None
+    return cid if cid > 0 else None
 
 
 def clear_pre2fa(response) -> None:
@@ -117,8 +157,9 @@ def verify_password(plain: str, password_hash: str) -> bool:
 
 
 def _version_sesion(user: User) -> str:
-    """Huella de la clave, el rol y el conjunto: cambiarlos invalida las cookies ya emitidas."""
-    datos = f"{user.password_hash}|{user.role}|{user.conjunto_id or 0}"
+    """Huella de clave, rol, conjunto y organización: cambiarlos invalida cookies previas."""
+    org_id = getattr(user, "organization_id", None) or 0
+    datos = f"{user.password_hash}|{user.role}|{user.conjunto_id or 0}|{org_id}"
     return hmac.new(SECRET.encode(), datos.encode(), hashlib.sha256).hexdigest()[:16]
 
 
@@ -128,11 +169,18 @@ def _hash_sid(sid: str) -> str:
 
 
 def codigo_conjunto_log(user: User) -> str:
-    """Código de conjunto para los logs de sesión, sin PII adicional.
-
-    Acepta un User de una sesión viva (puede resolver la relación perezosa) o
-    detached/fuera de sesión: en ese caso usa un marcador fijo en lugar de fallar.
-    """
+    """Código de conjunto o de organización para los logs de sesión, sin PII adicional."""
+    if user.role == ROLE_SUPERADMIN:
+        return CODIGO_PLATAFORMA
+    if user.role == ROLE_ORG_ADMIN:
+        activo = conjunto_activo(user)
+        if activo is not None:
+            return activo.code
+        try:
+            org = user.organization
+        except SQLAlchemyError:
+            return f"org-{user.organization_id or 0}"
+        return (org.code if org and org.code else f"org-{user.organization_id or 0}")
     if user.conjunto_id is None:
         return CODIGO_PLATAFORMA
     try:
@@ -147,23 +195,17 @@ def cerrar_sesion_vigente(user: User) -> None:
     user.sesion_hash = None
 
 
-def create_session(response, user: User) -> None:
-    """Prepara una sesión nueva y reemplaza el hash anterior de la cuenta (#407).
-
-    El `sid` aleatorio viaja firmado en la cookie; en la base solo queda su
-    hash SHA-256. La cookie se fija antes de asignar el hash: si set_cookie
-    lanza, user.sesion_hash aún no se ha modificado y no queda cambio pendiente.
-    No hace commit: el llamador debe
-    confirmar `user.sesion_hash` en la misma transacción que los cambios de
-    autenticación ya preparados en `user` (ver `_crear_sesion_o_revertir`).
-    Una sola columna por cuenta: cada login escribe su hash completo y la
-    última escritura confirmada gana; nunca hay dos hashes válidos a la vez."""
+def create_session(response, user: User, *, conjunto_activo_id: int | None = None) -> None:
+    """Prepara una sesión nueva y reemplaza el hash anterior de la cuenta (#407)."""
     usuario_id = user.id
     version = _version_sesion(user)
     sid = secrets.token_urlsafe(32)
+    payload: dict = {"uid": usuario_id, "sv": version, "sid": sid}
+    if user.role == ROLE_ORG_ADMIN and conjunto_activo_id is not None and int(conjunto_activo_id) > 0:
+        payload["cid"] = int(conjunto_activo_id)
     response.set_cookie(
         SESSION_COOKIE,
-        _serializer.dumps({"uid": usuario_id, "sv": version, "sid": sid}),
+        _serializer.dumps(payload),
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
@@ -172,15 +214,49 @@ def create_session(response, user: User) -> None:
     user.sesion_hash = _hash_sid(sid)
 
 
+def actualizar_conjunto_sesion(
+    response, request: Request, user: User, nuevo_conjunto_id: int
+) -> bool:
+    """Re-firma la cookie de sesión de un `org_admin` con el nuevo `cid` preservando `sid`.
+
+    Mantiene intacto `user.sesion_hash` para que cambiar de conjunto nunca
+    dispare un falso aviso de sesión reemplazada (#407).
+    """
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token or user.role != ROLE_ORG_ADMIN:
+        return False
+    try:
+        data = _serializer.loads(token, max_age=SESSION_MAX_AGE)
+    except BadSignature:
+        return False
+    if not isinstance(data, dict):
+        return False
+    sid = data.get("sid")
+    if not isinstance(sid, str) or not sid:
+        return False
+    payload = {
+        "uid": user.id,
+        "sv": _version_sesion(user),
+        "sid": sid,
+        "cid": int(nuevo_conjunto_id),
+    }
+    response.set_cookie(
+        SESSION_COOKIE,
+        _serializer.dumps(payload),
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
+    )
+    return True
+
+
 def destroy_session(response) -> None:
     response.delete_cookie(SESSION_COOKIE)
 
 
 def recordar_conjunto(response, codigo: str) -> None:
-    """Recuerda el código para el próximo login; el logout no lo borra.
-
-    Solo se escribe un valor que cumpla el formato del código: la cookie nunca
-    transporta texto libre del formulario."""
+    """Recuerda el código para el próximo login; el logout no lo borra."""
     valor = (codigo or "").strip().lower()
     if not CODIGO_RE.fullmatch(valor):
         return
@@ -208,10 +284,7 @@ PLATAFORMA_MAX_AGE = 365 * 24 * 3600
 
 
 def recordar_plataforma(response, org_id: int | None, conjunto_id: int | None) -> None:
-    """Guarda los ids ya validados de la última visita a /plataforma.
-
-    None no escribe nada: un id inválido del query no borra la recomendación
-    anterior. El llamador comprueba que cada id exista."""
+    """Guarda los ids ya validados de la última visita a /plataforma."""
     for nombre, valor in (
         (PLATAFORMA_ORG_COOKIE, org_id),
         (PLATAFORMA_CONJUNTO_COOKIE, conjunto_id),
@@ -238,11 +311,15 @@ def leer_id_plataforma(request: Request, nombre: str) -> int | None:
 
 
 def etiqueta_totp(user: User) -> str:
-    """Cuenta de la app de autenticación: usuario@conjunto, único entre conjuntos.
-
-    La relación se fuerza aquí para que la etiqueta use el código real. Si la
-    fila del conjunto no existe (FK huérfana), cae a `conjunto-<id>`: es estable
-    para ese mismo dato roto, aunque no coincida con lo registrado en la app."""
+    """Cuenta de la app de autenticación: usuario@conjunto o usuario@<org.code>."""
+    if user.role == ROLE_SUPERADMIN:
+        return f"{user.username}@{CODIGO_PLATAFORMA}"
+    if user.role == ROLE_ORG_ADMIN:
+        org = getattr(user, "organization", None)
+        codigo_org = (
+            org.code if org is not None and org.code else f"org-{user.organization_id or 0}"
+        )
+        return f"{user.username}@{codigo_org}"
     if user.conjunto_id is None:
         return f"{user.username}@{CODIGO_PLATAFORMA}"
     conjunto = user.conjunto
@@ -250,9 +327,7 @@ def etiqueta_totp(user: User) -> str:
     return f"{user.username}@{codigo}"
 
 
-# Clasificación del resultado de validar la cookie de sesión (#407). Se expone
-# en `request.state.sesion_motivo` para que `/login` distinga una sesión
-# reemplazada de las demás causas de rechazo sin consultar la base otra vez.
+# Clasificación del resultado de validar la cookie de sesión (#407).
 SESION_VALIDA = "valida"
 SESION_AUSENTE = "ausente"
 SESION_FIRMA_INVALIDA = "firma_invalida"
@@ -265,23 +340,15 @@ SESION_REEMPLAZADA = "reemplazada"
 
 
 def _rechazar_sesion(request: Request, motivo: str) -> None:
-    """Marca el motivo del rechazo y devuelve None para simplificar las ramas."""
     request.state.sesion_motivo = motivo
     return None
 
 
 def es_sesion_reemplazada(request: Request) -> bool:
-    """True solo si la última validación clasificó la cookie como desplazada."""
     return getattr(request.state, "sesion_motivo", None) == SESION_REEMPLAZADA
 
 
 def lanzar_401_sesion(request: Request) -> NoReturn:
-    """401 de API para una sesión reemplazada.
-
-    `X-Vie-Error` es el contrato estable que leen los JS. Solo se emite para
-    una cookie firmada vigente con `uid` y `sv` correctos, así que el cliente
-    ya tenía una sesión de esa cuenta y no revela su existencia a un anónimo.
-    """
     if es_sesion_reemplazada(request):
         raise HTTPException(
             status_code=401,
@@ -294,6 +361,31 @@ def lanzar_401_sesion(request: Request) -> NoReturn:
     )
 
 
+def _resolver_conjunto_org_admin(
+    db: Session, user: User, cid_cookie: int | None, request: Request
+) -> Conjunto | None:
+    """Valida en BD el conjunto activo del `org_admin` estrictamente dentro de su organización."""
+    base_q = (
+        db.query(Conjunto)
+        .options(
+            joinedload(Conjunto.organization),
+            joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba),
+        )
+        .filter(
+            Conjunto.organization_id == user.organization_id,
+            Conjunto.active.is_(True),
+        )
+    )
+    elegido = None
+    if isinstance(cid_cookie, int) and cid_cookie > 0:
+        elegido = base_q.filter(Conjunto.id == cid_cookie).first()
+    if elegido is None:
+        elegido = base_q.order_by(Conjunto.id.asc()).first()
+        if cid_cookie is not None and elegido is not None:
+            request.state.conjunto_reasignado = True
+    return elegido
+
+
 def current_user_or_none(request: Request, db: Session) -> User | None:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -304,28 +396,33 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
         return _rechazar_sesion(request, SESION_FIRMA_INVALIDA)
     if not isinstance(data, dict):
         return _rechazar_sesion(request, SESION_FIRMA_INVALIDA)
-    # joinedload: el header lee nombre y organización del conjunto en cada página.
     user = (
         db.query(User)
         .options(
-            joinedload(User.conjunto).joinedload(Conjunto.suscripcion).joinedload(
-                Suscripcion.prueba
-            )
+            joinedload(User.organization),
+            joinedload(User.conjunto)
+            .joinedload(Conjunto.suscripcion)
+            .joinedload(Suscripcion.prueba),
         )
         .filter(User.id == data.get("uid"))
         .first()
     )
     if user is None or not user.active:
         return _rechazar_sesion(request, SESION_USUARIO_INVALIDO)
-    # Un conjunto inactivo bloquea a todos sus usuarios con sesión abierta; el
-    # superadministrador nunca tiene conjunto y solo él puede no tenerlo.
+
     if user.role == ROLE_SUPERADMIN:
         if user.conjunto_id is not None:
+            return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
+    elif user.role == ROLE_ORG_ADMIN:
+        if (
+            user.conjunto_id is not None
+            or user.organization_id is None
+            or user.organization is None
+        ):
             return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     elif user.conjunto_id is None:
         return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     elif user.conjunto is None:
-        # FK huérfana: la cuenta apunta a un conjunto inexistente.
         _log.warning(
             "sesion_conjunto_huerfano usuario=%s conjunto=%s",
             user.username,
@@ -339,8 +436,11 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
             codigo_conjunto_log(user),
         )
         return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
+
     version = data.get("sv")
-    if not isinstance(version, str) or not hmac.compare_digest(version, _version_sesion(user)):
+    if not isinstance(version, str) or not hmac.compare_digest(
+        version, _version_sesion(user)
+    ):
         return _rechazar_sesion(request, SESION_VERSION_INVALIDA)
     sid = data.get("sid")
     if not isinstance(sid, str) or not sid:
@@ -349,16 +449,19 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
         return _rechazar_sesion(request, SESION_HASH_NULO)
     if not hmac.compare_digest(_hash_sid(sid), user.sesion_hash):
         return _rechazar_sesion(request, SESION_REEMPLAZADA)
+
+    if user.role == ROLE_ORG_ADMIN:
+        cid_raw = data.get("cid")
+        cid_val = int(cid_raw) if isinstance(cid_raw, int) and cid_raw > 0 else None
+        activo = _resolver_conjunto_org_admin(db, user, cid_val, request)
+        fijar_conjunto_activo(user, activo)
+
     request.state.sesion_motivo = SESION_VALIDA
     return user
 
 
 def invalidar_sesion_actual(request: Request, db: Session) -> bool:
-    """Cierra la sesión vigente de la cookie si coincide con la de la cuenta.
-
-    El borrado es condicional (`id` + hash): una cookie desplazada o vieja no
-    puede cerrar la sesión vigente del titular. Devuelve True solo si borró un
-    hash coincidente."""
+    """Cierra la sesión vigente de la cookie si coincide con la de la cuenta."""
     user = current_user_or_none(request, db)
     if user is None or not user.sesion_hash:
         return False
@@ -383,28 +486,46 @@ def invalidar_sesion_actual(request: Request, db: Session) -> bool:
 
 
 def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> bool:
-    """Indica si el conjunto del usuario debe quedar bloqueado por impago.
-
-    Requiere un `User` cargado por `current_user_or_none` (con conjunto y
-    suscripción precargados) o un acceso equivalente ya resuelto en sesión.
-    """
+    """Indica si el conjunto activo del usuario debe quedar bloqueado por impago."""
     if permitir_vencida or user.role == ROLE_SUPERADMIN:
         return False
-    conjunto = getattr(user, "conjunto", None)
+    conjunto = conjunto_activo(user)
     if conjunto is None:
         return False
     return not acceso_permitido(conjunto)
 
 
+def _rol_permitido(user: User, roles: tuple[str, ...], *, solo_admin_local: bool = False) -> bool:
+    if not roles:
+        return True
+    if user.role in roles:
+        return True
+    if not solo_admin_local and ROLE_ADMIN in roles and user.role == ROLE_ORG_ADMIN:
+        return True
+    return False
+
+
+def _validar_conjunto_cabecera_multipestana(request: Request, user: User) -> None:
+    """Protege a `org_admin` contra mutaciones en una pestaña con conjunto desactualizado."""
+    if user.role != ROLE_ORG_ADMIN:
+        return
+    if request.method.upper() not in ("POST", "PUT", "PATCH", "DELETE"):
+        return
+    esperado_raw = (request.headers.get("x-vie-conjunto-id") or "").strip()
+    if not esperado_raw:
+        return
+    if not (esperado_raw.isascii() and esperado_raw.isdigit()):
+        raise HTTPException(409, "error.org.conjunto_cambiado_otra_pestana")
+    actual = conjunto_activo_id(user)
+    if actual is None or int(esperado_raw) != int(actual):
+        raise HTTPException(
+            409,
+            "error.org.conjunto_cambiado_otra_pestana",
+            headers={"X-Vie-Error": "conjunto_cambiado"},
+        )
+
+
 def require_developer_api():
-    """API del modo developer: sesión válida y flag vigente en cada petición.
-
-    El flag se relee de la cuenta en cada request con current_user_or_none; una
-    revocación surte efecto inmediato sin esperar a cambiar la cookie de sesión.
-    La suscripción vencida no bloquea esta superficie interna: el laboratorio no
-    usa datos operativos y todos sus endpoints pasan por esta dependencia.
-    """
-
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
         if user is None:
@@ -417,8 +538,6 @@ def require_developer_api():
 
 
 def require_developer_page():
-    """Página HTML del modo developer; mismo criterio que la API."""
-
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
         if user is None:
@@ -430,19 +549,31 @@ def require_developer_page():
     return dep
 
 
-def require_api(*roles, permitir_vencida: bool = False):
-    """Dependencia para endpoints JSON: 401 sin sesión, 403 sin el rol.
-
-    Con la suscripción vencida el Conjunto conserva sus datos pero la API
-    operativa responde 402; los endpoints de gestión usan ``permitir_vencida``.
-    """
+def require_api(
+    *roles,
+    permitir_vencida: bool = False,
+    permitir_sin_conjunto: bool = False,
+    solo_admin_local: bool = False,
+):
+    """Dependencia para endpoints JSON: 401 sin sesión, 403 sin el rol, 409 en conflicto de pestaña."""
 
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
         if user is None:
             lanzar_401_sesion(request)
-        if roles and user.role not in roles:
+        if not _rol_permitido(user, roles, solo_admin_local=solo_admin_local):
             raise HTTPException(status_code=403, detail="No autorizado")
+        if (
+            user.role == ROLE_ORG_ADMIN
+            and not permitir_sin_conjunto
+            and conjunto_activo_id(user) is None
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="error.org.sin_conjuntos_activos",
+            )
+        if not permitir_sin_conjunto:
+            _validar_conjunto_cabecera_multipestana(request, user)
         if _suscripcion_bloqueada(user, permitir_vencida=permitir_vencida):
             raise HTTPException(status_code=402, detail="suscripcion.error.vencida")
         return user
@@ -466,19 +597,33 @@ class SuscripcionVencida(Exception):
         self.user = user
 
 
-def require_page(*roles, permitir_vencida: bool = False):
-    """Dependencia para páginas HTML: redirige a /login o muestra 403.
+class SinConjuntoActivo(Exception):
+    """La organización del `org_admin` no tiene ningún conjunto activo."""
 
-    Si la suscripción venció, ``SuscripcionVencida`` redirige a la gestión de
-    pago para administración y muestra un aviso para los demás roles.
-    """
+    def __init__(self, user: User):
+        self.user = user
+
+
+def require_page(
+    *roles,
+    permitir_vencida: bool = False,
+    permitir_sin_conjunto: bool = False,
+    solo_admin_local: bool = False,
+):
+    """Dependencia para páginas HTML: redirige a /login, /org/sin-conjuntos o muestra 403."""
 
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
         if user is None:
             raise LoginRequired
-        if roles and user.role not in roles:
+        if not _rol_permitido(user, roles, solo_admin_local=solo_admin_local):
             raise PageForbidden(user)
+        if (
+            user.role == ROLE_ORG_ADMIN
+            and not permitir_sin_conjunto
+            and conjunto_activo_id(user) is None
+        ):
+            raise SinConjuntoActivo(user)
         if _suscripcion_bloqueada(user, permitir_vencida=permitir_vencida):
             raise SuscripcionVencida(user)
         return user

@@ -36,9 +36,12 @@ def validar_etiqueta_ubicacion(valor: str) -> str:
 
 
 def _conjunto_de(obj):
-    """Acepta un `Conjunto` real, un usuario con `conjunto` o None."""
+    """Acepta un `Conjunto` real, un usuario con conjunto activo (`org_admin`) o `conjunto`, o None."""
     if obj is None or isinstance(obj, Conjunto):
         return obj
+    activo = getattr(obj, "_conjunto_activo", None)
+    if activo is not None:
+        return activo
     return getattr(obj, "conjunto", None)
 
 
