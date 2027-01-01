@@ -5005,6 +5005,7 @@ class ConjuntoPatchIn(BaseModel):
     codigo: str | None = None
     activo: bool | None = None
     pais: str | None = None
+    organization_id: int | None = None
 
 
 class AdminIn(BaseModel):
@@ -5013,6 +5014,7 @@ class AdminIn(BaseModel):
     username: str
     celular: str | None = None
     email: str | None = None
+    organization_id: int | None = None
 
 
 class EstadoAdminIn(BaseModel):
@@ -5288,6 +5290,11 @@ def editar_conjunto(
     db: Session = Depends(get_db),
 ):
     conjunto = _conjunto_o_404(db, conjunto_id)
+    if (
+        data.organization_id is not None
+        and conjunto.organization_id != data.organization_id
+    ):
+        raise HTTPException(404, "Conjunto no encontrado")
     if data.nombre is None and data.codigo is None and data.activo is None and data.pais is None:
         raise HTTPException(400, "error.api.campos_conjunto_requeridos")
     cambios = []
@@ -5381,6 +5388,11 @@ async def crear_admin(
     db: Session = Depends(get_db),
 ):
     conjunto = _conjunto_o_404(db, conjunto_id)
+    if (
+        data.organization_id is not None
+        and conjunto.organization_id != data.organization_id
+    ):
+        raise HTTPException(404, "Conjunto no encontrado")
     if not conjunto.active:
         raise HTTPException(400, "error.api.conjunto_inactivo_admin")
     nombres = _texto(data.nombres, i18n.t("error.api.nombres_persona"), 2, 120)

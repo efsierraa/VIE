@@ -153,11 +153,19 @@ def test_plataforma_pagina_60_orgs_en_servidor_y_elimina_selects_masivos(escala)
         pendientes = plataforma_catalogo.totales_globales(db)["pendientes"]
 
     assert total_orgs >= ORGS + 1
-    assert html.count('<details class="card org"') == plataforma_catalogo.ORGS_POR_PAGINA
+    assert html.count("<tr data-org=") == plataforma_catalogo.ORGS_POR_PAGINA
     assert f"{total_orgs} organizaciones" in html
     assert f"{total_conjuntos} conjuntos" in html
     etiqueta_pendientes = "invitación pendiente" if pendientes == 1 else "invitaciones pendientes"
     assert f"{pendientes} {etiqueta_pendientes}" in html
+
+    # Directorio above the fold (antes de los paneles globales) y saltos rápidos.
+    assert html.index('id="catalogo-organizaciones"') < html.index('id="operacion-global-titulo"')
+    assert 'class="plataforma-saltos"' in html
+
+    # Presupuesto DOM acotado (< 3,000 elementos HTML) incluso con 60+ organizaciones.
+    elementos_html = len(re.findall(r"<[a-zA-Z][a-zA-Z0-9-]*\b", html))
+    assert elementos_html < 3000, f"DOM excede presupuesto: {elementos_html}"
 
     # Sin <select> de todas las organizaciones ni de todos los conjuntos.
     assert '<select name="organization_id"' not in html
@@ -169,14 +177,10 @@ def test_plataforma_pagina_60_orgs_en_servidor_y_elimina_selects_masivos(escala)
     assert 'aria-label="Paginación de organizaciones"' in html
     assert "pagina=2" in html
 
-    # Sin recomendación se abre solo la primera organización de la página.
-    abiertas = re.findall(r'<details class="card org" data-org="\d+"[^>]*\bopen\b[^>]*>', html)
-    assert len(abiertas) == 1
-
     # Página 2 y 3 avanzan el corte de forma acotada.
     r2 = client.get("/plataforma?pagina=2")
     assert r2.status_code == 200
-    assert r2.text.count('<details class="card org"') == plataforma_catalogo.ORGS_POR_PAGINA
+    assert r2.text.count("<tr data-org=") == plataforma_catalogo.ORGS_POR_PAGINA
     assert "pagina=1" in r2.text
     assert "pagina=3" in r2.text
 
@@ -188,15 +192,14 @@ def test_busqueda_sql_sin_acentos_codigo_ss_y_admin_exacto(escala):
     # Búsqueda sin acentos por nombre de organización (fuera de la página 1).
     r_org = client.get(f"/plataforma?q=organizacion+escala+55+{sufijo}")
     assert r_org.status_code == 200
-    assert r_org.text.count('<details class="card org"') == 1
+    assert r_org.text.count("<tr data-org=") == 1
     assert f"Organización Escala 55 {sufijo}" in r_org.text
 
     # Búsqueda por código de conjunto.
     codigo = escala["conjunto_codes"][95]
     r_cod = client.get(f"/plataforma?q={codigo}")
     assert r_cod.status_code == 200
-    assert r_cod.text.count('<details class="card org"') == 1
-    assert codigo in r_cod.text
+    assert r_cod.text.count("<tr data-org=") == 1
 
     # Conserva «ß» sin casefold (strasse no coincide).
     r_ss = client.get(f"/plataforma?q=straße+sin+conjuntos+{sufijo}")
@@ -204,19 +207,18 @@ def test_busqueda_sql_sin_acentos_codigo_ss_y_admin_exacto(escala):
     assert f'data-org="{escala["org_vacia"]}"' in r_ss.text
     r_no_ss = client.get(f"/plataforma?q=strasse+sin+conjuntos+{sufijo}")
     assert r_no_ss.status_code == 200
-    assert r_no_ss.text.count('<details class="card org"') == 0
+    assert r_no_ss.text.count("<tr data-org=") == 0
 
     # Búsqueda de administrador por igualdad exacta vía username_hash (sin descifrar PII masivo).
     usuario_admin = escala["admin_usernames"][2]
     r_admin = client.get(f"/plataforma?q={usuario_admin}")
     assert r_admin.status_code == 200
-    assert r_admin.text.count('<details class="card org"') == 1
-    assert usuario_admin in r_admin.text
+    assert r_admin.text.count("<tr data-org=") == 1
 
     # Prefijo parcial de username no hace escaneo masivo de PII.
     r_parcial = client.get(f"/plataforma?q={usuario_admin[:-3]}")
     assert r_parcial.status_code == 200
-    assert r_parcial.text.count('<details class="card org"') == 0
+    assert r_parcial.text.count("<tr data-org=") == 0
 
 
 def test_filtro_solo_pendientes_y_ordenacion(escala):
@@ -225,12 +227,12 @@ def test_filtro_solo_pendientes_y_ordenacion(escala):
 
     r_pend = client.get(f"/plataforma?q={sufijo}&solo_pendientes=1")
     assert r_pend.status_code == 200
-    assert r_pend.text.count('<details class="card org"') == 5
+    assert r_pend.text.count("<tr data-org=") == 5
     assert f'data-org="{escala["org_vacia"]}"' not in r_pend.text
 
     r_ord = client.get(f"/plataforma?q={sufijo}&orden=pendientes")
     assert r_ord.status_code == 200
-    primer_org = _etiqueta(r_ord.text, r'<details class="card org"[^>]*>')
+    primer_org = _etiqueta(r_ord.text, r"<tr data-org=[^>]*>")
     assert 'data-pendientes="1"' in primer_org
 
     # Orden inválido degrada de forma segura a nombre.
@@ -238,15 +240,64 @@ def test_filtro_solo_pendientes_y_ordenacion(escala):
     assert r_inv.status_code == 200
 
 
-def test_query_org_fija_recomendada_en_pagina_1(escala):
+def test_query_org_destaca_recomendada_en_directorio_y_detalle_ssr(escala):
     client = _cliente(escala)
-    # Elegimos una organización al final alfabético (fuera de los primeros 25).
     org = escala["org_ids"][55]
     html = client.get(f"/plataforma?org={org}").text
-    abiertas = re.findall(r'<details class="card org" data-org="\d+"[^>]*\bopen\b[^>]*>', html)
-    assert len(abiertas) == 1
-    assert f'data-org="{org}"' in abiertas[0]
-    assert 'data-recomendada="1"' in abiertas[0]
+    banner = _etiqueta(html, r'<article class="card org-recomendada-banner"[^>]*>')
+    assert f'data-org="{org}"' in banner
+    assert 'data-recomendada="1"' in banner
+    assert f'href="/plataforma/organizaciones/{org}"' in html
+
+    # Detalle SSR dedicado: marca plegada (h3 + loading=lazy), Nuevo conjunto con org fijada y .tabla-cartas.
+    r_det = client.get(f"/plataforma/organizaciones/{org}")
+    assert r_det.status_code == 200
+    det = r_det.text
+    assert 'href="/plataforma"' in det
+    assert f'<input type="hidden" name="organization_id" value="{org}">' in det
+    assert 'id="marca-organizacion-detalle"' in det
+    assert 'loading="lazy"' in det
+    assert f'data-org-id="{org}"' in det
+
+
+def test_detalle_organizacion_permisos_404_y_aislamiento_cross_tenant(escala):
+    org_a = escala["org_ids"][0]
+    org_b = escala["org_ids"][1]
+    conjunto_org_b = escala["conjunto_ids"][2]
+
+    # Anónimo -> redirect a login (303)
+    anon = TestClient(app)
+    r_anon = anon.get(f"/plataforma/organizaciones/{org_a}", follow_redirects=False)
+    assert r_anon.status_code == 303
+
+    # Admin de conjunto (no superadmin) -> 403
+    otro = TestClient(app)
+    login(otro, "admin1")
+    assert otro.get(f"/plataforma/organizaciones/{org_a}").status_code == 403
+
+    # Superadmin -> 404 uniforme para organización inexistente
+    client = _cliente(escala)
+    assert client.get("/plataforma/organizaciones/999999999").status_code == 404
+
+    # Aislamiento en servidor: intentar editar o crear admin de conjunto de org_b declarando org_a -> 404
+    r_patch = client.patch(
+        f"/api/plataforma/conjuntos/{conjunto_org_b}",
+        json={"nombre": "Intento Cruzado", "organization_id": org_a},
+    )
+    assert r_patch.status_code == 404
+
+    r_admin = client.post(
+        f"/api/plataforma/conjuntos/{conjunto_org_b}/admins",
+        json={
+            "nombres": "Cruzado",
+            "apellidos": "Test",
+            "username": f"cruzado_{escala['sufijo']}",
+            "email": "cruzado@example.com",
+            "organization_id": org_a,
+        },
+    )
+    assert r_admin.status_code == 404
+    assert org_b != org_a
 
 
 def test_api_combobox_remoto_autorizacion_limite_cabeceras_y_rate_limit(escala):

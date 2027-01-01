@@ -3032,42 +3032,34 @@ def plataforma_page(
                     conjunto_recomendado = con_cookie_obj.id
 
     items_pagina = list(catalogo["items"])
-    ids_pagina = [item["o"].id for item in items_pagina]
-    if (
-        org_recomendada is not None
-        and not catalogo["hay_filtro"]
-        and catalogo["pagina"] == 1
-        and org_recomendada not in ids_pagina
-    ):
-        resumen_rec = plataforma_catalogo.resumen_organizacion(
-            db, org_recomendada, ahora=ahora
-        )
-        if resumen_rec is not None:
-            items_pagina.insert(0, resumen_rec)
-            ids_pagina.insert(0, org_recomendada)
-
-    conjuntos_por_org = plataforma_catalogo.cargar_conjuntos_con_admins(
-        db,
-        ids_pagina,
-        ahora=ahora,
-        perfil_traducido_fn=perfil_traducido_seguro,
-        texto_busqueda_fn=_texto_busqueda,
+    org_recomendada_resumen = (
+        plataforma_catalogo.resumen_organizacion(db, org_recomendada, ahora=ahora)
+        if org_recomendada is not None
+        else None
     )
-    vista = []
-    for item in items_pagina:
-        fila_org = item["o"]
-        conjuntos_org = conjuntos_por_org.get(fila_org.id, [])
-        vista.append(
-            {
-                "o": fila_org,
-                "conjuntos": conjuntos_org,
-                "n_conjuntos": item["n_conjuntos"],
-                "n_admins": item["n_admins"],
-                "n_pendientes": item["n_pendientes"],
-                "buscar": item["buscar"],
-                "marca": marca.estado_organizacion(fila_org),
-            }
-        )
+    conjunto_recomendado_obj = (
+        db.get(Conjunto, conjunto_recomendado)
+        if conjunto_recomendado is not None
+        else None
+    )
+    if (
+        conjunto_recomendado_obj is not None
+        and org_recomendada is not None
+        and conjunto_recomendado_obj.organization_id != org_recomendada
+    ):
+        conjunto_recomendado_obj = None
+        conjunto_recomendado = None
+
+    vista = [
+        {
+            "o": item["o"],
+            "n_conjuntos": item["n_conjuntos"],
+            "n_admins": item["n_admins"],
+            "n_pendientes": item["n_pendientes"],
+            "buscar": item["buscar"],
+        }
+        for item in items_pagina
+    ]
 
     org_seleccionada_defecto = None
     if org_recomendada_obj is not None:
@@ -3189,7 +3181,9 @@ def plataforma_page(
             "total_filtradas": catalogo["total_filtradas"],
             "tabs": nav_de(ROLE_SUPERADMIN, "plataforma"),
             "org_recomendada_id": org_recomendada,
+            "org_recomendada_resumen": org_recomendada_resumen,
             "conjunto_recomendado_id": conjunto_recomendado,
+            "conjunto_recomendado_obj": conjunto_recomendado_obj,
             "totales": totales,
             "pais_defecto": PAIS_DEFECTO,
             "integracion": integraciones.contexto_ui(
@@ -3250,6 +3244,91 @@ def plataforma_page(
         # Solo el query escribe cookies: una visita sin parámetros solo lee.
         org_guardada = org_recomendada if org_recomendada_obj is not None else None
         recordar_plataforma(response, org_guardada, conjunto_valido_query)
+    return response
+
+
+@router.get("/plataforma/organizaciones/{organization_id}", response_class=HTMLResponse)
+def plataforma_organizacion_page(
+    organization_id: int,
+    request: Request,
+    conjunto: str | None = None,
+    q: str | None = None,
+    solo_pendientes: str | None = None,
+    pagina: str = "1",
+    user: User = Depends(require_page(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Detalle SSR de una organización: marca, alta de conjunto y lista paginada (#460)."""
+    ahora = utcnow()
+    resumen = plataforma_catalogo.resumen_organizacion(
+        db, organization_id, ahora=ahora
+    )
+    if resumen is None:
+        raise HTTPException(404, "Organización no encontrada")
+    org = resumen["o"]
+
+    conjunto_consulta = _id_consulta(conjunto)
+    conjunto_valido_query = None
+    if conjunto_consulta is not None:
+        con_obj = db.get(Conjunto, conjunto_consulta)
+        if con_obj is not None and con_obj.organization_id == org.id:
+            conjunto_valido_query = con_obj.id
+    conjunto_recomendado = conjunto_valido_query
+    if conjunto_recomendado is None:
+        con_cookie = leer_id_plataforma(request, PLATAFORMA_CONJUNTO_COOKIE)
+        if con_cookie is not None:
+            con_cookie_obj = db.get(Conjunto, con_cookie)
+            if con_cookie_obj is not None and con_cookie_obj.organization_id == org.id:
+                conjunto_recomendado = con_cookie_obj.id
+
+    solo_pendientes_activo = plataforma_catalogo.es_verdadero_query(solo_pendientes)
+    pagina_num = _pagina(pagina)
+    conjuntos_pag = plataforma_catalogo.listar_conjuntos_organizacion_paginados(
+        db,
+        org.id,
+        q=q,
+        solo_pendientes=solo_pendientes_activo,
+        pagina=pagina_num,
+        por_pagina=plataforma_catalogo.CONJUNTOS_POR_PAGINA,
+        conjunto_recomendado_id=conjunto_recomendado,
+        ahora=ahora,
+        perfil_traducido_fn=perfil_traducido_seguro,
+        texto_busqueda_fn=_texto_busqueda,
+    )
+    ruta_detalle = f"/plataforma/organizaciones/{org.id}"
+    pager_conjuntos = pager(
+        conjuntos_pag["pagina"],
+        conjuntos_pag["hay_anterior"],
+        conjuntos_pag["hay_siguiente"],
+        ruta_detalle,
+        {
+            "q": conjuntos_pag["q"],
+            "solo_pendientes": "1" if conjuntos_pag["solo_pendientes"] else "",
+        },
+        "pagina",
+    )
+    response = templates.TemplateResponse(
+        request,
+        "plataforma_organizacion.html",
+        {
+            "user": user,
+            "tabs": nav_de(ROLE_SUPERADMIN, "plataforma"),
+            "org": org,
+            "resumen": resumen,
+            "marca_org": marca.estado_organizacion(org),
+            "conjuntos": conjuntos_pag["items"],
+            "total_filtrados": conjuntos_pag["total_filtrados"],
+            "f_q": conjuntos_pag["q"],
+            "f_solo_pendientes": conjuntos_pag["solo_pendientes"],
+            "hay_filtro": conjuntos_pag["hay_filtro"],
+            "pager_conjuntos": pager_conjuntos,
+            "conjunto_recomendado_id": conjunto_recomendado,
+            "pais_defecto": PAIS_DEFECTO,
+            "temas": marca.opciones_tema(),
+        },
+    )
+    # Recordar la organización (y conjunto si pertenece) al visitar el detalle.
+    recordar_plataforma(response, org.id, conjunto_valido_query)
     return response
 
 

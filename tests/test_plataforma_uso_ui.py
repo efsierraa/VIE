@@ -69,7 +69,11 @@ def test_tarjeta_uso_en_plataforma_plegada_y_ordenada(cliente_superadmin):
     panel = cliente_superadmin.get("/plataforma").text
     assert 'id="asistente-config"' in panel
     assert 'id="asistente-uso"' in panel
-    assert panel.index('id="asistente-config"') < panel.index('id="asistente-uso"') < panel.index("data-org=")
+    assert (
+        panel.index('id="catalogo-organizaciones"')
+        < panel.index('id="asistente-config"')
+        < panel.index('id="asistente-uso"')
+    )
 
     etiqueta = re.search(r'<details[^>]*id="asistente-uso"[^>]*>', panel).group(0)
     assert " open" not in etiqueta

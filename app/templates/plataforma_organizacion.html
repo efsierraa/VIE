@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% from "_marca.html" import tarjeta_marca with context %}
+{% block title %}{{ org.name }} — {{ t('plataforma.titulo_pagina') }}{% endblock %}
+{% block wrap_clase %} wrap-ancho{% endblock %}
+{% block content %}
+{% set opciones_pais = paises_opciones() %}
+{% set codigos_pais = opciones_pais | map(attribute='codigo') | map('upper') | list %}
+
+<nav class="migas-plataforma" aria-label="{{ t('plataforma.migas_aria') }}">
+  <a class="small" href="/plataforma">← {{ t('plataforma.volver_plataforma') }}</a>
+</nav>
+
+<header class="org-detalle-cabecera">
+  <h1 class="org-nombre">{{ org.name }}</h1>
+  <div class="org-resumen">
+    <span class="chip">{{ resumen.n_conjuntos }} {{ t('plataforma.conjunto_singular') if resumen.n_conjuntos == 1 else t('plataforma.conjunto_plural') }}</span>
+    <span class="chip">{{ resumen.n_admins }} {{ t('plataforma.admin_singular') if resumen.n_admins == 1 else t('plataforma.admin_plural') }}</span>
+    <span class="chip {{ 'pendiente' if resumen.n_pendientes else '' }}">{{ resumen.n_pendientes }} {{ t('plataforma.invitacion_singular') if resumen.n_pendientes == 1 else t('plataforma.invitacion_plural') }}</span>
+  </div>
+</header>
+
+{% include "_invitacion_box.html" %}
+
+<section class="card" aria-labelledby="org-gestion-titulo">
+  <h2 id="org-gestion-titulo">{{ t('plataforma.gestion_org_titulo') }}</h2>
+  <form class="form inline" data-accion="editar-organizacion" data-id="{{ org.id }}">
+    <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ org.name }}"></label>
+    <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
+  </form>
+  <div class="row org-acciones-extra">
+    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ org.id }}" data-org-nombre="{{ org.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=org.name)|e }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
+    <a class="small" href="/plataforma?org={{ org.id }}#suscripciones-csv">{{ t('plataforma.ir_csv_org') }}</a>
+  </div>
+</section>
+
+<details class="card" id="marca-organizacion-detalle">
+  <summary>
+    <span class="integracion-linea">
+      <span>{{ t('marca.titulo_organizacion') }}</span>
+      <span class="integracion-resumen">
+        <span class="chip">{{ marca_org.tema_nombre }}</span>
+        <span class="chip {{ 'estado-activo' if marca_org.logo_propio else '' }}">{{ t('marca.logo_origen_organizacion') if marca_org.logo_propio else t('marca.logo_origen_sin') }}</span>
+      </span>
+    </span>
+  </summary>
+  {{ tarjeta_marca(
+    "marca-organizacion-" ~ org.id,
+    "/api/plataforma/organizaciones/" ~ org.id ~ "/marca",
+    marca_org,
+    es_organizacion=true,
+    titulo=t('marca.titulo_organizacion'),
+    intro=t('marca.intro_organizacion'),
+    nombre_org=org.name,
+    nivel_titulo="h3"
+  ) }}
+</details>
+
+<section class="card" id="nuevo-conjunto" aria-labelledby="nuevo-conjunto-titulo">
+  <h2 id="nuevo-conjunto-titulo">{{ t('plataforma.nuevo_conjunto') }}</h2>
+  <form class="form inline form-conjunto" data-accion="conjunto">
+    <input type="hidden" name="organization_id" value="{{ org.id }}">
+    <label>{{ t('plataforma.conjunto') }} <input name="nombre" required minlength="2" maxlength="120" placeholder="{{ t('plataforma.ej_conjunto') }}"></label>
+    <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_codigo') }}"></label>
+    <label>{{ t('pais.etiqueta') }}
+      <select name="pais" required>
+        {% for opcion in opciones_pais %}
+        <option value="{{ opcion.codigo }}" data-habilitado="1"{% if opcion.codigo == pais_defecto %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">{{ t('plataforma.crear_conjunto') }}</button>
+  </form>
+</section>
+
+<section id="conjuntos-organizacion" aria-labelledby="conjuntos-org-titulo">
+  <h2 id="conjuntos-org-titulo">{{ t('plataforma.conjuntos_org_titulo') }}</h2>
+
+  {% if resumen.n_conjuntos > 0 %}
+  <form method="get" action="/plataforma/organizaciones/{{ org.id }}#conjuntos-organizacion" class="plataforma-barra" id="plataforma-filtros-form" aria-label="{{ t('plataforma.filtros_conjuntos_aria') }}">
+    <div class="busqueda-plataforma">
+      <input type="search" id="plataforma-busqueda" name="q" value="{{ f_q }}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.buscar_conjunto_placeholder') }}" aria-label="{{ t('plataforma.buscar_conjunto_aria') }}">
+    </div>
+    <div class="plataforma-filtros-controles">
+      <label class="check"><input type="checkbox" id="plataforma-solo-pendientes" name="solo_pendientes" value="1"{% if f_solo_pendientes %} checked{% endif %}> {{ t('plataforma.solo_pendientes') }}</label>
+      <button type="submit">{{ t('comun.buscar') }}</button>
+      {% if hay_filtro %}
+      <a class="small" href="/plataforma/organizaciones/{{ org.id }}#conjuntos-organizacion">{{ t('comun.limpiar') }}</a>
+      {% endif %}
+    </div>
+    <p id="plataforma-contadores" class="plataforma-contadores" role="status" aria-live="polite">
+      {% if hay_filtro %}
+      {{ t('plataforma.conjuntos_filtrados_uno') if total_filtrados == 1 else t('plataforma.conjuntos_filtrados_muchos', total=total_filtrados) }}
+      {% else %}
+      {{ resumen.n_conjuntos }} {{ t('plataforma.conjunto_singular') if resumen.n_conjuntos == 1 else t('plataforma.conjunto_plural') }} · {{ resumen.n_admins }} {{ t('plataforma.admin_singular') if resumen.n_admins == 1 else t('plataforma.admin_plural') }} · {{ resumen.n_pendientes }} {{ t('plataforma.invitacion_singular') if resumen.n_pendientes == 1 else t('plataforma.invitacion_plural') }}
+      {% endif %}
+    </p>
+  </form>
+  {% endif %}
+
+  {% if not conjuntos %}
+  <div id="plataforma-vacio" class="card vacio">
+    <p id="plataforma-vacio-texto">
+      {% if hay_filtro %}
+        {% if not f_q %}{{ t('js.plataforma.sin_pendientes_orgs') }}
+        {% elif f_solo_pendientes %}{{ t('js.plataforma.sin_coincidencias_pendientes', texto=f_q) }}
+        {% else %}{{ t('js.plataforma.sin_coincidencias', texto=f_q) }}
+        {% endif %}
+      {% else %}
+        {{ t('plataforma.org_sin_conjuntos') }}
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+
+  {% for fila in conjuntos %}
+  {% set pais_guardado = (fila.c.pais or '')|string|trim|upper %}
+  {% set pais_no_habilitado = pais_guardado and pais_guardado not in codigos_pais %}
+  {% set perfil_fila = fila.perfil if fila.perfil is defined else none %}
+  {% set pais_mostrado = t('pais.no_habilitado', codigo=fila.c.pais) if pais_no_habilitado else ((perfil_fila.nombre if perfil_fila else fila.c.pais) if fila.c.pais else t('pais.sin_pais')) %}
+  <article class="card conjunto" data-conjunto="{{ fila.c.id }}" data-org-id="{{ org.id }}" data-buscar="{{ fila.buscar }}" data-pendientes="{{ fila.n_pendientes }}"{% if fila.c.id == conjunto_recomendado_id %} data-recomendado="1"{% endif %}>
+    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ t('estado.activo') if fila.c.active else t('estado.inactivo') }}</span> <span class="chip">{{ pais_mostrado }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">{{ t('plataforma.recomendado') }}</span>{% endif %}</h3>
+    <p class="hint">{{ t('plataforma.codigo_acceso') }} <code>{{ fila.c.code }}</code></p>
+    <form class="form inline form-conjunto" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-org-id="{{ org.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}" data-pais-actual="{{ fila.c.pais or '' }}">
+      <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
+      <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
+      <label>{{ t('pais.etiqueta') }}
+        <select name="pais"{% if pais_guardado %} required{% endif %}>
+          {% if not pais_guardado %}
+          <option value="" data-legado="1" selected>{{ t('pais.sin_pais') }}</option>
+          {% endif %}
+          {% for opcion in opciones_pais %}
+          <option value="{{ opcion.codigo }}" data-habilitado="1"{% if not pais_no_habilitado and opcion.codigo == pais_guardado %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+          {% endfor %}
+          {% if pais_no_habilitado %}
+          <option value="{{ fila.c.pais }}" data-legado="1" selected>{{ t('pais.no_habilitado', codigo=fila.c.pais) }}</option>
+          {% endif %}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}> {{ t('estado.activo') }}</label>
+      <button type="submit" aria-label="{{ t('plataforma.guardar_conjunto_aria', nombre=fila.c.name)|e }}">{{ t('comun.guardar') }}</button>
+    </form>
+    <p class="hint">{{ t('plataforma.ayuda_pais') }}</p>
+    <p>
+      <button type="button" class="small {{ 'danger' if fila.c.active else '' }}" data-accion="estado-conjunto" data-id="{{ fila.c.id }}" data-org-id="{{ org.id }}" data-activo-destino="{{ '0' if fila.c.active else '1' }}">
+        {{ t('plataforma.desactivar_conjunto') if fila.c.active else t('plataforma.activar_conjunto') }}
+      </button>
+    </p>
+
+    <h4>{{ t('plataforma.administradores') }}</h4>
+    {% if fila.admins %}
+    <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.admins_tabla_aria', conjunto=fila.c.name)|e }}">
+      <table class="tabla-cartas">
+        <caption class="solo-lector">{{ t('plataforma.admins_tabla_aria', conjunto=fila.c.name) }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('comun.usuario') }}</th>
+            <th scope="col">{{ t('comun.nombre') }}</th>
+            <th scope="col">{{ t('plataforma.cuenta') }}</th>
+            <th scope="col">{{ t('plataforma.invitacion') }}</th>
+            <th scope="col">{{ t('comun.acciones') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for a in fila.admins %}
+        <tr data-usuario="{{ a.u.username }}" data-admin-id="{{ a.u.id }}">
+          <td data-etiqueta="{{ t('comun.usuario') }}">{{ a.u.username }}</td>
+          <td data-etiqueta="{{ t('comun.nombre') }}">{{ a.u.nombre_completo }}</td>
+          <td data-etiqueta="{{ t('plataforma.cuenta') }}">
+            {% if a.u.active %}<span class="chip estado-activo">{{ t('estado.activa') }}</span>{% else %}<span class="chip estado-inactivo">{{ t('estado.inactiva') }}</span>{% endif %}
+          </td>
+          <td data-etiqueta="{{ t('plataforma.invitacion') }}">
+            {% if a.pendiente %}<span class="chip pendiente">{{ t('estado.pendiente') }}</span>{% elif a.vencida %}<span class="chip">{{ t('plataforma.invitacion_vencida') }}</span>{% elif a.revocada | default(false) %}<span class="chip estado-inactivo">{{ t('plataforma.invitacion_revocada') }}</span>{% else %}—{% endif %}
+          </td>
+          <td data-etiqueta="{{ t('comun.acciones') }}" class="acciones-fila">
+            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}" aria-label="{{ (t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion')) ~ ' — ' ~ a.u.username }}">{{ t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion') }}</button>
+            <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo-destino="{{ '0' if a.u.active else '1' }}" aria-label="{{ (t('comun.desactivar') if a.u.active else t('comun.activar')) ~ ' — ' ~ a.u.username }}">
+              {{ t('comun.desactivar') if a.u.active else t('comun.activar') }}
+            </button>
+            {% if a.u.developer_mode %}
+            <span class="chip estado-activo">{{ t('plataforma.developer_chip') }}</span>
+            {% endif %}
+            <button type="button" class="small {{ 'danger' if a.u.developer_mode else '' }}" data-accion="developer-toggle" data-id="{{ a.u.id }}" data-habilitado-destino="{{ '0' if a.u.developer_mode else '1' }}" aria-label="{{ (t('plataforma.developer_revocar') if a.u.developer_mode else t('plataforma.developer_habilitar_cuenta')) ~ ' — ' ~ a.u.username }}">
+              {{ t('plataforma.developer_revocar') if a.u.developer_mode else t('plataforma.developer_habilitar_cuenta') }}
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="hint">{{ t('plataforma.sin_administradores') }}</p>
+    {% endif %}
+
+    {% if fila.c.active %}
+    <form class="form inline form-conjunto" data-accion="admin" data-conjunto="{{ fila.c.id }}" data-org-id="{{ org.id }}">
+      <label>{{ t('comun.nombres') }} <input name="nombres" required minlength="2" maxlength="120"></label>
+      <label>{{ t('comun.apellidos') }} <input name="apellidos" required minlength="2" maxlength="120"></label>
+      <label>{{ t('comun.usuario') }} <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="{{ t('plataforma.admin_usuario_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_admin_usuario') }}"></label>
+      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ perfil_fila.placeholder_celular if perfil_fila else '' }}"></label>
+      <label>{{ t('comun.correo') }} <input name="email" type="email" autocomplete="email" placeholder="{{ t('plataforma.ej_correo') }}"></label>
+      <button type="submit">{{ t('plataforma.crear_admin') }}</button>
+    </form>
+    <p class="hint">{{ t('plataforma.ayuda_crear_admin', movil=(perfil_fila.texto_movil_whatsapp if perfil_fila else '')) }}</p>
+    {% else %}
+    <p class="hint">{{ t('plataforma.activar_conjunto_admin') }}</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+
+  {% if pager_conjuntos.anterior or pager_conjuntos.siguiente %}
+  <nav class="paginador" aria-label="{{ t('plataforma.paginacion_conjuntos_aria') }}">
+    {% if pager_conjuntos.anterior %}<a class="small" href="{{ pager_conjuntos.url_anterior }}#conjuntos-organizacion">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_conjuntos.pagina) }}</span>
+    {% if pager_conjuntos.siguiente %}<a class="small" href="{{ pager_conjuntos.url_siguiente }}#conjuntos-organizacion">{{ t('comun.siguiente') }}</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+
+{% include "_dialogo_enlaces_org.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/invitacion_ui.js') }}" defer></script>
+<script src="{{ estatico('/static/js/marca.js') }}" defer></script>
+<script src="{{ estatico('/static/js/plataforma.js') }}" defer></script>
+<script src="{{ estatico('/static/js/suscripciones_csv.js') }}" defer></script>
+{% endblock %}

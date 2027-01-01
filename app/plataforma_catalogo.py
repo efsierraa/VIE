@@ -17,6 +17,7 @@ from app.models import Conjunto, Invitation, Organization, User
 from app.utils import utcnow
 
 ORGS_POR_PAGINA = 25
+CONJUNTOS_POR_PAGINA = 20
 MAX_BUSQUEDA_REMOTA = 20
 MAX_LARGO_CONSULTA = 120
 MAX_TOKENS_CONSULTA = 12
@@ -453,6 +454,143 @@ def cargar_conjuntos_con_admins(
             }
         )
     return por_org
+
+
+def listar_conjuntos_organizacion_paginados(
+    db: Session,
+    organization_id: int,
+    *,
+    q: str | None = None,
+    solo_pendientes: bool = False,
+    pagina: int = 1,
+    por_pagina: int = CONJUNTOS_POR_PAGINA,
+    conjunto_recomendado_id: int | None = None,
+    ahora=None,
+    perfil_traducido_fn,
+    texto_busqueda_fn,
+) -> dict:
+    """Lista paginada de conjuntos de una organización con admins e invitaciones en lotes."""
+    marca_tiempo = ahora or utcnow()
+    pagina_segura = max(int(pagina or 1), 1)
+    q_limpio = limpiar_consulta(q)
+    q_norm = normalizar_consulta(q_limpio)
+
+    consulta = db.query(Conjunto).filter(Conjunto.organization_id == organization_id)
+    if q_norm:
+        tokens = _tokens_consulta(q_norm)
+        condiciones = [
+            _coincide_todos_tokens(_expr_normalizada(Conjunto.name), tokens),
+            _coincide_todos_tokens(_expr_normalizada(Conjunto.code), tokens),
+        ]
+        codigos_pais = _paises_coincidentes(q_norm)
+        if codigos_pais:
+            condiciones.append(Conjunto.pais.in_(codigos_pais))
+        if q_limpio:
+            condiciones.append(
+                exists().where(
+                    User.conjunto_id == Conjunto.id,
+                    User.role == "admin",
+                    User.username == q_limpio,
+                )
+            )
+        consulta = consulta.filter(or_(*condiciones))
+
+    if solo_pendientes:
+        consulta = consulta.filter(
+            exists().where(
+                User.conjunto_id == Conjunto.id,
+                User.role == "admin",
+                Invitation.user_id == User.id,
+                Invitation.used_at.is_(None),
+                Invitation.revoked_at.is_(None),
+                Invitation.expires_at > marca_tiempo,
+            )
+        )
+
+    hay_filtro = bool(q_norm or solo_pendientes)
+    total_filtrados = int(consulta.with_entities(func.count(Conjunto.id)).scalar() or 0)
+    filas = (
+        consulta.order_by(func.lower(Conjunto.name), Conjunto.id)
+        .offset((pagina_segura - 1) * por_pagina)
+        .limit(por_pagina + 1)
+        .all()
+    )
+    hay_anterior = pagina_segura > 1
+    hay_siguiente = len(filas) > por_pagina
+    conjuntos_pagina = list(filas[:por_pagina])
+
+    if (
+        conjunto_recomendado_id is not None
+        and not hay_filtro
+        and pagina_segura == 1
+        and all(c.id != conjunto_recomendado_id for c in conjuntos_pagina)
+    ):
+        rec = db.get(Conjunto, conjunto_recomendado_id)
+        if rec is not None and rec.organization_id == organization_id:
+            conjuntos_pagina.insert(0, rec)
+
+    ids_conjunto = [c.id for c in conjuntos_pagina]
+    cuentas_admin: list[User] = []
+    for inicio in range(0, len(ids_conjunto), LOTE_IN):
+        lote = ids_conjunto[inicio : inicio + LOTE_IN]
+        cuentas_admin.extend(
+            db.query(User)
+            .filter(User.role == "admin", User.conjunto_id.in_(lote))
+            .all()
+        )
+    cuentas_admin.sort(key=lambda u: pii.normalizar_busqueda(u.username))
+    admins_por_conjunto: dict[int, list[User]] = {}
+    for cuenta in cuentas_admin:
+        admins_por_conjunto.setdefault(cuenta.conjunto_id, []).append(cuenta)
+    invitaciones = _invitaciones_por_usuarios(db, [u.id for u in cuentas_admin])
+
+    items = []
+    for fila_conjunto in conjuntos_pagina:
+        pendientes = []
+        for cuenta in admins_por_conjunto.get(fila_conjunto.id, []):
+            inv = invitaciones.get(cuenta.id)
+            viva = inv is not None and inv.used_at is None and inv.revoked_at is None
+            pendientes.append(
+                {
+                    "u": cuenta,
+                    "invitacion": inv,
+                    "pendiente": viva and inv.expires_at > marca_tiempo,
+                    "vencida": viva and inv.expires_at <= marca_tiempo,
+                    "revocada": bool(
+                        inv is not None
+                        and inv.used_at is None
+                        and inv.revoked_at is not None
+                    ),
+                }
+            )
+        perfil_conjunto = perfil_traducido_fn(fila_conjunto.pais)
+        items.append(
+            {
+                "c": fila_conjunto,
+                "admins": pendientes,
+                "perfil": perfil_conjunto,
+                "n_admins": len(pendientes),
+                "n_pendientes": sum(1 for item in pendientes if item["pendiente"]),
+                "buscar": texto_busqueda_fn(
+                    fila_conjunto.name,
+                    fila_conjunto.code,
+                    perfil_conjunto.nombre,
+                    perfil_conjunto.codigo,
+                    *(item["u"].username for item in pendientes),
+                ),
+            }
+        )
+
+    return {
+        "items": items,
+        "total_filtrados": total_filtrados,
+        "pagina": pagina_segura,
+        "hay_anterior": hay_anterior,
+        "hay_siguiente": hay_siguiente,
+        "q": q_limpio,
+        "solo_pendientes": bool(solo_pendientes),
+        "hay_filtro": hay_filtro,
+    }
 
 
 def buscar_organizaciones_remoto(

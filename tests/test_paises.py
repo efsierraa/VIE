@@ -725,13 +725,13 @@ def test_plataforma_crea_y_edita_pais_con_auditoria_y_permisos(client, monkeypat
         assert "País: País de prueba" in page
         assert 'name="pais"' not in page
 
-        # La plataforma muestra selector, chip y búsqueda por país.
-        page = plataforma.get("/plataforma").text
+        # El detalle de la organización muestra selector, chip y búsqueda por país.
+        page = plataforma.get(f"/plataforma/organizaciones/{org_id}").text
         assert '<select name="pais" required>' in page
         assert "Colombia (+57)" in page
         assert "País de prueba (+99)" in page
         assert 'class="chip">País de prueba</span>' in page
-        bloque = page.split(f'data-conjunto="{conjunto_id}"', 1)[1].split("</div>", 1)[0]
+        bloque = page.split(f'data-conjunto="{conjunto_id}"', 1)[1].split("</article>", 1)[0]
         assert "pais de prueba" in bloque.lower()
         assert f'data-pais-actual="XX"' in page
     finally:
@@ -1080,7 +1080,7 @@ def test_plataforma_selector_lista_co_mx_us_ca_br_y_cambia_pais():
     try:
         plataforma = TestClient(app)
         login(plataforma, ctx["super_usuario"], password="claveSuper1", conjunto=CODIGO_PLATAFORMA)
-        page = plataforma.get("/plataforma").text
+        page = plataforma.get(f"/plataforma/organizaciones/{org_id}").text
         for etiqueta in (
             "Colombia (+57)", "México (+52)", "Estados Unidos (+1)", "Canadá (+1)",
             "Brasil (+55)",
