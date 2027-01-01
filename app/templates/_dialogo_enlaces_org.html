@@ -4,7 +4,27 @@
     <button type="button" class="cerrar-tarjeta" id="dialogo-enlaces-organizacion-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
   </div>
   <p id="dialogo-enlaces-organizacion-resumen" class="hint"></p>
-  <p id="dialogo-enlaces-organizacion-estado" class="hint" role="status" aria-live="polite" hidden></p>
+  <form id="dialogo-enlaces-organizacion-filtros" class="form inline dialogo-enlaces-filtros">
+    <label>{{ t('comun.buscar') }}
+      <input type="search" id="dialogo-enlaces-organizacion-buscar" name="q" maxlength="120" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.suscripciones_csv_enlaces_buscar') }}">
+    </label>
+    <label>{{ t('plataforma.suscripciones_csv_enlaces_estado') }}
+      <select id="dialogo-enlaces-organizacion-estado" name="estado">
+        <option value="">{{ t('plataforma.suscripciones_estado_todos') }}</option>
+        <option value="activa">{{ t('suscripcion.estado.activa') }}</option>
+        <option value="pendiente">{{ t('suscripcion.estado.pendiente') }}</option>
+        <option value="prueba">{{ t('suscripcion.estado.prueba') }}</option>
+        <option value="prueba_vencida">{{ t('suscripcion.estado.prueba_vencida') }}</option>
+        <option value="gracia">{{ t('suscripcion.estado.gracia') }}</option>
+        <option value="vencida">{{ t('suscripcion.estado.vencida') }}</option>
+        <option value="cancelada_al_final">{{ t('suscripcion.estado.cancelada_al_final') }}</option>
+        <option value="cancelada">{{ t('suscripcion.estado.cancelada') }}</option>
+        <option value="exenta">{{ t('suscripcion.estado.exenta') }}</option>
+      </select>
+    </label>
+    <button type="submit" class="small">{{ t('comun.buscar') }}</button>
+  </form>
+  <p id="dialogo-enlaces-organizacion-estado-live" class="hint" role="status" aria-live="polite" hidden></p>
   <p id="dialogo-enlaces-organizacion-error" class="alert error" role="alert" hidden></p>
   <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-labelledby="dialogo-enlaces-organizacion-titulo">
     <table class="tabla-cartas" aria-labelledby="dialogo-enlaces-organizacion-titulo">
@@ -22,6 +42,13 @@
     </table>
   </div>
   <p id="dialogo-enlaces-organizacion-vacio" class="hint" hidden>{{ t('plataforma.suscripciones_csv_enlaces_vacio') }}</p>
+  <nav id="dialogo-enlaces-organizacion-paginador" class="paginador" aria-label="{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}" hidden>
+    <div class="paginador-controles">
+      <button type="button" class="small" id="dialogo-enlaces-organizacion-anterior">{{ t('comun.anterior') }}</button>
+      <span id="dialogo-enlaces-organizacion-pagina" class="paginador-estado"></span>
+      <button type="button" class="small" id="dialogo-enlaces-organizacion-siguiente">{{ t('comun.siguiente') }}</button>
+    </div>
+  </nav>
   <div class="row">
     <a id="dialogo-enlaces-organizacion-descargar" class="button secundario" href="#" download hidden>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a>
     <button type="button" class="secundario" id="dialogo-enlaces-organizacion-cancelar">{{ t('comun.cerrar') }}</button>

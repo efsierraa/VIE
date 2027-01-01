@@ -51,6 +51,7 @@
     const entrada = contenedor.querySelector("[data-combobox-entrada]");
     const lista = contenedor.querySelector("[data-combobox-lista]");
     const vacioNodo = contenedor.querySelector("[data-combobox-vacio]");
+    const masNodo = contenedor.querySelector("[data-combobox-mas]");
     const estado = contenedor.querySelector("[data-combobox-estado]");
     const btnLimpiar = contenedor.querySelector("[data-combobox-limpiar]");
     if (
@@ -88,6 +89,10 @@
       if (vacioNodo) {
         vacioNodo.hidden = true;
         vacioNodo.textContent = "";
+      }
+      if (masNodo) {
+        masNodo.hidden = true;
+        masNodo.textContent = "";
       }
       entrada.setAttribute("aria-expanded", "false");
       entrada.setAttribute("aria-activedescendant", "");
@@ -142,7 +147,7 @@
       });
     }
 
-    function pintarOpciones(items) {
+    function pintarOpciones(items, hasMore = false) {
       opciones = Array.isArray(items)
         ? items.filter((it) => it && idPositivo(it.id) !== null)
         : [];
@@ -151,6 +156,10 @@
       entrada.setAttribute("aria-activedescendant", "");
       if (!opciones.length) {
         lista.hidden = true;
+        if (masNodo) {
+          masNodo.hidden = true;
+          masNodo.textContent = "";
+        }
         if (vacioNodo) {
           vacioNodo.textContent = textoI18n(
             "plataforma.combobox_sin_resultados",
@@ -181,8 +190,18 @@
       });
       lista.hidden = false;
       entrada.setAttribute("aria-expanded", "true");
+      const avisoMas = hasMore
+        ? textoI18n("plataforma.combobox_mas_resultados", {
+            n: opciones.length,
+          })
+        : "";
+      if (masNodo) {
+        masNodo.textContent = avisoMas;
+        masNodo.hidden = !avisoMas;
+      }
       anunciar(
-        textoI18n("plataforma.combobox_resultados", { n: opciones.length }),
+        avisoMas ||
+          textoI18n("plataforma.combobox_resultados", { n: opciones.length }),
       );
     }
 
@@ -193,6 +212,8 @@
       controlador =
         typeof AbortController === "function" ? new AbortController() : null;
       const url = `${urlBase}?q=${encodeURIComponent(texto)}`;
+      entrada.setAttribute("aria-busy", "true");
+      anunciar(textoI18n("plataforma.combobox_buscando"));
       try {
         const respuesta = await fetch(url, {
           credentials: "same-origin",
@@ -206,12 +227,21 @@
         }
         const datos = await respuesta.json().catch(() => null);
         if (turno !== pedidoActual) return;
-        pintarOpciones(datos && Array.isArray(datos.items) ? datos.items : []);
+        pintarOpciones(
+          datos && Array.isArray(datos.items) ? datos.items : [],
+          Boolean(datos && datos.has_more),
+        );
       } catch (err) {
         if (err && err.name === "AbortError") return;
         if (turno !== pedidoActual) return;
         cerrarLista();
         anunciar(textoI18n("plataforma.combobox_error"));
+      } finally {
+        if (turno === pedidoActual && typeof entrada.removeAttribute === "function") {
+          entrada.removeAttribute("aria-busy");
+        } else if (turno === pedidoActual) {
+          entrada.setAttribute("aria-busy", "false");
+        }
       }
     }
 
