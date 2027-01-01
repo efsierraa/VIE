@@ -87,7 +87,7 @@ Todas son imágenes reales del viewport capturadas por CDP.
 - `uv run --frozen python -m pytest -q tests/test_paginacion.py tests/test_historial.py tests/test_wiki.py tests/test_idiomas.py tests/test_escala_ux_ui.py tests/test_plataforma_escala.py tests/test_asistente_conjunto_282.py tests/test_soporte.py tests/test_modo_developer.py`
 - `E2E_TELEMETRY_DISABLED=1 PYTHON=.venv/Scripts/python.exe bun run test:e2e`: 13 passed (incluye `admin pagina el historial, vuelve a la sección y usa el salto de página`; `web` 12 tests en `vie.e2e.ts` y 1 en `developer.e2e.ts`).
 - `bun run fmt:check`, `bun run lint`, `bun run check`, `bun test`: sin errores; 19 pruebas JS passing.
-- Suite completa `uv run --frozen python -m pytest -q --durations=20 --durations-min=0.5` en SQLite: 1641 passed, 1 failed en 98.73 s. El único fallo es el preexistente `tests/test_estaticos.py::test_librerias_qr_locales_se_sirven_con_la_version_fijada` por CRLF de `jsQR.js` en Windows; la línea base en `main` aislado dio 1640 passed, 1 failed en 128.38 s (mismo fallo). Cuello de botella: `test_restauracion_barras.py` 9.29 s y `test_wiki.py` git 2–3 s por prueba; no se aplicó optimización adicional para no debilitar la cobertura.
+- Suite completa `uv run --frozen python -m pytest -q --durations=20 --durations-min=0.5` en SQLite: 1641 passed, 1 failed en 101.54 s. El único fallo es el preexistente `tests/test_estaticos.py::test_librerias_qr_locales_se_sirven_con_la_version_fijada` por CRLF de `jsQR.js` en Windows; la línea base en `main` aislado dio 1640 passed, 1 failed en 128.38 s (mismo fallo). Cuello de botella: `test_restauracion_barras.py` ~9.2 s y `test_wiki.py` git 2–3 s por prueba; no se aplicó optimización adicional para no debilitar la cobertura.
 
 ## Límites
 
