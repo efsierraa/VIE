@@ -324,7 +324,10 @@
   function irAPaginaReportes() {
     if (!campoSalto) return;
     const texto = campoSalto.value.trim();
-    if (!texto) return;
+    if (!texto) {
+      campoSalto.value = String(paginaReportes);
+      return;
+    }
     const bruto = Number(texto);
     if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
       campoSalto.value = String(paginaReportes);

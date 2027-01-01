@@ -503,9 +503,9 @@
   ) {
     if (!campo || !boton) return;
     const intentar = () => {
-      const texto = campo.value.trim();
-      if (!texto) return;
-      const bruto = Number(texto);
+      const escrito = campo.value.trim();
+      if (!escrito) return;
+      const bruto = Number(escrito);
       if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
         campo.value = String(obtenerPagina ? obtenerPagina() : 1);
         return;
