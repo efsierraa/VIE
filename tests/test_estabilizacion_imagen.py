@@ -115,7 +115,7 @@ salida.error_vacio = errorVacio.includes("faltan cuadros");
 })();
 """
     datos = _bun(script)
-    assert datos["activa_por_defecto"] is False
+    assert datos["activa_por_defecto"] is True
     assert datos["guardar_true"] is True
     assert datos["activa_true"] is True
     assert datos["valor_guardado"] == "1"
@@ -299,7 +299,7 @@ global.document = { createElement() { return crearLienzo(); } };
 
 
 @pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
-def test_lector_sin_preferencia_no_arma_rafaga_ni_llama_qr():
+def test_lector_con_preferencia_desactivada_no_arma_rafaga_ni_llama_qr():
     script = r"""
 global.window = {};
 const almacen = new Map([["vie_estabilizacion_imagen", "0"]]);

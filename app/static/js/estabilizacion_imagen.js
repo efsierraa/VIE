@@ -22,12 +22,13 @@
     iteraciones: 5,
   });
 
+  // Activada por defecto: solo el valor explícito "0" la desactiva.
   function estabilizacionActiva() {
     try {
-      if (typeof localStorage === "undefined") return false;
-      return localStorage.getItem(CLAVE_ESTABILIZACION) === "1";
+      if (typeof localStorage === "undefined") return true;
+      return localStorage.getItem(CLAVE_ESTABILIZACION) !== "0";
     } catch (err) {
-      return false;
+      return true;
     }
   }
 

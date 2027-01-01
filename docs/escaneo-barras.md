@@ -305,7 +305,7 @@ administración y su valor por defecto están en `tests/test_codigos_generados.p
 ## Estabilización de imagen
 
 La preferencia `vie_estabilizacion_imagen` (casilla **Estabilización por ráfaga** en
-**Configuración de cámara**) está desactivada por defecto y es del dispositivo. El
+**Configuración de cámara**) está activada por defecto y es del dispositivo. El
 módulo `app/static/js/estabilizacion_imagen.js` se carga en `base.html`; si falta, la
 casilla queda deshabilitada y el lector conserva su camino actual.
 
