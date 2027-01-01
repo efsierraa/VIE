@@ -3497,7 +3497,15 @@ def foto_paquete(
     )
     if pkg is None:
         raise HTTPException(404, "Paquete no encontrado")
-    foto_bytes = almacenamiento.leer_foto_paquete(pkg)
+    try:
+        foto_bytes = almacenamiento.leer_foto_paquete(pkg)
+    except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError) as exc:
+        log.warning(
+            "foto_paquete_ilegible uuid=%s tipo=%s",
+            package_uuid,
+            type(exc).__name__,
+        )
+        foto_bytes = None
     if not foto_bytes:
         return HTMLResponse(
             content=(
