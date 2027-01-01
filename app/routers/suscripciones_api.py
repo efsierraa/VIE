@@ -556,7 +556,7 @@ def enlaces_suscripciones_organizacion_csv(
     try:
         base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
         flujo = suscripciones_csv.iterar_csv_enlaces_organizacion(
-            db, organization_id, base_url=base_url, usar_sesion_propia=True
+            db, organization_id, base_url=base_url
         )
     except SQLAlchemyError:
         return _respuesta_error_db("enlaces_csv", organization_id, admin.username)

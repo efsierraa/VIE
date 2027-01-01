@@ -518,8 +518,8 @@ def test_filtro_muestra_subconjunto_y_encabezado(cliente_superadmin, crear_entor
 def test_filtro_valido_sin_coincidencias(cliente_superadmin, monkeypatch):
     monkeypatch.setattr(
         suscripciones,
-        "filtrar_suscripciones_plataforma",
-        lambda *args, **kwargs: ([], 0, False),
+        "listar_suscripciones_plataforma_paginadas",
+        lambda *args, **kwargs: ([], 0, 1),
     )
     panel = html_lib.unescape(
         cliente_superadmin.get("/plataforma?suscripcion_estado=vencida").text

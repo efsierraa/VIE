@@ -266,14 +266,14 @@ def _filtro_busqueda_org(q_limpio: str, q_norm: str):
         )
     )
     # Búsqueda de administrador únicamente por igualdad exacta vía PiiUsername
-    # (consulta User.username_hash sin descifrar PII).
+    # (consulta User.username_hash sin descifrar PII, normalizada a minúsculas).
     if q_limpio:
         condiciones_org.append(
             exists().where(
                 Conjunto.organization_id == Organization.id,
                 User.conjunto_id == Conjunto.id,
                 User.role == "admin",
-                User.username == q_limpio,
+                User.username == q_limpio.strip().lower(),
             )
         )
     return or_(*condiciones_org)
@@ -356,7 +356,10 @@ def listar_organizaciones_paginadas(
             consulta = consulta.filter(col_pendientes > 0)
 
         total_filtradas = (
-            int(consulta.with_entities(func.count(Organization.id)).scalar() or 0)
+            int(
+                consulta.with_entities(func.count(func.distinct(Organization.id))).scalar()
+                or 0
+            )
             if hay_filtro
             else totales["organizaciones"]
         )

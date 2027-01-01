@@ -2872,9 +2872,7 @@ def _contexto_suscripciones_plataforma(
         )
     )
     suscripciones_truncadas = susc_total_paginas > 1
-    suscripciones_total = (
-        suscripciones_total_real if (filtro is not None or susc_q_limpio) else suscripciones_total_real
-    )
+    suscripciones_total = suscripciones_total_real
     ids = [suscripcion.id for suscripcion in filas]
     pagos_por_suscripcion = (
         dict(

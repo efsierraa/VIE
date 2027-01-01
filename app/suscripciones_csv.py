@@ -23,12 +23,13 @@ import csv
 import hashlib
 import io
 import logging
+import math
 import re
 import secrets
 from urllib.parse import quote, urlparse
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
@@ -41,8 +42,10 @@ from app.models import (
     ROLE_ADMIN,
     Conjunto,
     Organization,
+    PruebaSuscripcion,
     Suscripcion,
     User,
+    normalizar_busqueda_institucional,
 )
 from app.paises import PAIS_DEFECTO, PaisInvalido, validar_codigo_pais
 from app.tenancy import validar_codigo
@@ -919,6 +922,9 @@ ENLACES_POR_PAGINA_MAX = 100
 _LOTE_CSV_STREAM = 200
 
 
+MAX_ENLACES_SIN_PAGINA = 1000
+
+
 def listar_enlaces_organizacion(
     db: Session,
     organization_id: int,
@@ -930,10 +936,6 @@ def listar_enlaces_organizacion(
     por_pagina: int | None = None,
 ) -> dict:
     """Lista enlaces de cobro de una organización sin N+1 (paginable/buscable, #466)."""
-    import math
-    from sqlalchemy import and_, or_
-    from app.models import PruebaSuscripcion, normalizar_busqueda_institucional
-
     org = _organizacion_o_404(db, organization_id)
     ahora = utcnow()
     q_limpio = " ".join((q or "").split())[:120]
@@ -949,6 +951,9 @@ def listar_enlaces_organizacion(
         or 0
     )
 
+    consulta_conteo = db.query(func.count(func.distinct(Conjunto.id))).filter(
+        Conjunto.organization_id == org.id
+    )
     consulta = (
         db.query(Conjunto)
         .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
@@ -956,52 +961,58 @@ def listar_enlaces_organizacion(
     )
     if q_norm:
         tokens = [t for t in q_norm.split(" ") if t][:12]
-        consulta = consulta.filter(
-            and_(
-                *(
-                    or_(
-                        Conjunto.name_norm.like(
-                            f"%{suscripciones._escapar_like_sql(t)}%", escape="\\"
-                        ),
-                        Conjunto.code_norm.like(
-                            f"%{suscripciones._escapar_like_sql(t)}%", escape="\\"
-                        ),
-                    )
-                    for t in tokens
+        cond_q = and_(
+            *(
+                or_(
+                    Conjunto.name_norm.like(
+                        f"%{suscripciones._escapar_like_sql(t)}%", escape="\\"
+                    ),
+                    Conjunto.code_norm.like(
+                        f"%{suscripciones._escapar_like_sql(t)}%", escape="\\"
+                    ),
                 )
+                for t in tokens
             )
         )
+        consulta = consulta.filter(cond_q)
+        consulta_conteo = consulta_conteo.filter(cond_q)
     if estado_limpio:
         consulta = consulta.outerjoin(
             Suscripcion, Suscripcion.conjunto_id == Conjunto.id
         ).outerjoin(
             PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
         )
+        consulta_conteo = consulta_conteo.outerjoin(
+            Suscripcion, Suscripcion.conjunto_id == Conjunto.id
+        ).outerjoin(
+            PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
+        )
         if estado_limpio == "exenta":
             consulta = consulta.filter(Suscripcion.id.is_(None))
+            consulta_conteo = consulta_conteo.filter(Suscripcion.id.is_(None))
         else:
-            consulta = consulta.filter(
+            cond_estado = and_(
                 Suscripcion.id.isnot(None),
                 suscripciones._estado_efectivo_sql(ahora) == estado_limpio,
             )
+            consulta = consulta.filter(cond_estado)
+            consulta_conteo = consulta_conteo.filter(cond_estado)
 
     hay_filtro = bool(q_norm or estado_limpio)
     total_filtrados = (
-        int(consulta.with_entities(func.count(Conjunto.id)).scalar() or 0)
-        if hay_filtro
-        else total_org
+        int(consulta_conteo.scalar() or 0) if hay_filtro else total_org
     )
     consulta = consulta.order_by(Conjunto.name_norm, Conjunto.id)
 
     paginando = pagina is not None or por_pagina is not None
     if paginando:
-        pagina_segura = max(1, int(pagina or 1))
         tamano = max(
             1, min(ENLACES_POR_PAGINA_MAX, int(por_pagina or ENLACES_POR_PAGINA_DEFECTO))
         )
         total_paginas = (
             max(1, math.ceil(total_filtrados / tamano)) if total_filtrados else 1
         )
+        pagina_segura = min(max(1, int(pagina or 1)), total_paginas)
         conjuntos = (
             consulta.offset((pagina_segura - 1) * tamano).limit(tamano + 1).all()
         )
@@ -1009,10 +1020,13 @@ def listar_enlaces_organizacion(
         conjuntos = conjuntos[:tamano]
     else:
         pagina_segura = 1
-        tamano = max(total_filtrados, 1)
-        total_paginas = 1
-        has_more = False
-        conjuntos = consulta.all()
+        tamano = MAX_ENLACES_SIN_PAGINA
+        total_paginas = (
+            max(1, math.ceil(total_filtrados / tamano)) if total_filtrados else 1
+        )
+        conjuntos = consulta.limit(tamano + 1).all()
+        has_more = len(conjuntos) > tamano
+        conjuntos = conjuntos[:tamano]
 
     enlaces = []
     for conjunto in conjuntos:
@@ -1064,9 +1078,15 @@ def iterar_csv_enlaces_organizacion(
     organization_id: int,
     *,
     base_url: str | None = None,
-    usar_sesion_propia: bool = False,
 ):
-    """Generador streaming CSV con BOM y lotes por cursor (sin N+1, #466)."""
+    """Generador streaming CSV con BOM y lotes por cursor (siempre sesión propia, #466).
+
+    Usa `db` únicamente para validar la existencia de la organización antes de
+    responder; cada lote del generador abre y cierra su propia `SessionLocal()`
+    para evitar fugas de conexión dentro de `StreamingResponse`. Captura
+    `ahora` una sola vez al inicio para mantener una instantánea consistente
+    del estado efectivo en todo el archivo.
+    """
     org = _organizacion_o_404(db, organization_id)
     org_id = int(org.id)
     nombre_org = org.name
@@ -1093,17 +1113,19 @@ def iterar_csv_enlaces_organizacion(
 
         ultimo_id = 0
         while True:
-            if usar_sesion_propia:
+            try:
                 with SessionLocal() as sesion_lote:
                     lote = _cargar_lote(sesion_lote, ultimo_id)
                     filas_lote = _formatear_lote_enlaces(
                         lote, nombre_org=nombre_org, base_url=base_url, ahora=ahora
                     )
-            else:
-                lote = _cargar_lote(db, ultimo_id)
-                filas_lote = _formatear_lote_enlaces(
-                    lote, nombre_org=nombre_org, base_url=base_url, ahora=ahora
+            except SQLAlchemyError:
+                log.exception(
+                    "enlaces_csv_stream_error org_id=%s ultimo_id=%s",
+                    org_id,
+                    ultimo_id,
                 )
+                return
             if not lote:
                 break
             ultimo_id = int(lote[-1].id)

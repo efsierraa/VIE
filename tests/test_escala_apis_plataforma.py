@@ -360,3 +360,90 @@ def test_asistente_listar_usuarios_pagina_en_sql(db):
     assert res["ok"] is True
     assert len(res["usuarios"]) <= 5
     assert any("LIMIT" in s and "OFFSET" in s for s in consultas)
+
+
+@pytest.mark.parametrize(
+    "caso,estado,dias_fin,dias_gracia,cancelar_al_final,con_prueba,prueba_dias_fin,prueba_convertida",
+    [
+        ("activa", "activa", 15, 22, False, False, None, False),
+        ("cancelada_al_final", "activa", 15, 22, True, False, None, False),
+        ("gracia", "activa", -2, 5, False, False, None, False),
+        ("vencida", "activa", -10, -3, False, False, None, False),
+        ("cancelada", "cancelada", -10, None, False, False, None, False),
+        ("pendiente", "pendiente", None, None, False, False, None, False),
+        ("prueba", "pendiente", None, None, False, True, 10, False),
+        ("prueba_vencida", "pendiente", None, None, False, True, -2, False),
+        ("prueba_convertida_pendiente", "pendiente", None, None, False, True, -2, True),
+    ],
+)
+def test_estado_efectivo_sql_coincide_con_python(
+    db,
+    caso,
+    estado,
+    dias_fin,
+    dias_gracia,
+    cancelar_al_final,
+    con_prueba,
+    prueba_dias_fin,
+    prueba_convertida,
+):
+    ahora = utcnow()
+    org = Organization(name=f"Org Paridad {caso} {uuid4().hex[:5]}")
+    db.add(org)
+    db.flush()
+    conj = Conjunto(
+        organization_id=org.id,
+        name=f"Conj {caso}",
+        code=f"par{uuid4().hex[:7]}",
+        pais="CO",
+        active=True,
+    )
+    db.add(conj)
+    db.flush()
+    susc = Suscripcion(
+        conjunto_id=conj.id,
+        estado=estado,
+        proveedor="manual",
+        precio_cop=50000,
+        moneda="COP",
+        checkout_token=f"tok-{uuid4().hex}",
+        periodo_inicio=ahora - timedelta(days=30) if dias_fin is not None else None,
+        periodo_fin=ahora + timedelta(days=dias_fin) if dias_fin is not None else None,
+        gracia_hasta=ahora + timedelta(days=dias_gracia) if dias_gracia is not None else None,
+        cancelar_al_final=cancelar_al_final,
+    )
+    db.add(susc)
+    db.flush()
+    prueba = None
+    if con_prueba:
+        prueba = PruebaSuscripcion(
+            suscripcion_id=susc.id,
+            inicio_en=ahora - timedelta(days=20),
+            fin_en=ahora + timedelta(days=prueba_dias_fin),
+            convertida_en=ahora - timedelta(days=1) if prueba_convertida else None,
+            limite_usuarios=25,
+        )
+        db.add(prueba)
+    db.commit()
+    try:
+        db.refresh(susc)
+        esperado = suscripciones.estado_efectivo(susc, ahora)
+        calculado_sql = (
+            db.query(suscripciones._estado_efectivo_sql(ahora))
+            .select_from(Suscripcion)
+            .outerjoin(
+                PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
+            )
+            .filter(Suscripcion.id == susc.id)
+            .scalar()
+        )
+        assert (
+            calculado_sql == esperado
+        ), f"Divergencia en {caso}: sql={calculado_sql} vs py={esperado}"
+    finally:
+        if prueba is not None:
+            db.query(PruebaSuscripcion).filter(PruebaSuscripcion.id == prueba.id).delete()
+        db.query(Suscripcion).filter(Suscripcion.id == susc.id).delete()
+        db.query(Conjunto).filter(Conjunto.id == conj.id).delete()
+        db.query(Organization).filter(Organization.id == org.id).delete()
+        db.commit()

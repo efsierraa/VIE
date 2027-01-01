@@ -2859,48 +2859,56 @@ def _asegurar_columnas_busqueda_catalogo() -> None:
     if postgres and {"organizations", "conjuntos"} <= tablas:
         with advisory_lock_pg(LOCK_DDL_ESQUEMA, motor=engine) as obtenido:
             if not obtenido:
+                _vie_log.info("busqueda_norm_gin_otro_worker_activo")
                 return
-            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
                 desactivar_statement_timeout(conn)
                 try:
-                    conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pg_trgm")
-                except (OperationalError, DBAPIError) as exc:
-                    _vie_log.warning(
-                        "pg_trgm_no_disponible degradando_a_btree=true tipo=%s",
-                        type(exc).__name__,
-                    )
-                    return
-                for idx_nombre, tabla, columna in (
-                    ("ix_organizations_name_norm_trgm", "organizations", "name_norm"),
-                    ("ix_conjuntos_name_norm_trgm", "conjuntos", "name_norm"),
-                    ("ix_conjuntos_code_norm_trgm", "conjuntos", "code_norm"),
-                ):
                     try:
-                        fila = conn.execute(
-                            text(
-                                "SELECT i.indisvalid FROM pg_class c "
-                                "JOIN pg_index i ON i.indexrelid = c.oid "
-                                "JOIN pg_namespace n ON n.oid = c.relnamespace "
-                                "WHERE c.relname = :nombre AND n.nspname = current_schema()"
-                            ),
-                            {"nombre": idx_nombre},
-                        ).first()
-                        if fila is not None:
-                            if bool(fila[0]):
-                                continue
-                            conn.exec_driver_sql(
-                                f'DROP INDEX CONCURRENTLY IF EXISTS "{idx_nombre}"'
-                            )
-                        conn.exec_driver_sql(
-                            f'CREATE INDEX CONCURRENTLY IF NOT EXISTS "{idx_nombre}" '
-                            f'ON "{tabla}" USING gin ("{columna}" gin_trgm_ops)'
-                        )
+                        conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pg_trgm")
                     except (OperationalError, DBAPIError) as exc:
                         _vie_log.warning(
-                            "pg_trgm_indice_omitido indice=%s tipo=%s",
-                            idx_nombre,
+                            "pg_trgm_no_disponible degradando_a_btree=true tipo=%s",
                             type(exc).__name__,
                         )
+                        return
+                    esquema = (
+                        conn.execute(text("SELECT current_schema()")).scalar() or "public"
+                    )
+                    esquema_sql = str(esquema).replace('"', '""')
+                    for idx_nombre, tabla, columna in (
+                        ("ix_organizations_name_norm_trgm", "organizations", "name_norm"),
+                        ("ix_conjuntos_name_norm_trgm", "conjuntos", "name_norm"),
+                        ("ix_conjuntos_code_norm_trgm", "conjuntos", "code_norm"),
+                    ):
+                        try:
+                            fila = conn.execute(
+                                text(
+                                    "SELECT i.indisvalid FROM pg_class c "
+                                    "JOIN pg_index i ON i.indexrelid = c.oid "
+                                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                                    "WHERE c.relname = :nombre AND n.nspname = :esquema"
+                                ),
+                                {"nombre": idx_nombre, "esquema": esquema},
+                            ).first()
+                            if fila is not None:
+                                if bool(fila[0]):
+                                    continue
+                                conn.exec_driver_sql(
+                                    f'DROP INDEX CONCURRENTLY IF EXISTS "{esquema_sql}"."{idx_nombre}"'
+                                )
+                            conn.exec_driver_sql(
+                                f'CREATE INDEX CONCURRENTLY IF NOT EXISTS "{idx_nombre}" '
+                                f'ON "{esquema_sql}"."{tabla}" USING gin ("{columna}" gin_trgm_ops)'
+                            )
+                        except (OperationalError, DBAPIError) as exc:
+                            _vie_log.warning(
+                                "pg_trgm_indice_omitido indice=%s tipo=%s",
+                                idx_nombre,
+                                type(exc).__name__,
+                            )
+                finally:
+                    restaurar_statement_timeout(conn)
 
 
 def _asegurar_suscripciones_datos_purgados_en() -> None:

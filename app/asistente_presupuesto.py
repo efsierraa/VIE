@@ -1984,7 +1984,7 @@ def _clausula_busqueda_usuarios_sql(
     buscar: str | None, parametros: dict[str, Any]
 ) -> str:
     """Filtro SQL sin descifrar PII: HMAC exacto + LIKE en rol y conjunto (#466)."""
-    bruto = (buscar or "").strip()
+    bruto = " ".join((buscar or "").split())
     termino = _normalizar_texto_busqueda(bruto)
     if not termino:
         return ""
@@ -2004,7 +2004,8 @@ def _clausula_busqueda_usuarios_sql(
         ("h_nom", "nombre", "d.nombres_hash"),
         ("h_ape", "apellidos", "d.apellidos_hash"),
     ):
-        candidatos = pii.hmac_candidatos(campo, bruto)
+        valor_hash = bruto.lower() if campo == "username" else bruto
+        candidatos = pii.hmac_candidatos(campo, valor_hash)
         if candidatos:
             placeholders = []
             for idx, valor in enumerate(candidatos):

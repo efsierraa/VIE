@@ -625,6 +625,11 @@ def _escapar_like_sql(texto: str) -> str:
 
 
 def _condicion_busqueda_catalogo_sql(q: str | None):
+    """Condición SQL por tokens normalizados sobre Conjunto y Organization.
+
+    Requiere que la consulta llamadora incluya `Conjunto` y `Organization` en el
+    FROM/JOIN (p. ej. `join(Conjunto).join(Organization)`).
+    """
     q_norm = normalizar_busqueda_institucional(q)
     if not q_norm:
         return None
@@ -1009,6 +1014,7 @@ def resumen_organizacion(
             "hay_siguiente": False,
             "q": "",
             "estado": "",
+            "hay_filtro": False,
             "max_conjuntos": maximo,
             "puede_agregar": False,
             "disponibles": 0,
@@ -1030,6 +1036,9 @@ def resumen_organizacion(
         or 0
     )
 
+    consulta_conteo = db.query(func.count(func.distinct(Conjunto.id))).filter(
+        Conjunto.organization_id == conjunto.organization_id
+    )
     consulta = (
         db.query(Conjunto)
         .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
@@ -1037,40 +1046,46 @@ def resumen_organizacion(
     )
     if q_norm:
         tokens = [t for t in q_norm.split(" ") if t][:12]
-        consulta = consulta.filter(
-            and_(
-                *(
-                    or_(
-                        Conjunto.name_norm.like(
-                            f"%{_escapar_like_sql(t)}%", escape="\\"
-                        ),
-                        Conjunto.code_norm.like(
-                            f"%{_escapar_like_sql(t)}%", escape="\\"
-                        ),
-                    )
-                    for t in tokens
+        cond_q = and_(
+            *(
+                or_(
+                    Conjunto.name_norm.like(
+                        f"%{_escapar_like_sql(t)}%", escape="\\"
+                    ),
+                    Conjunto.code_norm.like(
+                        f"%{_escapar_like_sql(t)}%", escape="\\"
+                    ),
                 )
+                for t in tokens
             )
         )
+        consulta = consulta.filter(cond_q)
+        consulta_conteo = consulta_conteo.filter(cond_q)
     if estado_limpio:
         consulta = consulta.outerjoin(
             Suscripcion, Suscripcion.conjunto_id == Conjunto.id
         ).outerjoin(
             PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
         )
+        consulta_conteo = consulta_conteo.outerjoin(
+            Suscripcion, Suscripcion.conjunto_id == Conjunto.id
+        ).outerjoin(
+            PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
+        )
         if estado_limpio == "exenta":
             consulta = consulta.filter(Suscripcion.id.is_(None))
+            consulta_conteo = consulta_conteo.filter(Suscripcion.id.is_(None))
         else:
-            consulta = consulta.filter(
+            cond_estado = and_(
                 Suscripcion.id.isnot(None),
                 _estado_efectivo_sql(momento) == estado_limpio,
             )
+            consulta = consulta.filter(cond_estado)
+            consulta_conteo = consulta_conteo.filter(cond_estado)
 
     hay_filtro = bool(q_norm or estado_limpio)
     total_filtrados = (
-        int(consulta.with_entities(func.count(Conjunto.id)).scalar() or 0)
-        if hay_filtro
-        else total
+        int(consulta_conteo.scalar() or 0) if hay_filtro else total
     )
     consulta = consulta.order_by(Conjunto.name_norm, Conjunto.id)
     if por_pagina is not None:
