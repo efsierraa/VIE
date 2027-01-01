@@ -150,7 +150,7 @@
   <p class="hint">{{ t('residente.sin_visitas') }}</p>
   {% endif %}
   </div>
-  {{ paginador_bloque(pager_v, t('residente.paginacion_visitas_aria'), mostrar_total=true) }}
+  {% if pager_v.total_items %}{{ paginador_bloque(pager_v, t('residente.paginacion_visitas_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <h2 id="mis-paquetes-titulo">{{ t('residente.mis_paquetes') }}</h2>
@@ -184,7 +184,7 @@
   {% else %}
   <p class="hint">{{ t('residente.sin_paquetes') }}</p>
   {% endif %}
-  {{ paginador_bloque(pager_p, t('residente.paginacion_paquetes_aria'), mostrar_total=true) }}
+  {% if pager_p.total_items %}{{ paginador_bloque(pager_p, t('residente.paginacion_paquetes_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 {% endblock %}

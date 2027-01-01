@@ -74,7 +74,7 @@
   <p class="hint">{{ t('guarda.sin_visitas_activas') }}{% if f_q_activas %} {{ t('guarda.sin_coincidencias', texto=f_q_activas) }}{% endif %}</p>
   {% endif %}
   </div>
-  {{ paginador_bloque(pager_a, t('guarda.paginacion_activas_aria'), mostrar_total=true) }}
+  {% if pager_a.total_items %}{{ paginador_bloque(pager_a, t('guarda.paginacion_activas_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <details class="card">
@@ -134,7 +134,7 @@
   <p class="hint">{{ t('guarda.sin_ingresos_hoy') }}</p>
   {% endif %}
   </div>
-  {{ paginador_bloque(pager_h, t('guarda.paginacion_ingresos_aria'), mostrar_total=true) }}
+  {% if pager_h.total_items %}{{ paginador_bloque(pager_h, t('guarda.paginacion_ingresos_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <section id="edit-visita-card" class="card hidden">

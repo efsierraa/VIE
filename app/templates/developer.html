@@ -175,7 +175,7 @@
       </tbody>
     </table>
   </div>
-  {{ paginador_bloque(pager_capturas, t('developer.paginacion_aria'), mostrar_total=true) }}
+  {% if pager_capturas.total_items %}{{ paginador_bloque(pager_capturas, t('developer.paginacion_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <p id="estado-restauracion" hidden

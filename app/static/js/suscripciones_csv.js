@@ -471,12 +471,15 @@
     botonIr = null,
   ) {
     if (!contenedor) return;
+    const totalSeguro = Math.max(1, Number(totalPaginas) || 1);
     if (campoSalto) {
-      campoSalto.max = String(totalPaginas);
-      campoSalto.value = String(pagina);
+      campoSalto.max = String(totalSeguro);
+      campoSalto.value = String(Math.min(Math.max(1, pagina), totalSeguro));
     }
-    if (botonIr) botonIr.disabled = totalPaginas <= 1;
-    if (totalPaginas <= 1) {
+    if (botonIr) botonIr.disabled = totalSeguro <= 1;
+    const bloqueSalto = contenedor.querySelector(".paginador-salto");
+    if (bloqueSalto) bloqueSalto.hidden = totalSeguro <= 2;
+    if (totalSeguro <= 1) {
       contenedor.hidden = true;
       return;
     }
@@ -484,11 +487,11 @@
     if (textoNodo) {
       textoNodo.textContent = texto("comun.pagina_de", {
         pagina,
-        total: totalPaginas,
+        total: totalSeguro,
       });
     }
     if (btnAnt) btnAnt.disabled = pagina <= 1;
-    if (btnSig) btnSig.disabled = pagina >= totalPaginas;
+    if (btnSig) btnSig.disabled = pagina >= totalSeguro;
   }
 
   function conectarSaltoLocal(
@@ -496,7 +499,7 @@
     boton,
     obtenerPaginas,
     ir,
-    { tope = true, obtenerPagina = null } = {},
+    obtenerPagina = null,
   ) {
     if (!campo || !boton) return;
     const intentar = () => {
@@ -508,8 +511,7 @@
         return;
       }
       const paginas = Math.max(1, Number(obtenerPaginas()) || 1);
-      const valor = tope ? Math.min(bruto, paginas) : bruto;
-      if (!tope) campo.removeAttribute("max");
+      const valor = Math.min(bruto, paginas);
       campo.value = String(valor);
       ir(valor);
     };
@@ -903,7 +905,7 @@
       previewPagina = pagina;
       pintarPaginaPreview();
     },
-    { obtenerPagina: () => previewPagina },
+    () => previewPagina,
   );
   conectarSaltoLocal(
     resultadoSalto,
@@ -914,7 +916,7 @@
       resultadoPagina = pagina;
       pintarPaginaResultado();
     },
-    { obtenerPagina: () => resultadoPagina },
+    () => resultadoPagina,
   );
 
   if (form && selectOrg && inputFile && btnPreview && btnConfirm) {
@@ -1258,7 +1260,7 @@
         pagina,
       });
     },
-    { tope: false, obtenerPagina: () => enlacesPagina },
+    () => enlacesPagina,
   );
 
   document.addEventListener("click", async (evento) => {

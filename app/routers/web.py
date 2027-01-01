@@ -4888,6 +4888,7 @@ def piscina_page(
                 {"q": q},
                 "pagina_a",
                 total_paginas=a_pags,
+                total_items=a_total,
                 ancla="piscina-ahora",
             ),
             "pager_h": pager(
@@ -5234,8 +5235,10 @@ def admin_asistente_page(
             )
     try:
         if usuarios is not None:
-            paginas_u = _total_paginas(
-                usuarios.get("total", 0), max(1, usuarios.get("por_pagina", 15))
+            por_pagina_u = max(1, usuarios.get("por_pagina", 15))
+            paginas_u = min(
+                _total_paginas(usuarios.get("total", 0), por_pagina_u),
+                asistente_presupuesto.MAX_PAGINA,
             )
             if usuarios.get("pagina", 1) > paginas_u:
                 usuarios = asistente_presupuesto.listar_usuarios(
@@ -5243,13 +5246,15 @@ def admin_asistente_page(
                     desde=periodo["desde"],
                     hasta=periodo["hasta"],
                     pagina=paginas_u,
-                    por_pagina=15,
+                    por_pagina=por_pagina_u,
                     conjunto_id=cid,
                     clave_origen="propia",
                 )
         if eventos is not None:
-            paginas_e = _total_paginas(
-                eventos.get("total", 0), max(1, eventos.get("por_pagina", 20))
+            por_pagina_e = max(1, eventos.get("por_pagina", 20))
+            paginas_e = min(
+                _total_paginas(eventos.get("total", 0), por_pagina_e),
+                asistente_presupuesto.MAX_PAGINA,
             )
             if eventos.get("pagina", 1) > paginas_e:
                 eventos = asistente_presupuesto.listar_eventos(
@@ -5257,7 +5262,7 @@ def admin_asistente_page(
                     desde=periodo["desde"],
                     hasta=periodo["hasta"],
                     pagina=paginas_e,
-                    por_pagina=20,
+                    por_pagina=por_pagina_e,
                     conjunto_id=cid,
                     clave_origen="propia",
                 )
@@ -5290,7 +5295,7 @@ def admin_asistente_page(
         pagina = usuarios.get("pagina", 1)
         total_paginas = _total_paginas(total, por_pagina)
         filtros_u = dict(filtros_asistente)
-        if eventos is not None:
+        if eventos is not None and eventos.get("pagina", 1) > 1:
             filtros_u["pagina_e"] = eventos.get("pagina")
         pager_usuarios = pager(
             pagina,
@@ -5309,7 +5314,7 @@ def admin_asistente_page(
         pagina = eventos.get("pagina", 1)
         total_paginas = _total_paginas(total, por_pagina)
         filtros_e = dict(filtros_asistente)
-        if usuarios is not None:
+        if usuarios is not None and usuarios.get("pagina", 1) > 1:
             filtros_e["pagina_u"] = usuarios.get("pagina")
         pager_eventos = pager(
             pagina,
@@ -5820,6 +5825,7 @@ def admin_cuentas_page(
                 {"q": q, "rol": rol, "estado": estado},
                 "pagina",
                 total_paginas=u_pags,
+                total_items=total,
                 ancla="cuentas",
             ),
             "tabs": _nav_con_disputas(db, user, "cuentas"),

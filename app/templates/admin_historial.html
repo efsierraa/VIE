@@ -108,7 +108,7 @@
   <p class="hint">{{ t('historial.sin_ingresos') }}</p>
   {% endif %}
   </div>
-  {{ paginador_bloque(pager_ingresos, t('historial.paginacion_ingresos_aria'), mostrar_total=true) }}
+  {% if pager_ingresos.total_items %}{{ paginador_bloque(pager_ingresos, t('historial.paginacion_ingresos_aria'), mostrar_total=true) }}{% endif %}
 </section>
 {% endif %}
 
@@ -144,7 +144,7 @@
   {% if paquetes_hist %}
   <p class="hint">{{ t('historial.asignar_ayuda')|html_catalogo }}</p>
   {% endif %}
-  {{ paginador_bloque(pager_paquetes, t('historial.paginacion_paquetes_aria'), mostrar_total=true) }}
+  {% if pager_paquetes.total_items %}{{ paginador_bloque(pager_paquetes, t('historial.paginacion_paquetes_aria'), mostrar_total=true) }}{% endif %}
 </section>
 {% endif %}
 
@@ -174,7 +174,7 @@
   <p class="hint">{{ t('historial.sin_piscina') }}</p>
   {% endif %}
   </div>
-  {{ paginador_bloque(pager_piscina, t('historial.paginacion_piscina_aria'), mostrar_total=true) }}
+  {% if pager_piscina.total_items %}{{ paginador_bloque(pager_piscina, t('historial.paginacion_piscina_aria'), mostrar_total=true) }}{% endif %}
 </section>
 {% endif %}
 
@@ -196,7 +196,7 @@
     </tbody>
   </table>
   </div>
-  {{ paginador_bloque(pager_ed, t('historial.paginacion_ediciones_aria'), mostrar_total=true) }}
+  {% if pager_ed.total_items %}{{ paginador_bloque(pager_ed, t('historial.paginacion_ediciones_aria'), mostrar_total=true) }}{% endif %}
   {% else %}
   <p class="hint">{{ t('historial.no_editados') }}</p>
   {% endif %}

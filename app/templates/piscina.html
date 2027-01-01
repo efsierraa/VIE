@@ -51,7 +51,7 @@
   {% else %}
   <p class="hint">{% if f_q %}{{ t('piscina.sin_coincidencias', texto=f_q) }} <a href="/piscina">{{ t('piscina.limpiar_busqueda') }}</a>{% else %}{{ t('piscina.vacia') }}{% endif %}</p>
   {% endif %}
-  {{ paginador_bloque(pager_a, t('piscina.paginacion_abiertos_aria')) }}
+  {% if pager_a.total_items %}{{ paginador_bloque(pager_a, t('piscina.paginacion_abiertos_aria')) }}{% endif %}
 </section>
 
 <section class="card" id="registrar-ingreso">
@@ -135,7 +135,7 @@
   {% else %}
   <p class="hint">{{ t('piscina.sin_ingresos_hoy') }}</p>
   {% endif %}
-  {{ paginador_bloque(pager_h, t('piscina.paginacion_hoy_aria'), mostrar_total=true) }}
+  {% if pager_h.total_items %}{{ paginador_bloque(pager_h, t('piscina.paginacion_hoy_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <dialog id="dialogo-salida" class="dialogo-entrega" closedby="closerequest" aria-labelledby="salida-titulo" aria-describedby="salida-texto">

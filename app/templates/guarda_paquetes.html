@@ -123,7 +123,7 @@
   {% if pendientes %}
   <p class="hint">{{ t('paquetes.ayuda_pendientes') }}</p>
   {% endif %}
-  {{ paginador_bloque(pager_p, t('paquetes.paginacion_pendientes_aria'), mostrar_total=true) }}
+  {% if pager_p.total_items %}{{ paginador_bloque(pager_p, t('paquetes.paginacion_pendientes_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <section class="card">
@@ -228,7 +228,7 @@
     </tbody>
   </table>
   </div>
-  {{ paginador_bloque(pager_d, t('paquetes.paginacion_disputas_aria'), mostrar_total=true) }}
+  {% if pager_d.total_items %}{{ paginador_bloque(pager_d, t('paquetes.paginacion_disputas_aria'), mostrar_total=true) }}{% endif %}
   {% else %}
   <p class="hint">{{ t('paquetes.sin_disputas') }}</p>
   {% endif %}
@@ -249,7 +249,7 @@
   {% else %}
   <p class="hint">{% if q %}{{ t('paquetes.sin_entregados_guia') }}{% else %}{{ t('paquetes.sin_entregados') }}{% endif %}</p>
   {% endif %}
-  {{ paginador_bloque(pager_e, t('paquetes.paginacion_entregados_aria'), mostrar_total=true) }}
+  {% if pager_e.total_items %}{{ paginador_bloque(pager_e, t('paquetes.paginacion_entregados_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <section id="edit-paquete-card" class="card hidden">

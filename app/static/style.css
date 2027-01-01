@@ -1133,7 +1133,28 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   color: var(--gris-texto);
 }
 /* El salto a página lleva a la sección con ancla; deja aire sobre el título. */
-:where(h2[id], section[id]) {
+#historial-ingresos-titulo,
+#historial-paquetes-titulo,
+#historial-piscina-titulo,
+#historial-ediciones-titulo,
+#guarda-ingresos-titulo,
+#guarda-activas-titulo,
+#mis-visitas-titulo,
+#mis-paquetes-titulo,
+#disputas-abiertas,
+#disputas-lista,
+#pendientes,
+#entregados-hoy,
+#piscina-ahora,
+#piscina-hoy,
+#uso-usuarios,
+#eventos,
+#cuentas,
+#capturas,
+#plan-organizacion,
+#suscripciones-tabla,
+#pagos-manuales-historial-pagos,
+#pagos-manuales-historial-solicitudes {
   scroll-margin-top: 1rem;
 }
 .paginador-salto {
