@@ -11,8 +11,8 @@ Antes de `org_admin` (#467), administrar 100 o 500 conjuntos dentro de la misma 
 
 ## Modelo de datos e identidad
 
-- `Organization.code` (`VARCHAR(64)`, único sin distinguir mayúsculas): código de acceso exclusivo de la organización con formato `org-<slug>-<id>` (generado al crear la organización y completado en arranque para organizaciones existentes). Ningún conjunto puede usar el mismo código que una organización.
-- `User.organization_id` (`INTEGER`, FK a `organizations.id` con `ON DELETE CASCADE`): solo se asigna cuando `User.role == "org_admin"`. Para `org_admin`, `User.conjunto_id` permanece siempre `NULL`.
+- `Organization.code` (`VARCHAR(40)`, único sin distinguir mayúsculas): código de acceso exclusivo de la organización con formato `org-<slug>-<id>` (generado con desempate anti-colisión mediante `generar_codigo_organizacion_unico` al crear la organización y completado en arranque para organizaciones existentes). Ningún conjunto ni importación CSV puede usar el mismo código que una organización.
+- `User.organization_id` (`INTEGER`, FK a `organizations.id`): solo se asigna cuando `User.role == "org_admin"`. Para `org_admin`, `User.conjunto_id` permanece siempre `NULL`. La limpieza de cuentas `org_admin` al purgar una prueba vencida (`app/pruebas_gratuitas.py`) o al cumplirse la retención de 6 meses sobre el 100 % de los conjuntos de la organización (`app/retencion_suscripciones.py`) se ejecuta explícitamente en aplicación para garantizar el mismo comportamiento en PostgreSQL y SQLite.
 - Índices únicos parciales separados:
   - `uq_users_superadmin_username_hash`: `username_hash` único para `superadmin` (`conjunto_id IS NULL AND organization_id IS NULL`).
   - `uq_users_org_admin_username_hash`: `(organization_id, username_hash)` único para `org_admin` (`organization_id IS NOT NULL AND conjunto_id IS NULL`).
@@ -46,7 +46,7 @@ sequenceDiagram
 
 1. **Nunca mutar `User.conjunto_id`:** el conjunto activo del `org_admin` vive únicamente en los atributos en memoria `_conjunto_activo_id` y `_conjunto_activo`, accesibles mediante `app.tenancy.conjunto_activo(user)`, `conjunto_activo_id(user)` y `exigir_conjunto(user)`. `User.conjunto_id` en la base de datos permanece `NULL` en todo momento.
 2. **Validación en cada petición:** `current_user_or_none` firma el `cid` dentro de la cookie de sesión y valida en la base de datos que ese conjunto siga perteneciendo a `user.organization_id` y esté `active=True`.
-3. **Protección multi-pestaña (`409 Conflict`):** `app/static/js/org_switcher.js` intercepta las peticiones `POST`, `PUT`, `PATCH` y `DELETE` del mismo origen y adjunta la cabecera `X-Vie-Conjunto-Id` con el conjunto cargado al abrir la pestaña. Si otra pestaña cambió de conjunto activo, el servidor rechaza la mutación con `409 Conflict` y `X-Vie-Error: conjunto_cambiado`, y la interfaz muestra un aviso con botón de recarga para impedir escribir en el edificio equivocado.
+3. **Protección multi-pestaña (`409 Conflict` y formularios POST):** `app/static/js/org_switcher.js` intercepta las peticiones `POST`, `PUT`, `PATCH` y `DELETE` del mismo origen y adjunta la cabecera `X-Vie-Conjunto-Id` con el conjunto cargado al abrir la pestaña. Si otra pestaña cambió de conjunto activo, el servidor rechaza la mutación con `409 Conflict` y `X-Vie-Error: conjunto_cambiado`, y la interfaz muestra un aviso con botón de recarga para impedir escribir en el edificio equivocado. En `/suscripcion`, los formularios POST nativos (`/suscripcion/pagar`, `/suscripcion/cancelar`, `/suscripcion/manual` y `/suscripcion/organizacion/conjuntos`) envían además `conjunto_id_esperado` para rechazar cualquier acción lanzada desde una pestaña desactualizada.
 4. **Sesión única preservada:** `POST /org/cambiar-conjunto` valida CSRF (`Origin`/`Referer`) y re-firma la cookie conservando el mismo `sid`, sin revocar la sesión actual ni romper el límite de sesión única.
 5. **Auditoría en el conjunto activo:** toda operación administrativa del `org_admin` registra `EditLog` y eventos con el `conjunto_id` activo devuelto por `exigir_conjunto(user)`.
 
@@ -68,6 +68,10 @@ Solo la superadministración (`/plataforma/organizaciones/{id}`) puede crear, re
 
 La cuenta nace pendiente con invitación de un solo uso (`/invitacion/<token>`) válida por 72 horas. Al activar su contraseña, el usuario inicia sesión con el código de su organización (`org.code`) y activa su 2FA obligatorio con etiqueta `<usuario>@<org.code>`.
 
-## Selector accesible en la cabecera
+## Selector accesible en la cabecera y pantallas de gestión
 
 En `app/templates/base.html`, los usuarios `org_admin` ven un botón compacto con el conjunto activo que abre un diálogo nativo `<dialog id="dialogo-cambiar-conjunto" closedby="closerequest">` con búsqueda remota (`GET /api/org/conjuntos/buscar`, tope 20 resultados + indicador `has_more`), teclado completo (`ArrowDown`, `ArrowUp`, `Enter`, `Escape`) y controles táctiles de al menos 44 px en móvil.
+
+- En `/cuenta`, el `org_admin` ve su organización, su código de acceso `org.code` con botón accesible para copiar (`command="--copy"` con respaldo de clic), su conjunto activo (o el aviso de 0 conjuntos activos), su formulario de contacto, el formato de códigos aclarando que aplica solo al conjunto activo y el enlace a `/admin/soporte`.
+- En `/suscripcion`, el `org_admin` ve su código `org.code` copiable, puede saltar a cualquier otro conjunto activo de su organización con **Operar este conjunto** (`POST /org/cambiar-conjunto`), y al agregar conjuntos adicionales no se crean cuentas `admin` locales duplicadas (`Suscripcion.admin_id = None`).
+- Al importar conjuntos por CSV desde `/plataforma`, `_correo_admin_organizacion` usa el correo de `org_admin` como respaldo cuando la organización no tiene cuentas `admin` locales.

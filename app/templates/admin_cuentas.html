@@ -78,9 +78,9 @@
       {% if f_q or f_rol or f_estado %}<a class="button secundario" href="/admin/cuentas">{{ t('comun.limpiar') }}</a>{% endif %}
     </div>
   </form>
-  {% set conjunto_codigo = user.conjunto.code if user.conjunto else t('cuentas.sin_conjunto_codigo') %}
+  {% set conjunto_codigo = conj_actual.code if conj_actual else t('cuentas.sin_conjunto_codigo') %}
   {% set cuentas_texto = t('cuentas.cuenta_singular') if total == 1 else t('cuentas.cuenta_plural') %}
-  {% set pais_guardado = (' · ' ~ t('pais.codigo_guardado', codigo=(user.conjunto.pais|e))) if (user.conjunto and user.conjunto.pais and (user.conjunto.pais|string|trim|upper) != (perfil.codigo|string|trim|upper)) else '' %}
+  {% set pais_guardado = (' · ' ~ t('pais.codigo_guardado', codigo=(conj_actual.pais|e))) if (conj_actual and conj_actual.pais and (conj_actual.pais|string|trim|upper) != (perfil.codigo|string|trim|upper)) else '' %}
   {% set destino_ayuda = t('cuentas.resumen_destino_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) if cfg.usa_torre else t('cuentas.resumen_destino_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower)) %}
   <p class="hint">{{ t('cuentas.resumen_conjunto_ubicacion', codigo=(conjunto_codigo|e), total=total, cuentas=(cuentas_texto|e), filtrado=((t('cuentas.filtrado')|e) if (f_q or f_rol or f_estado) else ''), pais=(perfil.nombre|e), pais_guardado=pais_guardado, pagina=pager_u.pagina, destino=(destino_ayuda|e))|html_catalogo }}</p>
   <div class="table-wrap">

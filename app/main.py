@@ -2519,8 +2519,28 @@ def _agregar_soporte_org_admin() -> None:
             filas = conn.exec_driver_sql(
                 "SELECT id, name FROM organizations WHERE code IS NULL OR code = ''"
             ).all()
+            codigos_usados = {
+                str(r[0]).strip().lower()
+                for r in conn.exec_driver_sql(
+                    "SELECT code FROM organizations WHERE code IS NOT NULL AND code <> ''"
+                ).all()
+                if r[0]
+            }
+            if "conjuntos" in tablas:
+                codigos_usados.update(
+                    str(r[0]).strip().lower()
+                    for r in conn.exec_driver_sql(
+                        "SELECT code FROM conjuntos WHERE code IS NOT NULL AND code <> ''"
+                    ).all()
+                    if r[0]
+                )
+            from app.tenancy import desempatar_codigo_organizacion
+
             for org_id, org_name in filas:
-                codigo = generar_codigo_organizacion(org_name or "", int(org_id))
+                codigo = desempatar_codigo_organizacion(
+                    org_name or "", int(org_id), codigos_usados
+                )
+                codigos_usados.add(codigo)
                 conn.execute(
                     text("UPDATE organizations SET code = :code WHERE id = :id"),
                     {"code": codigo, "id": int(org_id)},

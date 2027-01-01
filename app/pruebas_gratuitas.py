@@ -1418,6 +1418,8 @@ def _purgar_una_prueba(
         ids_finales,
     )
     db.expire_all()
+    from app.retencion_suscripciones import purgar_org_admins_organizacion
+
     for organizacion_id in organizaciones_afectadas:
         if (
             db.query(Conjunto.id)
@@ -1426,6 +1428,13 @@ def _purgar_una_prueba(
             is not None
         ):
             continue
+        extra_oa, archivos_oa = purgar_org_admins_organizacion(
+            db, organizacion_id, eliminar_contenido=True
+        )
+        for clave, valor in extra_oa.items():
+            if clave in conteo:
+                conteo[clave] += valor
+        archivos.extend(archivos_oa)
         claves_org_logo = [
             f[0]
             for f in db.query(MarcaLogo.storage_key)

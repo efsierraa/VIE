@@ -1871,3 +1871,126 @@ if (selectorIdioma) {
       siguiente.value = location.pathname + location.search + location.hash;
   });
 }
+
+// Botón accesible de copia (Invoker Commands `--copy` con respaldo de clic).
+(() => {
+  const estadoCopiaPorBoton = new WeakMap();
+  // Alterna con `\u00A0` cuando el texto anunciado se repite en la página para
+  // forzar que lectores como VoiceOver vuelvan a leer el live region.
+  let ultimoMensajeCopia = "";
+
+  function copiaRespaldo(texto) {
+    if (typeof document.execCommand !== "function") return false;
+    const focoPrevio = document.activeElement;
+    const campo = Object.assign(document.createElement("textarea"), {
+      value: texto,
+    });
+    campo.setAttribute("readonly", "");
+    campo.style.cssText =
+      "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
+    document.body.append(campo);
+    campo.select();
+    try {
+      return Boolean(document.execCommand("copy"));
+    } catch {
+      return false;
+    } finally {
+      campo.remove();
+      if (focoPrevio && typeof focoPrevio.focus === "function") {
+        focoPrevio.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function resolverEstadoCopia(boton) {
+    const hermano = boton.nextElementSibling;
+    if (hermano instanceof Element && hermano.matches(".copiar-estado")) {
+      return hermano;
+    }
+    const contenedor = boton.closest(".copiar-control");
+    return contenedor ? contenedor.querySelector(".copiar-estado") : null;
+  }
+
+  function anunciarCopia(boton, ok) {
+    const estado = resolverEstadoCopia(boton);
+    const previo = estadoCopiaPorBoton.get(boton);
+    if (previo) {
+      clearTimeout(previo.timer);
+      if (previo.raf) cancelAnimationFrame(previo.raf);
+    }
+    boton.removeAttribute("data-copied");
+    boton.removeAttribute("data-failed");
+    let mensaje = window.tSeguro(ok ? "comun.copiado" : "comun.copiar_error");
+    if (mensaje === ultimoMensajeCopia) {
+      mensaje += "\u00A0";
+    }
+    ultimoMensajeCopia = mensaje;
+    if (estado) estado.textContent = "";
+    boton.setAttribute(ok ? "data-copied" : "data-failed", "");
+    let raf = 0;
+    if (estado) {
+      raf = requestAnimationFrame(() => {
+        estado.textContent = mensaje;
+      });
+    }
+    const timer = setTimeout(() => {
+      boton.removeAttribute("data-copied");
+      boton.removeAttribute("data-failed");
+      if (estado) estado.textContent = "";
+      estadoCopiaPorBoton.delete(boton);
+    }, 2200);
+    estadoCopiaPorBoton.set(boton, { timer, raf });
+  }
+
+  async function ejecutarCopia(boton, destino) {
+    if (!(boton instanceof Element) || !(destino instanceof Element)) return;
+    const texto = destino.matches("input, textarea")
+      ? String(destino.value || "").trim()
+      : String(destino.innerText || destino.textContent || "").trim();
+    if (!texto) return;
+    // Detecta Clipboard API antes de cualquier await; si falla (p. ej.
+    // contexto sin TLS o permiso denegado), intenta respaldo `execCommand`.
+    if (
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === "function"
+    ) {
+      try {
+        await navigator.clipboard.writeText(texto);
+        anunciarCopia(boton, true);
+      } catch {
+        anunciarCopia(boton, copiaRespaldo(texto));
+      }
+      return;
+    }
+    anunciarCopia(boton, copiaRespaldo(texto));
+  }
+
+  if (
+    typeof HTMLButtonElement === "function" &&
+    Object.hasOwn(HTMLButtonElement.prototype, "commandForElement")
+  ) {
+    document.addEventListener(
+      "command",
+      (evento) => {
+        if (
+          evento.command === "--copy" &&
+          evento.source instanceof Element &&
+          evento.target instanceof Element
+        ) {
+          void ejecutarCopia(evento.source, evento.target);
+        }
+      },
+      true,
+    );
+  } else {
+    document.addEventListener("click", (evento) => {
+      if (evento.defaultPrevented || !(evento.target instanceof Element))
+        return;
+      const boton = evento.target.closest('button[command^="--copy"]');
+      if (!boton) return;
+      const idDestino = boton.getAttribute("commandfor");
+      const destino = idDestino ? document.getElementById(idDestino) : null;
+      if (destino) void ejecutarCopia(boton, destino);
+    });
+  }
+})();

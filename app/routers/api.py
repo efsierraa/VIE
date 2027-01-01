@@ -199,6 +199,7 @@ from app.tenancy import (
     conjunto_por_codigo,
     es_admin_conjunto,
     exigir_conjunto,
+    generar_codigo_organizacion_unico,
     objeto_conjunto,
     organizacion_por_codigo,
     usuario_conjunto,
@@ -692,8 +693,8 @@ def _exigir_contacto_visita(
 
 def _puede_ver_email_visita(visit: Visit, user: User) -> bool:
     """Matriz única de lectura del correo del visitante."""
-    if user.role == "admin":
-        return True
+    if es_admin_conjunto(user):
+        return visit.conjunto_id == conjunto_activo_id(user)
     if user.role == "residente":
         return visit.resident_id == user.id
     if user.role == "guarda":
@@ -718,8 +719,8 @@ def _puede_ver_email_paquete(pkg: Package, user: User) -> bool:
     """
     if not pkg.tercero:
         return False
-    if user.role == "admin":
-        return True
+    if es_admin_conjunto(user):
+        return pkg.conjunto_id == conjunto_activo_id(user)
     if user.role != "guarda":
         return False
     registrador = (
@@ -1441,10 +1442,11 @@ def _abierta_adulto(db: Session, resident_id: int, conjunto_id: int):
 
 def _fila_adulto(db: Session, residente: User, guard: User) -> PoolAccess:
     """Reutiliza la entrada abierta del adulto o la crea (una sola acción, sin duplicados)."""
-    fila = _abierta_adulto(db, residente.id, guard.conjunto_id)
+    cid = exigir_conjunto(guard)
+    fila = _abierta_adulto(db, residente.id, cid)
     if fila is None:
         fila = PoolAccess(
-            conjunto_id=guard.conjunto_id,
+            conjunto_id=cid,
             persona_tipo="adulto",
             resident_id=residente.id,
             tower=normalizar_ubicacion_manual(guard, residente.tower, residente.apartment)[0],
@@ -1512,8 +1514,9 @@ def ingreso_piscina_adulto(
 ):
     """Entrada de un adulto residente a la piscina."""
     _bloquear_escritura_piscina(db)
-    residente = _residente_piscina(db, data.resident_id, exigir_conjunto(guard))
-    if _abierta_adulto(db, residente.id, guard.conjunto_id):
+    cid = exigir_conjunto(guard)
+    residente = _residente_piscina(db, data.resident_id, cid)
+    if _abierta_adulto(db, residente.id, cid):
         raise HTTPException(400, i18n.t("error.api.piscina_ya_dentro", nombre=residente.nombre_completo))
     fila = _fila_adulto(db, residente, guard)
     db.commit()
@@ -1530,7 +1533,8 @@ def ingreso_piscina_nino(
     """Entrada de niño(s) con su acompañante residente: una sola acción registra
     al adulto y a los niños vinculados. El niño ni entra ni sale solo."""
     _bloquear_escritura_piscina(db)
-    acompanante = _residente_piscina(db, data.acompanante_id, exigir_conjunto(guard))
+    cid = exigir_conjunto(guard)
+    acompanante = _residente_piscina(db, data.acompanante_id, cid)
     limpios = _validar_ninos(data.ninos)
     if not limpios:
         raise HTTPException(400, "Registra al menos un niño con su acompañante")
@@ -1551,7 +1555,7 @@ def ingreso_piscina_nino(
             continue
         vistos.add(clave)
         fila = PoolAccess(
-            conjunto_id=guard.conjunto_id,
+            conjunto_id=cid,
             persona_tipo="nino",
             resident_id=acompanante.id,
             acompanante_acceso_id=fila_adulto.id,
@@ -1587,12 +1591,13 @@ def ingreso_piscina_invitado(
     """Entrada de un invitado adulto (con nombre) ligado a un residente padrino,
     opcionalmente con sus niños (que quedan ligados a su fila)."""
     _bloquear_escritura_piscina(db)
-    padrino = _residente_piscina(db, data.padrino_id, exigir_conjunto(guard))
+    cid = exigir_conjunto(guard)
+    padrino = _residente_piscina(db, data.padrino_id, cid)
     nombre = _nombre_completo(data.nombres, data.apellidos, i18n.t("error.api.quien_invitado"))
     existente = (
         db.query(PoolAccess)
         .filter(
-            PoolAccess.conjunto_id == guard.conjunto_id,
+            PoolAccess.conjunto_id == cid,
             PoolAccess.persona_tipo == "invitado",
             PoolAccess.exit_at.is_(None),
             # El comparador HMAC normaliza mayúsculas, tildes y espacios, por
@@ -1606,7 +1611,7 @@ def ingreso_piscina_invitado(
     limpios = _validar_ninos(data.ninos)
 
     fila_inv = PoolAccess(
-        conjunto_id=guard.conjunto_id,
+        conjunto_id=cid,
         persona_tipo="invitado",
         resident_id=padrino.id,
         invitado_nombre=nombre,
@@ -1625,7 +1630,7 @@ def ingreso_piscina_invitado(
         vistos_inv.add(clave)
         db.add(
             PoolAccess(
-                conjunto_id=guard.conjunto_id,
+                conjunto_id=cid,
                 persona_tipo="nino",
                 resident_id=padrino.id,
                 acompanante_acceso_id=fila_inv.id,
@@ -3979,8 +3984,8 @@ class EditarPaqueteIn(BaseModel):
 
 def _puede_editar(registrado_por: int | None, momento, user: User) -> bool:
     """El guarda edita solo lo suyo dentro del periodo de gracia; el admin, a voluntad."""
-    if user.role == "admin":
-        return True
+    if es_admin_conjunto(user):
+        return conjunto_activo_id(user) is not None
     if registrado_por != user.id:
         return False
     return utcnow() - momento <= timedelta(minutes=MINUTOS_GRACIA_EDICION)
@@ -5426,17 +5431,7 @@ def crear_organizacion(
     db.add(org)
     try:
         db.flush()
-        codigo_org = generar_codigo_organizacion(org.name, org.id)
-        if conjunto_por_codigo(db, codigo_org) is not None:
-            codigo_org = f"org-{org.id}"
-            suf = 1
-            while (
-                conjunto_por_codigo(db, codigo_org) is not None
-                or organizacion_por_codigo(db, codigo_org) is not None
-            ):
-                codigo_org = f"org-{org.id}-{suf}"
-                suf += 1
-        org.code = codigo_org
+        org.code = generar_codigo_organizacion_unico(db, org.name, org.id)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -7118,9 +7113,9 @@ def _autorizar_exportacion_asistente_conjunto(
     usuario = current_user_or_none(request, db)
     if usuario is None:
         lanzar_401_sesion(request)
-    if usuario.role != ROLE_ADMIN:
+    if not es_admin_conjunto(usuario):
         raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
-    _exigir_acceso_exportacion_conjunto(request, usuario.conjunto)
+    _exigir_acceso_exportacion_conjunto(request, conjunto_activo(usuario))
     return "sesion", exigir_conjunto(usuario), None, usuario
 
 
@@ -8159,7 +8154,7 @@ async def crear_org_admin_plataforma(
     if org is None:
         raise HTTPException(404, "Organización no encontrada")
     if not org.code:
-        org.code = generar_codigo_organizacion(org.name, org.id)
+        org.code = generar_codigo_organizacion_unico(db, org.name, org.id)
         db.flush()
     nombres = _texto(data.nombres, i18n.t("error.api.nombres_persona"), 2, 120)
     apellidos = _texto(data.apellidos, i18n.t("error.api.apellidos_persona"), 2, 120)

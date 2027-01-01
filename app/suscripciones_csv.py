@@ -40,6 +40,7 @@ from app.auditoria import registrar_edicion
 from app.contactos import ContactoInvalido, normalizar_email
 from app.models import (
     ROLE_ADMIN,
+    ROLE_ORG_ADMIN,
     Conjunto,
     Organization,
     PruebaSuscripcion,
@@ -221,6 +222,25 @@ def _correo_admin_organizacion(db: Session, organization_id: int) -> str | None:
             continue
         if correo:
             return correo
+    filas_org = (
+        db.query(User.email)
+        .filter(
+            User.organization_id == organization_id,
+            User.role == ROLE_ORG_ADMIN,
+            User.conjunto_id.is_(None),
+            User.email.isnot(None),
+            User.email != "",
+        )
+        .order_by(User.active.desc(), User.id.asc())
+        .all()
+    )
+    for (correo_crudo,) in filas_org:
+        try:
+            correo = normalizar_email(correo_crudo)
+        except ContactoInvalido:
+            continue
+        if correo:
+            return correo
     return None
 
 
@@ -316,6 +336,7 @@ def _evaluar_filas(
         preliminares.append((linea, valores, error_estructura))
 
     existentes_global: dict[str, Conjunto] = {}
+    codigos_org_existentes: set[str] = set()
     codigos_lista = sorted(codigos)
     for inicio in range(0, len(codigos_lista), 400):
         lote = codigos_lista[inicio : inicio + 400]
@@ -332,6 +353,18 @@ def _evaluar_filas(
         )
         for conjunto in consulta.all():
             existentes_global[(conjunto.code or "").strip().lower()] = conjunto
+        for (codigo_org,) in (
+            db.query(Organization.code)
+            .filter(
+                Organization.code.isnot(None),
+                func.lower(func.trim(Organization.code)).in_(lote),
+            )
+            .all()
+        ):
+            if codigo_org:
+                codigos_org_existentes.add(codigo_org.strip().lower())
+
+    codigo_org_propia = (org.code or "").strip().lower()
 
     correo_fallback: str | None = None
     correo_fallback_calculado = False
@@ -504,6 +537,18 @@ def _evaluar_filas(
                     "existente_id": existente.id,
                     "checkout_token": None,
                 }
+            filas.append(base)
+            continue
+
+        if codigo in codigos_org_existentes:
+            base["motivo"] = (
+                i18n.t("suscripcion.error.codigo_duplicado")
+                if codigo == codigo_org_propia
+                else i18n.t(
+                    "error.api.suscripciones_csv_codigo_otra_organizacion",
+                    codigo=codigo,
+                )
+            )
             filas.append(base)
             continue
 
