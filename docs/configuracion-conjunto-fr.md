@@ -118,10 +118,16 @@ Les recherches de résidents, piscine, colis de tiers, comptes, historique et li
 utilisent des termes clés : chaque mot doit correspondre à un champ, y compris la tour,
 l’appartement et la destination composée avec l’étiquette effective. L’étiquette configurée
 est acceptée avec la tour ou l’appartement (par exemple `Bloc 4`, `Bloc 4 1005`, `1005`,
-`101-A` ou `T4 1005`), exige au moins 2 caractères et ne liste pas tous les résidents
-lorsqu’elle est saisie seule. Les étiquettes peuvent être n’importe quel mot valide, par
-exemple `A`, `B`, `Torre` ou `Bloc`; il n’y a pas de liste fermée. Les filtres séparés de
-tour et d’appartement sont conservés là où ils existent.
+`101-A`, `4-1005` ou `4.1005`), exige au moins 2 caractères et ne liste pas tous les
+résidents lorsqu’elle est saisie seule. Un fragment de l’étiquette (par exemple `Blo` ou
+`Tor`) ne liste pas non plus les résidents : les champs composés avec l’étiquette ne
+correspondent qu’à ses mots complets, et les champs réels (nom, utilisateur, tour,
+appartement) gardent leur correspondance. Les formats hérités `T4 1005` et `T4.1005` restent
+acceptés. Les textes visibles (aide de recherche, placeholders, CSV et documentation)
+utilisent l’étiquette configurée et n’annoncent pas `T4` lorsque l’étiquette n’est pas
+« Torre ». Les étiquettes peuvent être n’importe quel mot valide, par exemple `A`, `B`,
+`Torre` ou `Bloc`; il n’y a pas de liste fermée. Les filtres séparés de tour et
+d’appartement sont conservés là où ils existent.
 
 ## Valeurs alphanumériques
 

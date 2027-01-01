@@ -40,7 +40,7 @@ page affiche l’avis et actualise la liste.
 | `POST /piscina/ingreso-nino` | Entrée d’un ou plusieurs enfants avec leur accompagnateur (`acompanante_id`, `ninos[]`). Si l’adulte n’était pas à l’intérieur, il le crée et le lie |
 | `POST /piscina/ingreso-invitado` | Entrée d’invité (`nombres`, `apellidos`, `padrino_id`, `ninos[]` facultatif) |
 | `POST /piscina/salida/{fila_id}` | Sortie individuelle (adulte/invité) ou du groupe avec ses enfants |
-| `GET /api/residentes?q=` | Recherche de résidents pour construire le flux (nom ou destination `T4 1005`); disponible pour garde, piscine et admin |
+| `GET /api/residentes?q=` | Recherche de résidents pour construire le flux (nom ou destination avec l’étiquette configurée, par exemple `Bloc 4 1005`); disponible pour garde, piscine et admin |
 
 Tous les points de terminaison d’écriture exigent le rôle `piscina` ou `admin`. La page exige la permission `piscina` (`require_page` / `require_api` dans `app/auth.py`).
 
@@ -78,10 +78,11 @@ d’avis.
 - **Termes clés :** chaque mot doit correspondre au nom (adulte résident, enfant, invité ou
   hôte), à l’utilisateur, à la tour, à l’appartement ou à la destination composée avec
   l’étiquette configurée. Accepte l’étiquette avec la tour (`Bloc 4`), la tour ou
-  l’appartement (`1005`, `101-A`) et les destinations `T4 1005`, `4-1005`, `T4.1005` ou
-  `Bloc 4 1005`; au moins 2 caractères sont requis. L’étiquette seule ne liste pas tous les
-  résidents; si l’immeuble n’utilise pas de tours, on recherche par appartement (par
-  exemple `101` ou `101-A`) ou par nom.
+  l’appartement (`1005`, `101-A`) et les destinations `Bloc 4 1005`, `4-1005` ou `4.1005` ;
+  au moins 2 caractères sont requis. Les formats hérités `T4 1005` et `T4.1005` restent
+  acceptés. L’étiquette seule ou un fragment de celle-ci ne liste pas tous les résidents ;
+  si l’immeuble n’utilise pas de tours, on recherche par appartement (par exemple `101` ou
+  `101-A`) ou par nom.
 - **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident,
   de l’enfant, de l’invité ou de l’hôte.
 - La pagination conserve le texte recherché (`q`) et numérote les groupes.

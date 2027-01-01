@@ -21,8 +21,9 @@ def preparar_consulta(cfg: dict, q: str) -> tuple[list[str], bool]:
     La etiqueta de torre se trata como prefijo opcional. Si la consulta tiene
     otros términos junto a la etiqueta (por ejemplo «Bloque 4»), los campos
     compuestos con la etiqueta se incluyen para que el término coincida. Si la
-    consulta es solo la etiqueta («Bloque», «Torre Principal»), no se incluye
-    el campo compuesto: así la etiqueta sola no lista a todos los residentes.
+    consulta es solo la etiqueta («Bloque», «Torre Principal») o contiene un
+    fragmento de sus palabras («Blo», «Tor»), no se incluye el campo compuesto:
+    así la etiqueta o su fragmento no listan a todos los residentes con torre.
     """
     palabras = [p for p in (q or "").strip().split() if p][:MAX_TOKENS_BUSQUEDA]
     tokens = [pii.normalizar_busqueda(p) for p in palabras]
@@ -34,7 +35,16 @@ def preparar_consulta(cfg: dict, q: str) -> tuple[list[str], bool]:
         for parte in pii.normalizar_busqueda(cfg.get("etiqueta_torre") or "").split()
         if parte
     }
-    if partes_etiqueta and all(token in partes_etiqueta for token in tokens):
+    if not partes_etiqueta:
+        return tokens, True
+    if all(token in partes_etiqueta for token in tokens):
+        return tokens, False
+    if any(
+        len(token) >= 2
+        and token not in partes_etiqueta
+        and any(token in parte for parte in partes_etiqueta)
+        for token in tokens
+    ):
         return tokens, False
     return tokens, True
 

@@ -239,7 +239,7 @@ def test_preview_valida_sin_crear_y_errores_por_fila(client):
     assert "línea 3:" in motivos and "Fecha y hora inválida" in motivos
     assert "Estado no importable" in motivos
     assert "No existe un residente activo" in motivos
-    assert "no coinciden" in motivos
+    assert "La ubicación no coincide" in motivos
     assert "Falta recibido_por" in motivos
     assert j["filas"][0]["estado"] == "crear"
     assert j["filas"][1]["estado"] == "error"

@@ -69,7 +69,7 @@ En `/piscina`:
 
 El buscador de **En la piscina ahora** trabaja por grupo: si cualquier integrante coincide, se muestra el grupo completo con su botón de salida, y buscar el nombre de un niño devuelve la tarjeta de su acompañante. Acepta:
 
-- **Términos clave:** cada palabra debe coincidir en el nombre (adulto residente, niño, invitado o padrino), usuario, torre, apartamento o destino compuesto con la etiqueta configurada. Acepta la etiqueta con la torre (`Bloque 4`), la torre o el apartamento (`1005`, `101-A`) y los destinos `T4 1005`, `4-1005`, `T4.1005` o `Bloque 4 1005`; se requieren al menos 2 caracteres. La etiqueta sola (`Bloque`) no lista a todos los residentes; combínala con la torre o el apartamento. Si el conjunto no usa torre, busca por apartamento (`101`, `101-A`) o por nombre.
+- **Términos clave:** cada palabra debe coincidir en el nombre (adulto residente, niño, invitado o padrino), usuario, torre, apartamento o destino compuesto con la etiqueta configurada. Acepta la etiqueta con la torre (`Bloque 4`), la torre o el apartamento (`1005`, `101-A`) y los destinos `Bloque 4 1005`, `4-1005` o `4.1005`; se requieren al menos 2 caracteres. Los formatos heredados `T4 1005` y `T4.1005` se siguen aceptando. La etiqueta sola (`Bloque`) o un fragmento suyo no lista a todos los residentes; combínala con la torre o el apartamento. Si el conjunto no usa torre, busca por apartamento (`101`, `101-A`) o por nombre.
 - **Nombre:** cada palabra con letras debe aparecer en el nombre del adulto residente, del niño, del invitado o del padrino.
 - La paginación conserva el texto buscado.
 
@@ -110,7 +110,7 @@ El rol `piscina` se crea desde **Administración → Cuentas** o por CSV. No hab
 
 ## Torre y etiquetas configurables
 
-La administración decide en `/admin` si el conjunto usa torre y cómo se llaman los campos. Con torre activa, un residente requiere torre y apartamento y la búsqueda por términos clave acepta la etiqueta configurada, la torre, el apartamento y los destinos combinados (`Bloque 4`, `1005`, `T4 1005`, `4-1005`, `T4.1005` o la etiqueta configurada). Con torre desactivada, el residente solo requiere apartamento, el buscador acepta apartamento (`101`, `101-A`) o nombre, y el campo de torre desaparece de formularios y filtros. Los destinos históricos conservan su torre y se muestran con las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md).
+La administración decide en `/admin` si el conjunto usa torre y cómo se llaman los campos. Con torre activa, un residente requiere torre y apartamento y la búsqueda por términos clave acepta la etiqueta configurada, la torre, el apartamento y los destinos combinados (`Bloque 4`, `Bloque 4 1005`, `4-1005`, `4.1005` o la etiqueta configurada; `T4 1005` y `T4.1005` se siguen aceptando). Con torre desactivada, el residente solo requiere apartamento, el buscador acepta apartamento (`101`, `101-A`) o nombre, y el campo de torre desaparece de formularios y filtros. Los destinos históricos conservan su torre y se muestran con las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md).
 
 Detalle técnico: [`docs/piscina.md`](https://github.com/mapacho314/VIE/blob/main/docs/piscina.md).
 

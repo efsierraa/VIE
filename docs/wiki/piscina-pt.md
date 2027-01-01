@@ -69,7 +69,7 @@ Em `/piscina`:
 
 A busca de **Na piscina agora** trabalha por grupo: se qualquer integrante corresponde, o grupo completo aparece com seu botão de saída, e buscar o nome de uma criança devolve o cartão de seu acompanhante. Aceita:
 
-- **Termos-chave:** cada palavra deve coincidir no nome (adulto morador, criança, convidado ou padrinho), usuário, torre, apartamento ou destino composto com o rótulo configurado. Aceita o rótulo com a torre (`Bloco 4`), a torre ou o apartamento (`1005`, `101-A`) e os destinos `T4 1005`, `4-1005`, `T4.1005` ou `Bloco 4 1005`; são exigidos pelo menos 2 caracteres. O rótulo sozinho (`Bloco`) não lista todos os moradores; combine-o com a torre ou o apartamento. Se o condomínio não usa torre, busca por apartamento (`101`, `101-A`) ou por nome.
+- **Termos-chave:** cada palavra deve coincidir no nome (adulto morador, criança, convidado ou padrinho), usuário, torre, apartamento ou destino composto com o rótulo configurado. Aceita o rótulo com a torre (`Bloco 4`), a torre ou o apartamento (`1005`, `101-A`) e os destinos `Bloco 4 1005`, `4-1005` ou `4.1005`; são exigidos pelo menos 2 caracteres. Os formatos legados `T4 1005` e `T4.1005` continuam aceitos. O rótulo sozinho (`Bloco`) ou um fragmento dele não lista todos os moradores; combine-o com a torre ou o apartamento. Se o condomínio não usa torre, busca por apartamento (`101`, `101-A`) ou por nome.
 - **Nome:** cada palavra com letras deve aparecer no nome do adulto morador, da criança, do convidado ou do padrinho.
 - A paginação conserva o texto buscado.
 
@@ -110,7 +110,7 @@ O papel `piscina` é criado em **Administração → Contas** ou por CSV. Não h
 
 ## Torre e rótulos configuráveis
 
-A administração decide em `/admin` se o condomínio usa torre e como se chamam os campos. Com a torre ativa, um morador exige torre e apartamento e a busca por termos-chave aceita o rótulo configurado, a torre, o apartamento e os destinos combinados (`Bloco 4`, `1005`, `T4 1005`, `4-1005`, `T4.1005` ou o rótulo configurado). Com a torre desativada, o morador exige apenas apartamento, o buscador aceita apartamento (`101`, `101-A`) ou nome, e o campo de torre desaparece de formulários e filtros. Os destinos históricos conservam sua torre e são mostrados com os rótulos configurados. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-pt.md).
+A administração decide em `/admin` se o condomínio usa torre e como se chamam os campos. Com a torre ativa, um morador exige torre e apartamento e a busca por termos-chave aceita o rótulo configurado, a torre, o apartamento e os destinos combinados (`Bloco 4`, `Bloco 4 1005`, `4-1005`, `4.1005` ou o rótulo configurado; `T4 1005` e `T4.1005` continuam aceitos). Com a torre desativada, o morador exige apenas apartamento, o buscador aceita apartamento (`101`, `101-A`) ou nome, e o campo de torre desaparece de formulários e filtros. Os destinos históricos conservam sua torre e são mostrados com os rótulos configurados. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
 Detalhe técnico: [`docs/piscina-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/piscina-pt.md).
 

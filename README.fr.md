@@ -372,8 +372,10 @@ un sous-dossier comme Téléchargements/VIE. La capture reste en attente de conf
    le formulaire; le numéro de suivi reste dans le registre. Pour trouver le résident,
    saisissez au moins deux caractères de son prénom, de son nom, de son utilisateur, de la
    **tour**, de l’**appartement** ou des termes de la destination (par exemple `Bloc 4`,
-   `1005`, `T4 1005`, `4-1005` ou `T4.1005`); l’étiquette configurée de tour est acceptée
-   avec la destination. L’étiquette seule ne liste pas tout le monde.
+   `Bloc 4 1005`, `4-1005` ou `4.1005` avec l’étiquette configurée) ; les formats hérités
+   `T4 1005` et `T4.1005` restent acceptés. L’étiquette configurée de tour est acceptée
+   avec la destination. L’étiquette seule ne liste pas tout le monde, ni un fragment de
+   l’étiquette.
 2. Le résident voit l’avis dans son application : photo, description, code court et **QR
    ou code à barres pour le réclamer**, selon le format configuré. Si son compte a un
    courriel, il reçoit aussi l’avis par SMTP, et si WhatsApp est actif et qu’il a un
