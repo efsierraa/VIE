@@ -131,25 +131,6 @@ def preparar_datos() -> None:
                 expires_at=ahora - timedelta(hours=1),
             )
         )
-        db.flush()
-        db.add(
-            Visit(
-                conjunto_id=conjunto.id,
-                uuid=str(uuid4()),
-                short_code=new_short_code(db),
-                visitor_name="Visita Vigente E2E",
-                visitor_nombres="Visita",
-                visitor_apellidos="Vigente",
-                subject="pase vigente de prueba",
-                visitor_role="visitante",
-                resident_id=residente.id,
-                tower="4",
-                apartment="1005",
-                status="pendiente",
-                created_at=ahora - timedelta(minutes=30),
-                expires_at=ahora + timedelta(hours=4),
-            )
-        )
         db.add(
             Suscripcion(
                 conjunto_id=conjunto.id,

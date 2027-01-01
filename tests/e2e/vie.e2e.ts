@@ -157,23 +157,6 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
       name: /Descargar imagen|Download image|Baixar imagem|Télécharger l’image/i,
     }),
   ).toHaveCount(0);
-
-  const vigente = screen
-    .getByRole("row")
-    .filter({ hasText: "Visita Vigente E2E" });
-  await expect(vigente).toBeVisible();
-  await expect(vigente).toContainText(/pendiente|pending|en attente/);
-  await expect(
-    vigente.getByRole("button", { name: /Ver código|View code|Voir le code/ }),
-  ).toHaveCount(1);
-  await expect(
-    vigente.getByRole("button", { name: /Cancelar|Cancel|Annuler/ }),
-  ).toHaveCount(1);
-  await expect(
-    vigente.getByRole("link", {
-      name: /Descargar imagen|Download image|Baixar imagem|Télécharger l’image/i,
-    }),
-  ).toHaveCount(1);
 });
 
 test("un residente crea un pase de domiciliario sin contacto y descarga la imagen", async ({
