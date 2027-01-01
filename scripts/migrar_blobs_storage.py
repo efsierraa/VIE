@@ -85,8 +85,8 @@ def migrar_lote_storage(
         pkg.photo_storage_key = clave
         if limpiar_bd:
             pkg.photo = None
+        db.commit()
         migrados["packages"] += 1
-    db.commit()
 
     # 2. DocumentEvidencePhoto.image (ya viene cifrada con Fernet en BD).
     q_docs = (
@@ -114,8 +114,8 @@ def migrar_lote_storage(
         doc.storage_key = clave
         if limpiar_bd:
             doc.image = b""
+        db.commit()
         migrados["document_evidence_photos"] += 1
-    db.commit()
 
     # 3. MarcaLogo.imagen (PNG no-PII, cacheable por hash inmutable).
     q_logos = (
@@ -129,10 +129,17 @@ def migrar_lote_storage(
     for logo in logos:
         if not logo.imagen:
             continue
+        sha = (logo.sha256 or "").strip().lower()
+        if (
+            len(sha) != 64
+            or not all(c in "0123456789abcdef" for c in sha)
+            or (logo.organization_id is None) == (logo.conjunto_id is None)
+        ):
+            continue
         clave = almacenamiento.clave_logo(
             organization_id=logo.organization_id,
             conjunto_id=logo.conjunto_id,
-            sha256=logo.sha256,
+            sha256=sha,
             env=env,
         )
         almacenamiento.subir_objeto(
@@ -145,8 +152,8 @@ def migrar_lote_storage(
         logo.storage_key = clave
         if limpiar_bd:
             logo.imagen = b""
+        db.commit()
         migrados["marca_logos"] += 1
-    db.commit()
 
     return migrados
 
@@ -178,6 +185,12 @@ def main(argv: list[str] | None = None) -> int:
     args = _parsear_args(argv)
     if args.lote < 1 or args.lote > 1000:
         print("Error: --lote debe estar entre 1 y 1000.", file=sys.stderr)
+        return 2
+    if args.limpiar_bd and not args.aplicar:
+        print(
+            "Error: --limpiar-bd requiere --aplicar para evitar borrados o confusión en dry-run.",
+            file=sys.stderr,
+        )
         return 2
     with SessionLocal() as db:
         if not args.aplicar:

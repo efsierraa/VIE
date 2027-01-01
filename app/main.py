@@ -1513,6 +1513,8 @@ def _debe_omitir_migracion_pii(motor, tablas: set[str], huella: str) -> bool:
 
 def _rotar_fotos_paquete_s3(motor, clave_tabla: str = "id") -> int:
     """Re-cifra fotos de paquetes alojadas en Object Storage durante rotación de VIE_PII_KEY."""
+    if clave_tabla != "id":
+        raise ValueError(f"Clave de tabla no soportada: {clave_tabla}")
     rotadas = 0
     ultimo_s3_id = 0
     while True:
@@ -1783,9 +1785,13 @@ def _migrar_pii(*, usar_marcador: bool = False) -> None:
 
         if (
             "photo" in spec.get("binary", ())
-            and tabla in tablas
+            and tabla == "packages"
             and "photo_storage_key" in presentes
             and almacenamiento.s3_configurado()
+            and (
+                bool((os.environ.get("VIE_PII_KEY_PREVIA") or "").strip())
+                or os.environ.get("VIE_FORZAR_MIGRACION_PII") == "1"
+            )
         ):
             resumen["fotos"] += _rotar_fotos_paquete_s3(engine, clave_tabla)
 
@@ -2440,8 +2446,7 @@ def _agregar_columnas_visita_pii() -> None:
 
 def _agregar_columnas_storage() -> None:
     """Agrega columnas `storage_key` idempotentes para Object Storage (#467)."""
-    inspector = inspect(engine)
-    tablas = set(inspector.get_table_names())
+    tablas = set(inspect(engine).get_table_names())
     cambios = (
         ("packages", "photo_storage_key"),
         ("document_evidence_photos", "storage_key"),
@@ -2450,13 +2455,20 @@ def _agregar_columnas_storage() -> None:
     for tabla, columna in cambios:
         if tabla not in tablas:
             continue
-        cols = {c["name"] for c in inspector.get_columns(tabla)}
+        cols = {c["name"] for c in inspect(engine).get_columns(tabla)}
         if columna in cols:
             continue
-        with engine.begin() as conn:
-            conn.exec_driver_sql(
-                f"ALTER TABLE {tabla} ADD COLUMN {columna} VARCHAR(255)"
-            )
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE {tabla} ADD COLUMN {columna} VARCHAR(255)"
+                )
+        except SQLAlchemyError as error:
+            actuales = {c["name"] for c in inspect(engine).get_columns(tabla)}
+            if columna not in actuales:
+                raise RuntimeError(
+                    f"No se pudo agregar la columna {columna} a {tabla}"
+                ) from error
 
 
 def _ensure_schema():

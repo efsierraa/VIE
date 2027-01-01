@@ -1426,6 +1426,17 @@ def _purgar_una_prueba(
             is not None
         ):
             continue
+        claves_org_logo = [
+            f[0]
+            for f in db.query(MarcaLogo.storage_key)
+            .filter(
+                MarcaLogo.organization_id == organizacion_id,
+                MarcaLogo.conjunto_id.is_(None),
+                MarcaLogo.storage_key.isnot(None),
+            )
+            .all()
+        ]
+        almacenamiento.encolar_borrado_storage(db, claves_org_logo)
         conteo["marca_logos"] += (
             db.query(MarcaLogo)
             .filter(

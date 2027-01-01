@@ -136,8 +136,18 @@ def validar_configuracion_storage(env=None) -> None:
     endpoint = str(fuente.get("VIE_S3_ENDPOINT", "")).strip()
     parsed = urlparse(endpoint)
     esquema = (parsed.scheme or "").lower()
-    if esquema not in ("https", "http") or not parsed.netloc:
-        raise RuntimeError("VIE_S3_ENDPOINT debe ser una URL http(s) válida.")
+    if (
+        esquema not in ("https", "http")
+        or not parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or parsed.path.strip("/")
+    ):
+        raise RuntimeError(
+            "VIE_S3_ENDPOINT debe ser un origen http(s) puro sin credenciales, ruta, query ni fragmento."
+        )
     if en_produccion(fuente) and esquema != "https":
         raise RuntimeError("En producción VIE_S3_ENDPOINT debe usar HTTPS.")
     _log.info(
@@ -428,13 +438,17 @@ def guardar_foto_paquete(
 
 
 def leer_foto_paquete(pkg, *, env=None) -> bytes | None:
-    """Lectura dual de foto de paquete: `photo_storage_key` → fallback `pkg.photo`."""
+    """Lectura dual de foto de paquete: `photo_storage_key` → fallback `pkg.photo`.
+
+    Comprueba también en lectura que el objeto remoto comience por `enc:v1:`
+    para impedir servir PII en claro por un error de configuración del bucket.
+    """
     clave = getattr(pkg, "photo_storage_key", None)
     if clave:
         cifrada = descargar_objeto(clave, env=env)
-        if not cifrada:
-            return None
-        return pii.descifrar_bytes(cifrada)
+        if cifrada:
+            verificar_cifrado_pii_obligatorio(cifrada, tipo="pkg")
+            return pii.descifrar_bytes(cifrada)
     foto = getattr(pkg, "photo", None)
     if isinstance(foto, (bytes, bytearray)) and foto:
         return bytes(foto)
@@ -563,22 +577,25 @@ def procesar_cola_borrado_storage(db: Session, *, limite: int = 200, env=None) -
         return 0
     borrados = 0
     for item in pendientes:
+        error = None
         try:
             borrar_objeto(item.storage_key, env=env)
         except Exception as exc:
-            item.intentos = int(item.intentos or 0) + 1
-            item.ultimo_error = f"{type(exc).__name__}: {str(exc)[:160]}"
-            espera_seg = min(24 * 3600, 60 * (2 ** min(item.intentos, 12)))
-            item.proximo_intento_at = ahora + timedelta(seconds=espera_seg)
-            _log.warning(
-                "storage_delete_reintento id=%s intentos=%s tipo=%s",
-                item.id,
-                item.intentos,
-                type(exc).__name__,
-            )
-        else:
+            error = exc
+        if error is None:
             db.delete(item)
             borrados += 1
+            continue
+        item.intentos = int(item.intentos or 0) + 1
+        item.ultimo_error = f"{type(error).__name__}: {str(error)}"[:200]
+        espera_seg = min(24 * 3600, 60 * (2 ** min(item.intentos, 12)))
+        item.proximo_intento_at = ahora + timedelta(seconds=espera_seg)
+        _log.warning(
+            "storage_delete_reintento id=%s intentos=%s tipo=%s",
+            item.id,
+            item.intentos,
+            type(error).__name__,
+        )
     db.commit()
     if borrados:
         _log.info("storage_objetos_purgados=%s", borrados)
