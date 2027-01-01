@@ -1280,7 +1280,9 @@ function pintarUsuariosUso(datos, filtros) {
   if (bloqueSalto) bloqueSalto.hidden = paginas <= 2;
   if (campoPagina) {
     campoPagina.max = String(paginas);
-    campoPagina.value = String(pagina);
+    if (document.activeElement !== campoPagina) {
+      campoPagina.value = String(pagina);
+    }
     campoPagina.disabled = paginas <= 1;
   }
   if (botonIr) botonIr.disabled = paginas <= 1;
