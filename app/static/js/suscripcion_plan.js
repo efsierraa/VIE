@@ -1,6 +1,53 @@
 (() => {
   "use strict";
 
+  // Evita congelar el navegador si max_conjuntos_organizacion es alto (#466).
+  const MAX_FILAS_INTERACTIVAS = 50;
+
+  const sincronizarFilas = (
+    selector,
+    contenedor,
+    plantilla,
+    { minimoDefecto, offset = 0, aviso = null },
+  ) => {
+    const minimo = Number(selector.min) || minimoDefecto;
+    const maximoServidor = Number(selector.max) || Infinity;
+    const limiteDom = Math.min(maximoServidor, MAX_FILAS_INTERACTIVAS);
+    const crudo = Number(selector.value);
+    const solicitado = Number.isFinite(crudo)
+      ? Math.max(minimo, Math.trunc(crudo))
+      : minimo;
+    const total = Math.min(limiteDom, solicitado);
+    const deseadas = Math.max(0, total - offset);
+
+    if (aviso) {
+      aviso.hidden = !(
+        solicitado > MAX_FILAS_INTERACTIVAS &&
+        maximoServidor > MAX_FILAS_INTERACTIVAS
+      );
+    }
+
+    const clonarFila = () => {
+      const modelo =
+        plantilla && plantilla.content
+          ? plantilla.content.firstElementChild
+          : null;
+      return modelo ? modelo.cloneNode(true) : null;
+    };
+
+    // Conserva filas existentes para no perder texto escrito al aumentar.
+    while (contenedor.children.length > deseadas) {
+      contenedor.lastElementChild.remove();
+    }
+    const fragmento = document.createDocumentFragment();
+    for (let i = contenedor.children.length; i < deseadas; i += 1) {
+      const fila = clonarFila();
+      if (!fila) break;
+      fragmento.appendChild(fila);
+    }
+    if (fragmento.childNodes.length) contenedor.appendChild(fragmento);
+  };
+
   const formularioPlan = document.querySelector("[data-plan-form]");
   if (formularioPlan) {
     const radios = Array.from(document.querySelectorAll('input[name="plan"]'));
@@ -18,32 +65,15 @@
     );
     const plantillaExtra = document.getElementById("plan-extra-plantilla");
     const avisoPrueba = document.querySelector("[data-plan-prueba-aviso]");
-
-    const clonarFila = (plantilla) => {
-      const modelo =
-        plantilla && plantilla.content
-          ? plantilla.content.firstElementChild
-          : null;
-      return modelo ? modelo.cloneNode(true) : null;
-    };
+    const avisoLote = formularioPlan.querySelector("[data-cantidad-aviso]");
 
     const sincronizarExtra = () => {
       if (!selectorCantidad || !contenedorExtra || !plantillaExtra) return;
-      const minimo = Number(selectorCantidad.min) || 2;
-      const maximo = Number(selectorCantidad.max) || Infinity;
-      const total = Math.min(
-        maximo,
-        Math.max(minimo, Number(selectorCantidad.value) || minimo),
-      );
-      const deseadas = total - 1;
-      while (contenedorExtra.children.length > deseadas) {
-        contenedorExtra.lastElementChild.remove();
-      }
-      while (contenedorExtra.children.length < deseadas) {
-        const fila = clonarFila(plantillaExtra);
-        if (!fila) return;
-        contenedorExtra.appendChild(fila);
-      }
+      sincronizarFilas(selectorCantidad, contenedorExtra, plantillaExtra, {
+        minimoDefecto: 2,
+        offset: 1,
+        aviso: avisoLote,
+      });
     };
 
     const actualizarPlan = () => {
@@ -70,13 +100,12 @@
       if (esOrganizacion) sincronizarExtra();
     };
 
-    // Las tarjetas de plan viven junto al formulario y se asocian con el
-    // atributo form; por eso los radios se buscan en el documento.
     window.addEventListener("pageshow", actualizarPlan);
-
     radios.forEach((radio) => radio.addEventListener("change", actualizarPlan));
-    if (selectorCantidad)
+    if (selectorCantidad) {
       selectorCantidad.addEventListener("change", sincronizarExtra);
+      selectorCantidad.addEventListener("input", sincronizarExtra);
+    }
     actualizarPlan();
   }
 
@@ -93,32 +122,19 @@
     const plantilla = document.getElementById(
       "organizacion-conjunto-plantilla",
     );
+    const avisoLote = formularioOrganizacion.querySelector(
+      "[data-cantidad-aviso]",
+    );
     if (selector && contenedor && plantilla) {
-      const clonarFilaOrganizacion = () => {
-        const modelo = plantilla.content
-          ? plantilla.content.firstElementChild
-          : null;
-        return modelo ? modelo.cloneNode(true) : null;
-      };
       const sincronizar = () => {
-        const minimo = Number(selector.min) || 1;
-        const maximo = Number(selector.max) || Infinity;
-        const total = Math.min(
-          maximo,
-          Math.max(minimo, Number(selector.value) || minimo),
-        );
-        // Se conservan las filas existentes: sólo se quitan las sobrantes o se
-        // añaden al final, sin destruir los valores ya escritos al aumentar.
-        while (contenedor.children.length > total) {
-          contenedor.lastElementChild.remove();
-        }
-        while (contenedor.children.length < total) {
-          const fila = clonarFilaOrganizacion();
-          if (!fila) return;
-          contenedor.appendChild(fila);
-        }
+        sincronizarFilas(selector, contenedor, plantilla, {
+          minimoDefecto: 1,
+          offset: 0,
+          aviso: avisoLote,
+        });
       };
       selector.addEventListener("change", sincronizar);
+      selector.addEventListener("input", sincronizar);
       sincronizar();
     }
   }

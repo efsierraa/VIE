@@ -2911,7 +2911,6 @@ if (tarjetaUso) {
   actualizarCurlUso();
   if (location.hash === "#asistente-uso") tarjetaUso.open = true;
   if (tarjetaUso.open) cargarUsoCompleto();
-  else cargarResumenUso();
 }
 
 if (typeof module !== "undefined" && module.exports) {

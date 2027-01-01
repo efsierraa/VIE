@@ -181,12 +181,48 @@
   const descargarEnlaces = document.getElementById(
     "suscripciones-csv-descargar-enlaces",
   );
+  const vistaFiltros = document.getElementById(
+    "suscripciones-csv-vista-filtros",
+  );
+  const vistaPaginador = document.getElementById(
+    "suscripciones-csv-vista-paginador",
+  );
+  const vistaAnterior = document.getElementById(
+    "suscripciones-csv-vista-anterior",
+  );
+  const vistaSiguiente = document.getElementById(
+    "suscripciones-csv-vista-siguiente",
+  );
+  const vistaPaginaTexto = document.getElementById(
+    "suscripciones-csv-vista-pagina",
+  );
+  const resultadoPaginador = document.getElementById(
+    "suscripciones-csv-resultado-paginador",
+  );
+  const resultadoAnterior = document.getElementById(
+    "suscripciones-csv-resultado-anterior",
+  );
+  const resultadoSiguiente = document.getElementById(
+    "suscripciones-csv-resultado-siguiente",
+  );
+  const resultadoPaginaTexto = document.getElementById(
+    "suscripciones-csv-resultado-pagina",
+  );
   const dialogo = document.getElementById("dialogo-enlaces-organizacion");
   const dialogoResumen = document.getElementById(
     "dialogo-enlaces-organizacion-resumen",
   );
-  const dialogoEstado = document.getElementById(
+  const dialogoFiltros = document.getElementById(
+    "dialogo-enlaces-organizacion-filtros",
+  );
+  const dialogoBuscar = document.getElementById(
+    "dialogo-enlaces-organizacion-buscar",
+  );
+  const dialogoEstadoSelect = document.getElementById(
     "dialogo-enlaces-organizacion-estado",
+  );
+  const dialogoEstado = document.getElementById(
+    "dialogo-enlaces-organizacion-estado-live",
   );
   const dialogoError = document.getElementById(
     "dialogo-enlaces-organizacion-error",
@@ -196,6 +232,18 @@
   );
   const dialogoVacio = document.getElementById(
     "dialogo-enlaces-organizacion-vacio",
+  );
+  const dialogoPaginador = document.getElementById(
+    "dialogo-enlaces-organizacion-paginador",
+  );
+  const dialogoAnterior = document.getElementById(
+    "dialogo-enlaces-organizacion-anterior",
+  );
+  const dialogoSiguiente = document.getElementById(
+    "dialogo-enlaces-organizacion-siguiente",
+  );
+  const dialogoPaginaTexto = document.getElementById(
+    "dialogo-enlaces-organizacion-pagina",
   );
   const dialogoDescargar = document.getElementById(
     "dialogo-enlaces-organizacion-descargar",
@@ -207,11 +255,23 @@
     "dialogo-enlaces-organizacion-cancelar",
   );
 
+  const CSV_FILAS_POR_PAGINA = 25;
   let vistaValida = false;
   let vistaPrevia = null;
+  let previewFilas = [];
+  let previewFiltro = "todos";
+  let previewPagina = 1;
+  let resultadoEnlaces = [];
+  let resultadoOrigen = "";
+  let resultadoPagina = 1;
   let enviandoPreview = false;
   let enviandoImportacion = false;
   let peticionEnlaces = 0;
+  let enlacesOrgId = 0;
+  let enlacesOrgNombre = "";
+  let enlacesPagina = 1;
+  let enlacesTotalPaginas = 1;
+  let enlacesTemporizador = null;
   let botonEnlaces = null;
   let cierreProcesado = false;
   const temporizadoresCopiado = new Map();
@@ -310,8 +370,13 @@
   function invalidarVistaPrevia() {
     vistaValida = false;
     vistaPrevia = null;
+    previewFilas = [];
+    previewFiltro = "todos";
+    previewPagina = 1;
     if (btnConfirm) btnConfirm.disabled = true;
     if (vista) vista.hidden = true;
+    if (vistaFiltros) vistaFiltros.hidden = true;
+    if (vistaPaginador) vistaPaginador.hidden = true;
     if (filasNodo) filasNodo.replaceChildren();
     if (resumenNodo) resumenNodo.textContent = "";
     if (inputFile) inputFile.disabled = false;
@@ -385,16 +450,103 @@
     return tr;
   }
 
+  function actualizarPaginadorLocal(
+    contenedor,
+    btnAnt,
+    btnSig,
+    textoNodo,
+    pagina,
+    totalPaginas,
+  ) {
+    if (!contenedor) return;
+    if (totalPaginas <= 1) {
+      contenedor.hidden = true;
+      return;
+    }
+    contenedor.hidden = false;
+    if (textoNodo) {
+      textoNodo.textContent = texto("comun.pagina_de", {
+        pagina,
+        total: totalPaginas,
+      });
+    }
+    if (btnAnt) btnAnt.disabled = pagina <= 1;
+    if (btnSig) btnSig.disabled = pagina >= totalPaginas;
+  }
+
+  function filasPreviewFiltradas() {
+    if (previewFiltro === "errores") {
+      return previewFilas.filter((f) => f && f.estado === "error");
+    }
+    if (previewFiltro === "listos") {
+      return previewFilas.filter((f) => f && f.estado !== "error");
+    }
+    return previewFilas;
+  }
+
+  function pintarPaginaPreview() {
+    if (!filasNodo) return;
+    const filtradas = filasPreviewFiltradas();
+    const totalPaginas = Math.max(
+      1,
+      Math.ceil(filtradas.length / CSV_FILAS_POR_PAGINA),
+    );
+    previewPagina = Math.min(Math.max(1, previewPagina), totalPaginas);
+    const inicio = (previewPagina - 1) * CSV_FILAS_POR_PAGINA;
+    const lote = filtradas.slice(inicio, inicio + CSV_FILAS_POR_PAGINA);
+    const fragmento = document.createDocumentFragment();
+    for (const fila of lote) fragmento.appendChild(pintarFilaPreview(fila));
+    filasNodo.replaceChildren(fragmento);
+    actualizarPaginadorLocal(
+      vistaPaginador,
+      vistaAnterior,
+      vistaSiguiente,
+      vistaPaginaTexto,
+      previewPagina,
+      totalPaginas,
+    );
+  }
+
+  function actualizarBotonesFiltroPreview() {
+    if (!vistaFiltros) return;
+    const total = previewFilas.length;
+    const errores = previewFilas.filter(
+      (f) => f && f.estado === "error",
+    ).length;
+    const listos = total - errores;
+    const mostrar = total > CSV_FILAS_POR_PAGINA || errores > 0;
+    vistaFiltros.hidden = !mostrar;
+    const etiquetas = {
+      todos: texto("plataforma.suscripciones_csv_filtro_todos", { n: total }),
+      errores: texto("plataforma.suscripciones_csv_filtro_errores", {
+        n: errores,
+      }),
+      listos: texto("plataforma.suscripciones_csv_filtro_listos", {
+        n: listos,
+      }),
+    };
+    vistaFiltros.querySelectorAll("[data-csv-filtro]").forEach((btn) => {
+      const clave = btn.dataset.csvFiltro || "todos";
+      if (etiquetas[clave]) btn.textContent = etiquetas[clave];
+      btn.setAttribute(
+        "aria-pressed",
+        clave === previewFiltro ? "true" : "false",
+      );
+    });
+  }
+
   function renderPreview(datos) {
     if (!vista || !filasNodo || !resumenNodo) return;
-    filasNodo.replaceChildren();
-    const filas = Array.isArray(datos.filas) ? datos.filas : [];
-    for (const fila of filas) filasNodo.appendChild(pintarFilaPreview(fila));
+    previewFilas = Array.isArray(datos.filas) ? datos.filas : [];
+    previewFiltro = "todos";
+    previewPagina = 1;
+    actualizarBotonesFiltroPreview();
+    pintarPaginaPreview();
     const resumen = datos.resumen || {};
     resumenNodo.textContent = texto(
       "plataforma.suscripciones_csv_resumen_preview",
       {
-        total: resumen.total ?? filas.length,
+        total: resumen.total ?? previewFilas.length,
         crear: resumen.crear ?? 0,
         duplicados: resumen.duplicados ?? 0,
         exentos: resumen.exentos ?? 0,
@@ -559,10 +711,11 @@
     return tr;
   }
 
-  function configurarDescargaEnlaces(nodo, orgId, enlaces) {
+  function configurarDescargaEnlaces(nodo, orgId, cantidad) {
     if (!nodo) return;
     const id = Number(orgId);
-    if (Number.isInteger(id) && id > 0 && enlaces.length > 0) {
+    const total = Number(cantidad || 0);
+    if (Number.isInteger(id) && id > 0 && total > 0) {
       nodo.href = urlOrg(id, "/enlaces.csv");
       nodo.hidden = false;
     } else {
@@ -571,14 +724,19 @@
     }
   }
 
-  function renderResultado(datos) {
-    if (!resultado || !enlacesFilas || !resultadoResumen) return;
+  function pintarPaginaResultado() {
+    if (!enlacesFilas) return;
     limpiarTemporizadoresCopiado();
-    enlacesFilas.replaceChildren();
-    const enlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
-    const origenPublico = datos.origen_publico || "";
-    for (const item of enlaces) {
-      enlacesFilas.appendChild(
+    const totalPaginas = Math.max(
+      1,
+      Math.ceil(resultadoEnlaces.length / CSV_FILAS_POR_PAGINA),
+    );
+    resultadoPagina = Math.min(Math.max(1, resultadoPagina), totalPaginas);
+    const inicio = (resultadoPagina - 1) * CSV_FILAS_POR_PAGINA;
+    const lote = resultadoEnlaces.slice(inicio, inicio + CSV_FILAS_POR_PAGINA);
+    const fragmento = document.createDocumentFragment();
+    for (const item of lote) {
+      fragmento.appendChild(
         pintarFilaEnlace(
           {
             conjunto: item.conjunto,
@@ -590,12 +748,29 @@
             tipoEstado: "csv",
             conPrecio: false,
             errorId: "suscripciones-csv-copia-error",
-            origenPublico,
+            origenPublico: resultadoOrigen,
           },
         ),
       );
     }
-    if (enlacesVacio) enlacesVacio.hidden = enlaces.length > 0;
+    enlacesFilas.replaceChildren(fragmento);
+    actualizarPaginadorLocal(
+      resultadoPaginador,
+      resultadoAnterior,
+      resultadoSiguiente,
+      resultadoPaginaTexto,
+      resultadoPagina,
+      totalPaginas,
+    );
+  }
+
+  function renderResultado(datos) {
+    if (!resultado || !enlacesFilas || !resultadoResumen) return;
+    resultadoEnlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
+    resultadoOrigen = datos.origen_publico || "";
+    resultadoPagina = 1;
+    pintarPaginaResultado();
+    if (enlacesVacio) enlacesVacio.hidden = resultadoEnlaces.length > 0;
     const resumen = datos.resumen || {};
     resultadoResumen.textContent = texto(
       "plataforma.suscripciones_csv_resumen_import",
@@ -609,8 +784,64 @@
       },
     );
     const org = datos.organizacion || {};
-    configurarDescargaEnlaces(descargarEnlaces, org.id, enlaces);
+    configurarDescargaEnlaces(
+      descargarEnlaces,
+      org.id,
+      resultadoEnlaces.length,
+    );
     resultado.hidden = false;
+  }
+
+  if (vistaFiltros) {
+    vistaFiltros.addEventListener("click", (evento) => {
+      const origen = evento.target instanceof Element ? evento.target : null;
+      const btn = origen ? origen.closest("[data-csv-filtro]") : null;
+      if (!btn) return;
+      previewFiltro = btn.dataset.csvFiltro || "todos";
+      previewPagina = 1;
+      actualizarBotonesFiltroPreview();
+      pintarPaginaPreview();
+    });
+  }
+  if (vistaAnterior) {
+    vistaAnterior.addEventListener("click", () => {
+      if (previewPagina > 1) {
+        previewPagina -= 1;
+        pintarPaginaPreview();
+      }
+    });
+  }
+  if (vistaSiguiente) {
+    vistaSiguiente.addEventListener("click", () => {
+      const totalPaginas = Math.max(
+        1,
+        Math.ceil(filasPreviewFiltradas().length / CSV_FILAS_POR_PAGINA),
+      );
+      if (previewPagina < totalPaginas) {
+        previewPagina += 1;
+        pintarPaginaPreview();
+      }
+    });
+  }
+  if (resultadoAnterior) {
+    resultadoAnterior.addEventListener("click", () => {
+      if (resultadoPagina > 1) {
+        resultadoPagina -= 1;
+        pintarPaginaResultado();
+      }
+    });
+  }
+  if (resultadoSiguiente) {
+    resultadoSiguiente.addEventListener("click", () => {
+      const totalPaginas = Math.max(
+        1,
+        Math.ceil(resultadoEnlaces.length / CSV_FILAS_POR_PAGINA),
+      );
+      if (resultadoPagina < totalPaginas) {
+        resultadoPagina += 1;
+        pintarPaginaResultado();
+      }
+    });
   }
 
   if (form && selectOrg && inputFile && btnPreview && btnConfirm) {
@@ -762,25 +993,53 @@
         : dialogo.hasAttribute("open")),
     );
 
-  function actualizarDescargaDialogo(orgId, enlaces) {
-    configurarDescargaEnlaces(dialogoDescargar, orgId, enlaces);
+  function actualizarDescargaDialogo(orgId, total) {
+    configurarDescargaEnlaces(dialogoDescargar, orgId, total);
   }
 
-  async function cargarEnlacesOrganizacion(orgId, orgNombre) {
+  async function cargarEnlacesOrganizacion(orgId, orgNombre, opciones = {}) {
     if (!dialogo) return;
     const peticion = ++peticionEnlaces;
+    const pagina = Math.max(1, Number(opciones.pagina || 1));
+    const q = String(
+      opciones.q !== undefined
+        ? opciones.q
+        : dialogoBuscar
+          ? dialogoBuscar.value
+          : "",
+    ).trim();
+    const estado = String(
+      opciones.estado !== undefined
+        ? opciones.estado
+        : dialogoEstadoSelect
+          ? dialogoEstadoSelect.value
+          : "",
+    ).trim();
+    enlacesOrgId = Number(orgId);
+    enlacesOrgNombre = orgNombre || enlacesOrgNombre;
+    enlacesPagina = pagina;
+
     limpiarTemporizadoresCopiado();
-    if (dialogoResumen) dialogoResumen.textContent = orgNombre || "";
+    if (dialogoResumen) dialogoResumen.textContent = enlacesOrgNombre || "";
     mostrarError("", dialogoError);
     if (dialogoVacio) dialogoVacio.hidden = true;
     if (dialogoFilas) dialogoFilas.replaceChildren();
-    actualizarDescargaDialogo(orgId, []);
+    if (dialogoPaginador) dialogoPaginador.hidden = true;
     mostrarEstado(
       dialogoEstado,
       texto("plataforma.suscripciones_csv_enlaces_cargando"),
     );
+
+    const endpoint = urlOrg(orgId, "/enlaces");
+    if (!endpoint) return;
+    const params = new URLSearchParams();
+    params.set("pagina", String(pagina));
+    params.set("por_pagina", String(CSV_FILAS_POR_PAGINA));
+    if (q) params.set("q", q);
+    if (estado) params.set("estado", estado);
+
     const lectura = await peticionJson(
-      urlOrg(orgId, "/enlaces"),
+      `${endpoint}?${params.toString()}`,
       { headers: { Accept: "application/json" }, credentials: "same-origin" },
       "plataforma.suscripciones_csv_enlaces_error",
       "suscripciones_csv_enlaces_red",
@@ -799,9 +1058,25 @@
     mostrarEstado(dialogoEstado, "");
     const enlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
     const origenPublico = datos.origen_publico || "";
+    const totalOrg = Number(datos.total ?? enlaces.length);
+    const totalFiltrados = Number(datos.total_filtrados ?? enlaces.length);
+    enlacesPagina = Math.max(1, Number(datos.pagina || pagina));
+    enlacesTotalPaginas = Math.max(1, Number(datos.total_paginas || 1));
+
+    if (dialogoResumen) {
+      dialogoResumen.textContent =
+        q || estado || totalOrg > CSV_FILAS_POR_PAGINA
+          ? texto("plataforma.suscripciones_csv_enlaces_resumen_total", {
+              organizacion: enlacesOrgNombre,
+              filtrados: totalFiltrados,
+              total: totalOrg,
+            })
+          : enlacesOrgNombre;
+    }
     if (dialogoFilas) {
+      const fragmento = document.createDocumentFragment();
       for (const item of enlaces) {
-        dialogoFilas.appendChild(
+        fragmento.appendChild(
           pintarFilaEnlace(item, {
             tipoEstado: "suscripcion",
             conPrecio: true,
@@ -810,15 +1085,31 @@
           }),
         );
       }
+      dialogoFilas.replaceChildren(fragmento);
     }
-    actualizarDescargaDialogo(Number(orgId), enlaces);
-    if (dialogoVacio) dialogoVacio.hidden = enlaces.length > 0;
+    actualizarDescargaDialogo(Number(orgId), totalOrg);
+    if (dialogoVacio) {
+      dialogoVacio.textContent =
+        q || estado
+          ? texto("plataforma.suscripciones_csv_enlaces_sin_filtro")
+          : texto("plataforma.suscripciones_csv_enlaces_vacio");
+      dialogoVacio.hidden = enlaces.length > 0;
+    }
+    actualizarPaginadorLocal(
+      dialogoPaginador,
+      dialogoAnterior,
+      dialogoSiguiente,
+      dialogoPaginaTexto,
+      enlacesPagina,
+      enlacesTotalPaginas,
+    );
   }
 
   function alCerrarDialogo() {
     if (cierreProcesado) return;
     cierreProcesado = true;
     peticionEnlaces += 1;
+    clearTimeout(enlacesTemporizador);
     limpiarTemporizadoresCopiado();
     const destino = botonEnlaces;
     botonEnlaces = null;
@@ -838,6 +1129,50 @@
   if (dialogo) dialogo.addEventListener("close", alCerrarDialogo);
   if (dialogoCerrar) dialogoCerrar.addEventListener("click", cerrarDialogo);
   if (dialogoCancelar) dialogoCancelar.addEventListener("click", cerrarDialogo);
+  if (dialogoFiltros) {
+    dialogoFiltros.addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      if (!enlacesOrgId) return;
+      void cargarEnlacesOrganizacion(enlacesOrgId, enlacesOrgNombre, {
+        pagina: 1,
+      });
+    });
+  }
+  if (dialogoBuscar) {
+    dialogoBuscar.addEventListener("input", () => {
+      clearTimeout(enlacesTemporizador);
+      enlacesTemporizador = setTimeout(() => {
+        if (!enlacesOrgId || !dialogoAbierto()) return;
+        void cargarEnlacesOrganizacion(enlacesOrgId, enlacesOrgNombre, {
+          pagina: 1,
+        });
+      }, 250);
+    });
+  }
+  if (dialogoEstadoSelect) {
+    dialogoEstadoSelect.addEventListener("change", () => {
+      if (!enlacesOrgId || !dialogoAbierto()) return;
+      void cargarEnlacesOrganizacion(enlacesOrgId, enlacesOrgNombre, {
+        pagina: 1,
+      });
+    });
+  }
+  if (dialogoAnterior) {
+    dialogoAnterior.addEventListener("click", () => {
+      if (!enlacesOrgId || enlacesPagina <= 1) return;
+      void cargarEnlacesOrganizacion(enlacesOrgId, enlacesOrgNombre, {
+        pagina: enlacesPagina - 1,
+      });
+    });
+  }
+  if (dialogoSiguiente) {
+    dialogoSiguiente.addEventListener("click", () => {
+      if (!enlacesOrgId || enlacesPagina >= enlacesTotalPaginas) return;
+      void cargarEnlacesOrganizacion(enlacesOrgId, enlacesOrgNombre, {
+        pagina: enlacesPagina + 1,
+      });
+    });
+  }
 
   document.addEventListener("click", async (evento) => {
     const origenEvento =
@@ -852,12 +1187,20 @@
     if (!Number.isInteger(orgId) || orgId <= 0) return;
     botonEnlaces = boton;
     cierreProcesado = false;
+    clearTimeout(enlacesTemporizador);
+    if (dialogoBuscar) dialogoBuscar.value = "";
+    if (dialogoEstadoSelect) dialogoEstadoSelect.value = "";
+    actualizarDescargaDialogo(orgId, 0);
     if (typeof dialogo.showModal === "function") {
       if (!dialogoAbierto()) dialogo.showModal();
     } else {
       dialogo.setAttribute("open", "");
     }
     if (dialogoCerrar) dialogoCerrar.focus();
-    await cargarEnlacesOrganizacion(orgId, boton.dataset.orgNombre || "");
+    await cargarEnlacesOrganizacion(orgId, boton.dataset.orgNombre || "", {
+      pagina: 1,
+      q: "",
+      estado: "",
+    });
   });
 })();

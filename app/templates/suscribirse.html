@@ -95,13 +95,10 @@
         </div>
         <div class="plan-organizacion-campos" data-plan-organizacion{% if formulario.plan|default('conjunto') != 'organizacion' %} hidden{% endif %}>
           <label>{{ t('suscribirse.cantidad_conjuntos') }}
-            <select name="cantidad" data-cantidad-conjuntos>
-              {% for numero in range(2, config.max_conjuntos_organizacion + 1) %}
-              <option value="{{ numero }}"{% if (formulario.cantidad|default(2))|int == numero %} selected{% endif %}>{{ numero }}</option>
-              {% endfor %}
-            </select>
+            <input type="number" name="cantidad" min="2" max="{{ config.max_conjuntos_organizacion }}" step="1" inputmode="numeric" value="{{ formulario.cantidad|default(2)|int }}" required data-cantidad-conjuntos>
           </label>
           <p class="hint">{{ t('suscribirse.cantidad_ayuda', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }}</p>
+          <p class="alert alerta" role="status" data-cantidad-aviso hidden>{{ t('suscribirse.cantidad_lote_grande_aviso', limite=50) }}</p>
           <div data-conjuntos-extra data-conjuntos-modo="extras">
             {% for extra in formulario.extras|default([]) %}
             <div class="row plan-extra-fila">

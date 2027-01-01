@@ -45,6 +45,9 @@ class NodoFalso {
   setAttribute(k, v) {
     this.attrs[k] = String(v);
   }
+  removeAttribute(k) {
+    delete this.attrs[k];
+  }
   getAttribute(k) {
     return this.attrs[k] ?? null;
   }
@@ -92,6 +95,8 @@ function crearEntorno({ fetchFn, tipo = "organizacion", opcional = false }) {
   lista.hidden = true;
   const vacioNodo = new NodoFalso("p");
   vacioNodo.hidden = true;
+  const masNodo = new NodoFalso("p");
+  masNodo.hidden = true;
   const estado = new NodoFalso("span");
   const limpiar = opcional ? new NodoFalso("button") : null;
   const contenedor = new NodoFalso("div");
@@ -105,6 +110,7 @@ function crearEntorno({ fetchFn, tipo = "organizacion", opcional = false }) {
     if (sel === "[data-combobox-entrada]") return entrada;
     if (sel === "[data-combobox-lista]") return lista;
     if (sel === "[data-combobox-vacio]") return vacioNodo;
+    if (sel === "[data-combobox-mas]") return masNodo;
     if (sel === "[data-combobox-estado]") return estado;
     if (sel === "[data-combobox-limpiar]") return limpiar;
     return null;
@@ -162,6 +168,7 @@ function crearEntorno({ fetchFn, tipo = "organizacion", opcional = false }) {
     entrada,
     lista,
     vacioNodo,
+    masNodo,
     estado,
     limpiar,
     cambiosValor,
@@ -277,4 +284,38 @@ test("combobox descarta items sin id válido y muestra estado vacío fuera del l
   expect(vacioNodo.hidden).toBe(false);
   expect(vacioNodo.textContent).toBe("plataforma.combobox_sin_resultados");
   expect(estado.textContent).toBe("plataforma.combobox_sin_resultados");
+});
+
+test("combobox anuncia carga con aria-busy y muestra pista has_more fuera del listbox", async () => {
+  let resolverFetch;
+  const { entrada, lista, masNodo, estado } = crearEntorno({
+    fetchFn: () =>
+      new Promise((resolve) => {
+        resolverFetch = resolve;
+      }),
+  });
+
+  entrada.value = "Org";
+  entrada.dispatchEvent({ type: "input" });
+  expect(entrada.getAttribute("aria-busy")).toBe("true");
+  expect(estado.textContent).toBe("plataforma.combobox_buscando");
+
+  resolverFetch({
+    ok: true,
+    json: async () => ({
+      ok: true,
+      items: [
+        { id: 1, name: "Org 1" },
+        { id: 2, name: "Org 2" },
+      ],
+      has_more: true,
+    }),
+  });
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(entrada.getAttribute("aria-busy")).toBe(null);
+  expect(lista.children.length).toBe(2);
+  expect(masNodo.hidden).toBe(false);
+  expect(masNodo.textContent).toBe("plataforma.combobox_mas_resultados:2");
+  expect(estado.textContent).toBe("plataforma.combobox_mas_resultados:2");
 });

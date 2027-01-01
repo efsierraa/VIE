@@ -327,21 +327,27 @@ test("superadmin pagina, busca una organización y crea un conjunto desde su det
     screen.getByRole("heading", "Organizaciones", { level: 2 }),
   ).toBeVisible();
 
-  // Paginación SSR de 25 por página -> navega a página 2.
-  const siguiente = screen.getByRole("link", /Siguiente/);
+  // Paginación SSR de 25 por página -> muestra "Página 1 de 2" y navega a página 2.
+  const navOrgs = screen.getByRole(
+    "navigation",
+    "Paginación de organizaciones",
+  );
+  await expect(navOrgs.getByText(/Página 1 de 2/)).toBeVisible();
+  const siguiente = navOrgs.getByRole("link", /Siguiente/);
   await expect(siguiente).toBeVisible();
   await siguiente.tap();
   await expect(browser).toHaveURL(/pagina=2/);
 
   // Búsqueda en servidor sin acentos encuentra Organización Escala 28.
-  await screen
+  const formOrgs = screen.getByRole("form", "Filtros de plataforma");
+  await formOrgs
     .getByLabel(/Buscar por organización/)
     .fill("organizacion escala 28");
-  await screen.getByRole("button", "Buscar").tap();
+  await formOrgs.getByRole("button", "Buscar").tap();
   const enlaceOrg = screen.getByRole("link", "Organización Escala 28");
   await expect(enlaceOrg).toBeVisible();
 
-  // Entra al detalle SSR y crea un conjunto con la organización ya fijada.
+  // Entra al detalle SSR, crea un conjunto y verifica formularios plegables <details>.
   await enlaceOrg.tap();
   await expect(browser).toHaveURL(/\/plataforma\/organizaciones\/\d+/);
   await expect(
@@ -352,4 +358,34 @@ test("superadmin pagina, busca una organización y crea un conjunto desde su det
   await screen.getByRole("button", "Crear conjunto").tap();
 
   await expect(screen.getByRole("heading", /Torre Escala 28/)).toBeVisible();
+  await expect(
+    screen.getByText("Editar conjunto", { visible: true }),
+  ).toBeVisible();
+  await expect(
+    screen.getByText("Crear administrador", { visible: true }),
+  ).toBeVisible();
+
+  // Modal «Enlaces de cobro» expone filtro de búsqueda y estado.
+  await screen.getByRole("button", /enlaces de cobro/i).tap();
+  const dialogo = screen.getByRole("dialog", "Enlaces de cobro");
+  await expect(dialogo).toBeVisible();
+  await expect(
+    dialogo.getByPlaceholder("Buscar conjunto o código"),
+  ).toBeVisible();
+  await expect(dialogo.getByLabel("Estado")).toBeVisible();
+  await expect(dialogo.getByText("Torre Escala 28")).toBeVisible();
+  await dialogo.getByRole("button", "Cerrar").last().tap();
+  await expect(dialogo).toBeHidden();
+});
+
+test("suscribirse usa campo numérico de cantidad para Plan Organización", async ({
+  app,
+  screen,
+}) => {
+  await app.open("/suscribirse");
+  await screen.getByRole("radio", /VIE Organización/).tap();
+  const campoCantidad = screen.getByRole("spinbutton", "Cantidad de conjuntos");
+  await expect(campoCantidad).toBeVisible();
+  await campoCantidad.fill("3");
+  await expect(screen.getByLabel("Nombre del conjunto")).toHaveCount(3);
 });
