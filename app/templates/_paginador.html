@@ -1,13 +1,14 @@
 {# Macro de paginación accesible con "Página X de Y" y salto directo (#466). #}
 {% macro paginador_bloque(p, aria_label, ancla_override="") %}
 {% set total_pags = p.total_paginas if p.total_paginas is defined and p.total_paginas else none %}
-{% set ancla_efectiva = ancla_override or (p.ancla if p.ancla is defined else '') %}
+{% set ancla_pager = p.ancla if p.ancla is defined else '' %}
+{% set ancla_efectiva = ancla_override or ancla_pager %}
 {% set sufijo = ('#' ~ ancla_efectiva) if ancla_efectiva else '' %}
 {% if p.anterior or p.siguiente or (total_pags and total_pags > 1) %}
 <nav class="paginador" aria-label="{{ aria_label|e }}">
   <div class="paginador-controles">
     {% if p.anterior %}
-    <a class="small" href="{{ p.url_anterior if (not ancla_override or p.ancla == ancla_override) else (p.url_anterior.split('#')[0] ~ sufijo) }}">{{ t('comun.anterior') }}</a>
+    <a class="small" href="{{ p.url_anterior if (not ancla_override or ancla_pager == ancla_override) else (p.url_anterior.split('#')[0] ~ sufijo) }}">{{ t('comun.anterior') }}</a>
     {% endif %}
     <span class="paginador-estado">
       {% if total_pags %}
@@ -17,14 +18,14 @@
       {% endif %}
     </span>
     {% if p.siguiente %}
-    <a class="small" href="{{ p.url_siguiente if (not ancla_override or p.ancla == ancla_override) else (p.url_siguiente.split('#')[0] ~ sufijo) }}">{{ t('comun.siguiente') }}</a>
+    <a class="small" href="{{ p.url_siguiente if (not ancla_override or ancla_pager == ancla_override) else (p.url_siguiente.split('#')[0] ~ sufijo) }}">{{ t('comun.siguiente') }}</a>
     {% endif %}
   </div>
   {% if total_pags and total_pags > 2 and p.ruta is defined and p.clave is defined %}
   <form class="paginador-salto" method="get" action="{{ p.ruta }}{{ sufijo }}">
     {% for fk, fv in (p.filtros|default({})).items() %}
     {% if fk != p.clave %}
-    <input type="hidden" name="{{ fk }}" value="{{ fv }}">
+    <input type="hidden" name="{{ fk|e }}" value="{{ fv|e }}">
     {% endif %}
     {% endfor %}
     <label class="paginador-salto-label">{{ t('comun.ir_a_pagina') }}

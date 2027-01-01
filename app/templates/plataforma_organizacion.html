@@ -217,7 +217,7 @@
   </article>
   {% endfor %}
 
-  {{ paginador_bloque(pager_conjuntos, t('plataforma.paginacion_conjuntos_aria'), 'conjuntos-organizacion') }}
+  {% if pager_conjuntos is defined %}{{ paginador_bloque(pager_conjuntos, t('plataforma.paginacion_conjuntos_aria'), 'conjuntos-organizacion') }}{% endif %}
 </section>
 
 {% include "_dialogo_enlaces_org.html" %}

@@ -45,6 +45,9 @@ class NodoFalso {
   setAttribute(k, v) {
     this.attrs[k] = String(v);
   }
+  removeAttribute(k) {
+    delete this.attrs[k];
+  }
   getAttribute(k) {
     return this.attrs[k] ?? null;
   }
@@ -310,7 +313,7 @@ test("combobox anuncia carga con aria-busy y muestra pista has_more fuera del li
   });
   await new Promise((r) => setTimeout(r, 0));
 
-  expect(entrada.getAttribute("aria-busy")).toBe("false");
+  expect(entrada.getAttribute("aria-busy")).toBe(null);
   expect(lista.children.length).toBe(2);
   expect(masNodo.hidden).toBe(false);
   expect(masNodo.textContent).toBe("plataforma.combobox_mas_resultados:2");

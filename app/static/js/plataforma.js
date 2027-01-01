@@ -250,6 +250,15 @@ if (formFiltrosPlataforma) {
   if (filtroPendientes)
     filtroPendientes.addEventListener("change", enviarFiltros);
   if (selectorOrden) selectorOrden.addEventListener("change", enviarFiltros);
+  const limpiarOcupadoFiltros = () => {
+    formFiltrosPlataforma.removeAttribute("aria-busy");
+    const botonEnviar = formFiltrosPlataforma.querySelector(
+      'button[type="submit"]',
+    );
+    if (botonEnviar instanceof HTMLButtonElement) {
+      botonEnviar.removeAttribute("aria-busy");
+    }
+  };
   formFiltrosPlataforma.addEventListener("submit", () => {
     formFiltrosPlataforma.setAttribute("aria-busy", "true");
     const botonEnviar = formFiltrosPlataforma.querySelector(
@@ -259,6 +268,7 @@ if (formFiltrosPlataforma) {
       botonEnviar.setAttribute("aria-busy", "true");
     }
   });
+  window.addEventListener("pageshow", limpiarOcupadoFiltros);
   resaltarCoincidenciasPagina();
 }
 

@@ -1632,12 +1632,15 @@ dialog::backdrop {
   gap: 0.45rem;
   margin: 0.5rem 0;
 }
+.csv-filtros-rapidos button.small {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+}
 .csv-filtros-rapidos button[aria-pressed="true"] {
   background: var(--verde-suave);
   color: var(--verde-oscuro);
-  border: 1px solid var(--verde);
-  border-radius: 6px;
-  padding: 0.25rem 0.6rem;
+  border-color: var(--verde);
   text-decoration: none;
 }
 .dialogo-enlaces-filtros {

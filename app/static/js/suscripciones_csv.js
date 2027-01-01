@@ -714,9 +714,7 @@
   function configurarDescargaEnlaces(nodo, orgId, cantidad) {
     if (!nodo) return;
     const id = Number(orgId);
-    const total = Array.isArray(cantidad)
-      ? cantidad.length
-      : Number(cantidad || 0);
+    const total = Number(cantidad || 0);
     if (Number.isInteger(id) && id > 0 && total > 0) {
       nodo.href = urlOrg(id, "/enlaces.csv");
       nodo.hidden = false;
@@ -815,8 +813,14 @@
   }
   if (vistaSiguiente) {
     vistaSiguiente.addEventListener("click", () => {
-      previewPagina += 1;
-      pintarPaginaPreview();
+      const totalPaginas = Math.max(
+        1,
+        Math.ceil(filasPreviewFiltradas().length / CSV_FILAS_POR_PAGINA),
+      );
+      if (previewPagina < totalPaginas) {
+        previewPagina += 1;
+        pintarPaginaPreview();
+      }
     });
   }
   if (resultadoAnterior) {
@@ -829,8 +833,14 @@
   }
   if (resultadoSiguiente) {
     resultadoSiguiente.addEventListener("click", () => {
-      resultadoPagina += 1;
-      pintarPaginaResultado();
+      const totalPaginas = Math.max(
+        1,
+        Math.ceil(resultadoEnlaces.length / CSV_FILAS_POR_PAGINA),
+      );
+      if (resultadoPagina < totalPaginas) {
+        resultadoPagina += 1;
+        pintarPaginaResultado();
+      }
     });
   }
 
@@ -1020,6 +1030,8 @@
       texto("plataforma.suscripciones_csv_enlaces_cargando"),
     );
 
+    const endpoint = urlOrg(orgId, "/enlaces");
+    if (!endpoint) return;
     const params = new URLSearchParams();
     params.set("pagina", String(pagina));
     params.set("por_pagina", String(CSV_FILAS_POR_PAGINA));
@@ -1027,7 +1039,7 @@
     if (estado) params.set("estado", estado);
 
     const lectura = await peticionJson(
-      `${urlOrg(orgId, "/enlaces")}?${params.toString()}`,
+      `${endpoint}?${params.toString()}`,
       { headers: { Accept: "application/json" }, credentials: "same-origin" },
       "plataforma.suscripciones_csv_enlaces_error",
       "suscripciones_csv_enlaces_red",
@@ -1175,6 +1187,7 @@
     if (!Number.isInteger(orgId) || orgId <= 0) return;
     botonEnlaces = boton;
     cierreProcesado = false;
+    clearTimeout(enlacesTemporizador);
     if (dialogoBuscar) dialogoBuscar.value = "";
     if (dialogoEstadoSelect) dialogoEstadoSelect.value = "";
     actualizarDescargaDialogo(orgId, 0);
