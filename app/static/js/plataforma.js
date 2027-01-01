@@ -209,19 +209,35 @@ function resaltarCoincidenciasPagina() {
   if (!entradaBusqueda) return;
   const consulta = normalizarBusqueda(entradaBusqueda.value);
   if (!consulta) return;
-  const orgs = document.querySelectorAll("details.org");
-  orgs.forEach((org) => {
-    org.querySelectorAll(".conjunto").forEach((conjunto) => {
-      const coincide = (conjunto.dataset.buscar || "").includes(consulta);
-      conjunto.dataset.coincide = coincide ? "1" : "";
-    });
+  document.querySelectorAll(".conjunto").forEach((conjunto) => {
+    const coincide = (conjunto.dataset.buscar || "").includes(consulta);
+    conjunto.dataset.coincide = coincide ? "1" : "";
   });
-  if (orgs.length > 0 && orgs.length <= 3) {
-    orgs.forEach((org) => {
-      org.open = true;
-    });
-  }
 }
+
+function abrirDetalleAncla(hash) {
+  const destinoId = String(hash || "").replace(/^#/, "");
+  if (!destinoId) return;
+  const destino = document.getElementById(destinoId);
+  if (!destino) return;
+  if (destino instanceof HTMLDetailsElement) {
+    destino.open = true;
+    return;
+  }
+  const contenedor = destino.closest("details");
+  if (contenedor instanceof HTMLDetailsElement) contenedor.open = true;
+}
+
+document.addEventListener("click", (ev) => {
+  const enlace =
+    ev.target instanceof Element
+      ? ev.target.closest('main a[href^="#"]')
+      : null;
+  if (!enlace) return;
+  abrirDetalleAncla(enlace.getAttribute("href"));
+});
+
+abrirDetalleAncla(window.location.hash);
 
 if (formFiltrosPlataforma) {
   const enviarFiltros = () => {
@@ -295,14 +311,10 @@ document.addEventListener("submit", async (evento) => {
         "/api/plataforma/organizaciones",
         "POST",
         { nombre: datos.nombre },
+        null,
         (respuesta) =>
           respuesta.organization
-            ? "details.org" +
-              selectorAtributo("data-org", respuesta.organization.id)
-            : null,
-        (respuesta) =>
-          respuesta.organization
-            ? `/plataforma?org=${encodeURIComponent(String(respuesta.organization.id))}`
+            ? `/plataforma/organizaciones/${encodeURIComponent(String(respuesta.organization.id))}#nuevo-conjunto`
             : "",
       );
       return;
@@ -319,7 +331,7 @@ document.addEventListener("submit", async (evento) => {
         `/api/plataforma/organizaciones/${orgId}`,
         "PATCH",
         { nombre: datos.nombre },
-        "details.org" + selectorAtributo("data-org", orgId),
+        "#org-gestion-titulo",
       );
       return;
     }
@@ -365,7 +377,7 @@ document.addEventListener("submit", async (evento) => {
             : null,
         (respuesta) =>
           respuesta.conjunto
-            ? `/plataforma?org=${encodeURIComponent(String(orgId))}&conjunto=${encodeURIComponent(String(respuesta.conjunto.id))}`
+            ? `/plataforma/organizaciones/${encodeURIComponent(String(orgId))}?conjunto=${encodeURIComponent(String(respuesta.conjunto.id))}`
             : "",
       );
       return;
@@ -440,6 +452,8 @@ document.addEventListener("submit", async (evento) => {
       // El estado y el país solo viajan si cambiaron: editar el nombre no
       // desactiva nada ni reenvía un país legado que el backend no habilitaría.
       const cuerpo = { nombre: datos.nombre, codigo: datos.codigo };
+      const orgContexto = idValido(form.dataset.orgId);
+      if (orgContexto) cuerpo.organization_id = orgContexto;
       if (paisCambio) cuerpo.pais = paisSeleccionadoNorm;
       if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
       await guardar(
@@ -460,16 +474,19 @@ document.addEventListener("submit", async (evento) => {
         !confirm(window.tSeguro("js.invitacion.enlace_pendiente"))
       )
         return;
+      const cuerpoAdmin = {
+        nombres: datos.nombres,
+        apellidos: datos.apellidos,
+        username: datos.username,
+        celular: datos.celular || "",
+        email: datos.email || "",
+      };
+      const orgAdmin = idValido(form.dataset.orgId);
+      if (orgAdmin) cuerpoAdmin.organization_id = orgAdmin;
       const respuesta = await pedir(
         `/api/plataforma/conjuntos/${conjuntoId}/admins`,
         "POST",
-        {
-          nombres: datos.nombres,
-          apellidos: datos.apellidos,
-          username: datos.username,
-          celular: datos.celular || "",
-          email: datos.email || "",
-        },
+        cuerpoAdmin,
       );
       if (!respuesta) return;
       entregarRespuestaInvitacion(
@@ -665,10 +682,13 @@ document.addEventListener("click", async (evento) => {
         ? window.t("js.plataforma.confirmar_activar_conjunto")
         : window.t("js.plataforma.confirmar_desactivar_conjunto");
       if (!confirm(pregunta)) return;
+      const cuerpoEstado = { activo: activar };
+      const orgEstado = idValido(boton.dataset.orgId);
+      if (orgEstado) cuerpoEstado.organization_id = orgEstado;
       await guardar(
         `/api/plataforma/conjuntos/${conjuntoId}`,
         "PATCH",
-        { activo: activar },
+        cuerpoEstado,
         ".conjunto" + selectorAtributo("data-conjunto", conjuntoId),
       );
       return;

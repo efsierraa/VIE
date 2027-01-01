@@ -197,10 +197,10 @@ def test_paginas_muestran_tarjetas_y_previa(client, entorno_marca):
 
     cliente_plataforma = client.__class__(app)
     _login_super(cliente_plataforma, entorno_marca)
-    r = cliente_plataforma.get("/plataforma")
+    org_id = entorno_marca["org_id"]
+    r = cliente_plataforma.get(f"/plataforma/organizaciones/{org_id}")
     assert r.status_code == 200
     html = r.text
-    org_id = entorno_marca["org_id"]
     assert f'id="marca-organizacion-{org_id}"' in html
     assert f'data-endpoint="/api/plataforma/organizaciones/{org_id}/marca"' in html
     assert "Marca de la organización" in html
@@ -215,7 +215,9 @@ def test_base_organizacion_aplica_a_conjuntos_pasados_presentes_y_futuros(client
     )
     assert r.status_code == 200, r.text
     assert r.json()["tema"] == "petroleo"
-    html_plataforma = client.get("/plataforma").text
+    html_plataforma = client.get(
+        f"/plataforma/organizaciones/{entorno_marca['org_id']}"
+    ).text
     assert "personalizado de la organización" in html_plataforma
     assert "Tema actual: Petróleo (heredado de la organización)" not in html_plataforma
     with SessionLocal() as db:

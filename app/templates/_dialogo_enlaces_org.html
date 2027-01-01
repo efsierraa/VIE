@@ -1,0 +1,29 @@
+<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso dialogo-ancho" closedby="closerequest" aria-labelledby="dialogo-enlaces-organizacion-titulo" aria-describedby="dialogo-enlaces-organizacion-resumen">
+  <div class="dialogo-uso-cabecera">
+    <h2 id="dialogo-enlaces-organizacion-titulo">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</h2>
+    <button type="button" class="cerrar-tarjeta" id="dialogo-enlaces-organizacion-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
+  </div>
+  <p id="dialogo-enlaces-organizacion-resumen" class="hint"></p>
+  <p id="dialogo-enlaces-organizacion-estado" class="hint" role="status" aria-live="polite" hidden></p>
+  <p id="dialogo-enlaces-organizacion-error" class="alert error" role="alert" hidden></p>
+  <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-labelledby="dialogo-enlaces-organizacion-titulo">
+    <table class="tabla-cartas" aria-labelledby="dialogo-enlaces-organizacion-titulo">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('plataforma.suscripciones_csv_col_conjunto') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_csv_col_codigo') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_csv_col_estado') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_csv_col_precio') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_csv_col_enlace') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_csv_col_accion') }}</th>
+        </tr>
+      </thead>
+      <tbody id="dialogo-enlaces-organizacion-filas"></tbody>
+    </table>
+  </div>
+  <p id="dialogo-enlaces-organizacion-vacio" class="hint" hidden>{{ t('plataforma.suscripciones_csv_enlaces_vacio') }}</p>
+  <div class="row">
+    <a id="dialogo-enlaces-organizacion-descargar" class="button secundario" href="#" download hidden>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a>
+    <button type="button" class="secundario" id="dialogo-enlaces-organizacion-cancelar">{{ t('comun.cerrar') }}</button>
+  </div>
+</dialog>

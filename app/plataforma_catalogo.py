@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from sqlalchemy import and_, exists, func, or_
+from sqlalchemy import and_, case, exists, func, or_
 from sqlalchemy.orm import Session
 
 from app import paises, pii
@@ -17,6 +17,7 @@ from app.models import Conjunto, Invitation, Organization, User
 from app.utils import utcnow
 
 ORGS_POR_PAGINA = 25
+CONJUNTOS_POR_PAGINA = 20
 MAX_BUSQUEDA_REMOTA = 20
 MAX_LARGO_CONSULTA = 120
 MAX_TOKENS_CONSULTA = 12
@@ -377,30 +378,86 @@ def listar_organizaciones_paginadas(
     }
 
 
-def cargar_conjuntos_con_admins(
+def listar_conjuntos_organizacion_paginados(
     db: Session,
-    org_ids: list[int],
+    organization_id: int,
     *,
+    q: str | None = None,
+    solo_pendientes: bool = False,
+    pagina: int = 1,
+    por_pagina: int = CONJUNTOS_POR_PAGINA,
+    conjunto_recomendado_id: int | None = None,
+    total_sin_filtro: int | None = None,
     ahora=None,
     perfil_traducido_fn,
     texto_busqueda_fn,
-) -> dict[int, list[dict]]:
-    """Carga conjuntos, admins e invitaciones solo para los org_ids solicitados (lotes <= 500)."""
-    ids_unicos = list(dict.fromkeys(org_ids))
-    if not ids_unicos:
-        return {}
+) -> dict:
+    """Lista paginada de conjuntos de una organización con admins e invitaciones en lotes.
+
+    Cuando ``conjunto_recomendado_id`` está definido y no hay filtros activos, el
+    orden SQL antepone ese conjunto sin duplicarlo entre páginas ni exceder ``por_pagina``.
+    """
     marca_tiempo = ahora or utcnow()
-    conjuntos: list[Conjunto] = []
-    for inicio in range(0, len(ids_unicos), LOTE_IN):
-        lote = ids_unicos[inicio : inicio + LOTE_IN]
-        conjuntos.extend(
-            db.query(Conjunto)
-            .filter(Conjunto.organization_id.in_(lote))
-            .order_by(Conjunto.name, Conjunto.id)
-            .all()
+    pagina_segura = max(int(pagina or 1), 1)
+    q_limpio = limpiar_consulta(q)
+    q_norm = normalizar_consulta(q_limpio)
+
+    consulta = db.query(Conjunto).filter(Conjunto.organization_id == organization_id)
+    if q_norm:
+        tokens = _tokens_consulta(q_norm)
+        condiciones = [
+            _coincide_todos_tokens(_expr_normalizada(Conjunto.name), tokens),
+            _coincide_todos_tokens(_expr_normalizada(Conjunto.code), tokens),
+        ]
+        codigos_pais = _paises_coincidentes(q_norm)
+        if codigos_pais:
+            condiciones.append(Conjunto.pais.in_(codigos_pais))
+        if q_limpio:
+            condiciones.append(
+                exists().where(
+                    User.conjunto_id == Conjunto.id,
+                    User.role == "admin",
+                    User.username == q_limpio,
+                )
+            )
+        consulta = consulta.filter(or_(*condiciones))
+
+    if solo_pendientes:
+        consulta = consulta.filter(
+            exists().where(
+                User.conjunto_id == Conjunto.id,
+                User.role == "admin",
+                Invitation.user_id == User.id,
+                Invitation.used_at.is_(None),
+                Invitation.revoked_at.is_(None),
+                Invitation.expires_at > marca_tiempo,
+            )
         )
-    conjuntos.sort(key=lambda c: (normalizar_consulta(c.name), c.id))
-    ids_conjunto = [c.id for c in conjuntos]
+
+    hay_filtro = bool(q_norm or solo_pendientes)
+    if not hay_filtro and total_sin_filtro is not None:
+        total_filtrados = int(total_sin_filtro)
+    else:
+        total_filtrados = int(
+            consulta.with_entities(func.count(Conjunto.id)).scalar() or 0
+        )
+    criterios_orden = [func.lower(Conjunto.name), Conjunto.id]
+    if conjunto_recomendado_id is not None and not hay_filtro:
+        criterios_orden = [
+            case((Conjunto.id == conjunto_recomendado_id, 0), else_=1),
+            *criterios_orden,
+        ]
+    filas = (
+        consulta.order_by(*criterios_orden)
+        .offset((pagina_segura - 1) * por_pagina)
+        .limit(por_pagina + 1)
+        .all()
+    )
+    hay_anterior = pagina_segura > 1
+    hay_siguiente = len(filas) > por_pagina
+    conjuntos_pagina = list(filas[:por_pagina])
+
+    ids_conjunto = [c.id for c in conjuntos_pagina]
     cuentas_admin: list[User] = []
     for inicio in range(0, len(ids_conjunto), LOTE_IN):
         lote = ids_conjunto[inicio : inicio + LOTE_IN]
@@ -415,8 +472,8 @@ def cargar_conjuntos_con_admins(
         admins_por_conjunto.setdefault(cuenta.conjunto_id, []).append(cuenta)
     invitaciones = _invitaciones_por_usuarios(db, [u.id for u in cuentas_admin])
 
-    por_org: dict[int, list[dict]] = {}
-    for fila_conjunto in conjuntos:
+    items = []
+    for fila_conjunto in conjuntos_pagina:
         pendientes = []
         for cuenta in admins_por_conjunto.get(fila_conjunto.id, []):
             inv = invitaciones.get(cuenta.id)
@@ -435,14 +492,13 @@ def cargar_conjuntos_con_admins(
                 }
             )
         perfil_conjunto = perfil_traducido_fn(fila_conjunto.pais)
-        n_pendientes = sum(1 for item in pendientes if item["pendiente"])
-        por_org.setdefault(fila_conjunto.organization_id, []).append(
+        items.append(
             {
                 "c": fila_conjunto,
                 "admins": pendientes,
                 "perfil": perfil_conjunto,
                 "n_admins": len(pendientes),
-                "n_pendientes": n_pendientes,
+                "n_pendientes": sum(1 for item in pendientes if item["pendiente"]),
                 "buscar": texto_busqueda_fn(
                     fila_conjunto.name,
                     fila_conjunto.code,
@@ -452,7 +508,17 @@ def cargar_conjuntos_con_admins(
                 ),
             }
         )
-    return por_org
+
+    return {
+        "items": items,
+        "total_filtrados": total_filtrados,
+        "pagina": pagina_segura,
+        "hay_anterior": hay_anterior,
+        "hay_siguiente": hay_siguiente,
+        "q": q_limpio,
+        "solo_pendientes": bool(solo_pendientes),
+        "hay_filtro": hay_filtro,
+    }
 
 
 def buscar_organizaciones_remoto(

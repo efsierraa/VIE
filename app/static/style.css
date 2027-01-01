@@ -1429,8 +1429,10 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   position: sticky;
   top: 0;
   z-index: 20;
-  display: grid;
-  gap: 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
   margin-bottom: 1rem;
   padding: 0.55rem 0.6rem;
   background: #fff;
@@ -1438,7 +1440,7 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   border-radius: var(--radio);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
-.busqueda-plataforma { min-width: 0; }
+.busqueda-plataforma { flex: 1 1 26rem; min-width: 0; }
 .busqueda-plataforma input {
   width: 100%;
   min-width: 0;
@@ -1557,8 +1559,262 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
+
+/* Skip link accesible para teclado (WCAG 2.4.1) */
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -100px;
+  z-index: 200;
+  padding: 0.6rem 0.9rem;
+  background: var(--verde-oscuro);
+  color: #fff;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.skip-link:focus-visible {
+  top: 0.75rem;
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Ancho adaptable en escritorio para consolas densas (/plataforma, #460) */
+@media (min-width: 900px) {
+  .wrap.wrap-ancho {
+    max-width: 1100px;
+  }
+}
+
+.plataforma-saltos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.65rem;
+  background: #fff;
+  border: 1px solid var(--gris-borde);
+  border-radius: var(--radio);
+}
+.plataforma-saltos a.small {
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  text-decoration: none;
+  background: var(--verde-suave);
+  color: var(--verde-oscuro);
+}
+.plataforma-saltos a.small.salto-principal {
+  font-weight: 600;
+  border: 1px solid var(--verde);
+}
+.plataforma-saltos a.small:hover {
+  background: var(--verde);
+  color: #fff;
+}
+.plataforma-saltos a.small:focus-visible {
+  outline: 2px solid var(--verde-oscuro);
+  outline-offset: 2px;
+}
+
+.catalogo-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.catalogo-cabecera > h2 {
+  margin: 0;
+}
+.nueva-org-desplegable {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.nueva-org-desplegable > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  background: var(--verde);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.nueva-org-desplegable > summary::-webkit-details-marker {
+  display: none;
+}
+.nueva-org-desplegable > summary:hover {
+  background: var(--verde-oscuro);
+}
+.nueva-org-desplegable > summary:focus-visible {
+  outline: 2px solid var(--verde-oscuro);
+  outline-offset: 2px;
+}
+.nueva-org-desplegable[open] {
+  width: 100%;
+  padding: 0.85rem;
+  background: #fff;
+  border: 1px solid var(--gris-borde);
+  border-radius: var(--radio);
+}
+.nueva-org-desplegable[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+.org-recomendada-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  border-color: var(--verde);
+  box-shadow: 0 0 0 2px var(--verde-suave);
+}
+.org-recomendada-acciones {
+  margin: 0;
+}
+.org-nombre {
+  overflow-wrap: anywhere;
+}
+.org-enlace-principal {
+  font-weight: 600;
+  color: var(--verde-oscuro);
+  text-decoration: none;
+}
+.org-enlace-principal:hover {
+  text-decoration: underline;
+}
+.org-enlace-principal:focus-visible {
+  outline: 2px solid var(--verde-oscuro);
+  outline-offset: 2px;
+}
+.migas-plataforma {
+  margin: 0 0 0.65rem;
+}
+.org-detalle-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.85rem;
+}
+.org-detalle-cabecera h1 {
+  margin: 0;
+}
+.org-acciones-extra {
+  margin-top: 0.65rem;
+}
+.operacion-global-titulo {
+  margin-top: 1.75rem;
+}
+.tabla-orgs td {
+  vertical-align: top;
+}
+.acciones-fila {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+}
+.acciones-fila a.small,
+.acciones-fila button.small {
+  margin: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+
+/* Foco visible en todos los summaries desplegables (WCAG 2.4.7) */
+details.card summary:focus-visible,
+.pagos-manuales-historial > summary:focus-visible {
+  outline: 2px solid var(--verde-oscuro);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Evita que la barra pegajosa tape el destino al saltar a anclas (WCAG 2.4.11) */
+#catalogo-organizaciones,
+#pagos-manuales,
+#suscripciones-csv,
+#suscripciones-config,
+#estadisticas-web,
+#integraciones,
+#asistente-config,
+#asistente-uso,
+#modo-developer,
+#nuevo-conjunto,
+#conjuntos-organizacion,
+#marca-organizacion-detalle,
+.conjunto {
+  scroll-margin-top: 4.5rem;
+}
+
+/* Aislamiento de renderizado en filas uniformes de la tabla de organizaciones */
+.tabla-orgs tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+}
+
+/* Objetivos de puntero WCAG 2.5.8 (>=24px en escritorio, >=44px en móvil) */
+@media (min-width: 701px) {
+  .wrap-ancho button.small,
+  .wrap-ancho a.small {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+  }
+}
+@media (max-width: 560px) {
+  .plataforma-barra {
+    position: static;
+    box-shadow: none;
+  }
+}
+@media (max-width: 700px) {
+  .plataforma-saltos {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.45rem 0.6rem;
+    gap: 0.45rem;
+  }
+  .plataforma-saltos a.small {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+  #plataforma-busqueda,
+  .wrap-ancho input[type="file"] {
+    min-height: 44px;
+  }
+  .wrap-ancho .cerrar-tarjeta {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .tabla-cartas .acciones-fila {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.4rem 0.75rem;
+  }
+  #marca-organizacion-detalle > summary {
+    align-items: flex-start;
+    padding: 0.55rem 0;
+  }
+  #marca-organizacion-detalle > summary::before {
+    margin-top: 0.4rem;
+  }
+}
 .plataforma-barra .check { font-size: 0.9rem; }
 .plataforma-contadores {
+  flex: 1 0 100%;
   margin: 0;
   font-size: 0.82rem;
   color: var(--gris-texto);
@@ -1887,11 +2143,6 @@ a.github:hover { background: #000; }
     gap: 0.5rem;
   }
   .acciones-cuenta-botones button.small { margin: 0; }
-}
-
-@media (min-width: 560px) {
-  .plataforma-barra { grid-template-columns: 1fr auto; align-items: end; }
-  .plataforma-contadores { grid-column: 1 / -1; }
 }
 
 @media (max-width: 480px) {

@@ -83,7 +83,8 @@ async function expectSinEstadoRol(
 
 async function iniciarSesion(
   { app, screen, browser }: ContextoWeb,
-  rol: "admin" | "guarda" | "residente",
+  rol: "admin" | "guarda" | "residente" | "superadmin",
+  codigoConjunto = "e2e",
 ) {
   await browser.clearCookies();
   await app.open("/login");
@@ -91,7 +92,7 @@ async function iniciarSesion(
     screen.getByRole("heading", "Ingresar", { level: 1 }),
   ).toBeVisible();
   const cuenta = credentials.user(rol);
-  await screen.getByLabel("Código del conjunto").fill("e2e");
+  await screen.getByLabel("Código del conjunto").fill(codigoConjunto);
   await screen.getByLabel("Usuario").fill(cuenta.username);
   await screen.getByLabel(/^Clave/).fill(cuenta.password);
   await screen.getByRole("button", "Entrar").tap();
@@ -312,4 +313,43 @@ test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
   ).toHaveCount(0);
   await expectSinEstadoRol(browser, ANUNCIO_DOMICILIARIO);
   await expectEstadoRol(browser, ANUNCIO_REQUERIDO);
+});
+
+test("superadmin pagina, busca una organización y crea un conjunto desde su detalle", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "superadmin", "plataforma");
+
+  await expect(browser).toHaveURL("/plataforma");
+  await expect(
+    screen.getByRole("heading", "Organizaciones", { level: 2 }),
+  ).toBeVisible();
+
+  // Paginación SSR de 25 por página -> navega a página 2.
+  const siguiente = screen.getByRole("link", /Siguiente/);
+  await expect(siguiente).toBeVisible();
+  await siguiente.tap();
+  await expect(browser).toHaveURL(/pagina=2/);
+
+  // Búsqueda en servidor sin acentos encuentra Organización Escala 28.
+  await screen
+    .getByLabel(/Buscar por organización/)
+    .fill("organizacion escala 28");
+  await screen.getByRole("button", "Buscar").tap();
+  const enlaceOrg = screen.getByRole("link", "Organización Escala 28");
+  await expect(enlaceOrg).toBeVisible();
+
+  // Entra al detalle SSR y crea un conjunto con la organización ya fijada.
+  await enlaceOrg.tap();
+  await expect(browser).toHaveURL(/\/plataforma\/organizaciones\/\d+/);
+  await expect(
+    screen.getByRole("heading", "Organización Escala 28", { level: 1 }),
+  ).toBeVisible();
+  await screen.getByLabel("Conjunto").fill("Torre Escala 28");
+  await screen.getByLabel("Código").fill("escala28");
+  await screen.getByRole("button", "Crear conjunto").tap();
+
+  await expect(screen.getByRole("heading", /Torre Escala 28/)).toBeVisible();
 });

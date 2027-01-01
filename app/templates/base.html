@@ -39,6 +39,7 @@
 {% set muestra_menu = user is defined and user and usuario_con_acceso(user) and not ocultar_menu_flotante|default(false) %}
 {% set muestra_asistente = muestra_menu and not ocultar_asistente|default(false) %}
 {% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
+<a class="skip-link" href="#contenido-principal">{{ t('base.saltar_contenido') }}</a>
 <header class="top">
   <a class="brand{% if marca_vie.logo_url %} con-logo{% endif %}" href="/">
     {% if marca_vie.logo_url %}<img class="brand-logo" src="{{ marca_vie.logo_url|e }}" alt="VIE" width="176" height="38">{% endif %}
@@ -80,7 +81,7 @@
     </form>
   </nav>
 </header>
-<main class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
+<main id="contenido-principal" tabindex="-1" class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
 {% if prueba_aviso is defined and prueba_aviso and prueba_aviso.dias_restantes is not none and prueba_aviso.fecha_fin and user is defined and user and user.role == 'admin' and not ruta_actual.startswith(('/suscripcion', '/suscribirse', '/plataforma')) %}
 <p class="alert {{ 'error' if (prueba_aviso.vencida|default(false) or prueba_aviso.por_vencer|default(false)) else 'alerta' }} banda-prueba" role="status">
   {% if prueba_aviso.vencida|default(false) %}

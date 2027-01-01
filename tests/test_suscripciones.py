@@ -1232,9 +1232,8 @@ def test_panel_pagos_manuales_muestra_pendientes_historial_y_precio_por_fila(cli
         assert 'role="status"' in bloque
         assert 'scope="col"' in bloque
 
-        bloque_suscripciones = html[
-            html.index('id="suscripciones-config"') : html.index('<details class="card org"')
-        ]
+        inicio_susc = html.index('id="suscripciones-config"')
+        bloque_suscripciones = html[inicio_susc : html.index("</details>", inicio_susc)]
         assert "data-suscripcion-accion" not in bloque_suscripciones
         assert "Solicitudes de pago manual" not in bloque_suscripciones
         assert 'href="#pagos-manuales"' in bloque_suscripciones

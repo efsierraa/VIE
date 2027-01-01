@@ -683,14 +683,14 @@ def _cookies_plataforma(respuesta) -> list[str]:
 
 
 def _detalle_org(html: str, org_id: int) -> str:
-    bloque = re.search(rf'<details class="card org" data-org="{org_id}"[^>]*>', html)
+    bloque = re.search(rf'<article class="card org-recomendada-banner" data-org="{org_id}"[^>]*>', html)
     assert bloque is not None
     return bloque.group(0)
 
 
 def _bloque_conjunto(html: str, conjunto_id: int) -> str:
-    comienzo = html.index(f'<div class="card conjunto" data-conjunto="{conjunto_id}"')
-    return html[comienzo : html.index("\n  </div>", comienzo)]
+    comienzo = html.index(f'<article class="card conjunto" data-conjunto="{conjunto_id}"')
+    return html[comienzo : html.index("</article>", comienzo)]
 
 
 def test_plataforma_guarda_y_lee_recomendacion(plataforma_recuerdo):
@@ -717,14 +717,18 @@ def test_plataforma_guarda_y_lee_recomendacion(plataforma_recuerdo):
     assert r.status_code == 200
     assert _cookies_plataforma(r) == []
     assert f'name="organization_id" value="{ctx["org_a"]}"' in r.text
-    detalle = _detalle_org(r.text, ctx["org_a"])
-    assert " open" in detalle
-    assert 'data-recomendada="1"' in detalle
-    assert 'data-recomendado="1"' in r.text
+    banner = _detalle_org(r.text, ctx["org_a"])
+    assert 'data-recomendada="1"' in banner
+    assert f'data-conjunto-recomendado="{ctx["con_a"]}"' in banner
     assert ">Recomendada<" in r.text
-    assert ">Recomendado<" in r.text
-    # El formulario de administrador del conjunto recomendado queda en su organización.
-    assert f'data-accion="admin" data-conjunto="{ctx["con_a"]}"' in _bloque_conjunto(r.text, ctx["con_a"])
+    assert "Recomendado<" in r.text
+
+    # El detalle SSR de la organización resalta el conjunto recomendado y su alta de admin.
+    r_det = client.get(f"/plataforma/organizaciones/{ctx['org_a']}")
+    assert r_det.status_code == 200
+    bloque_a = _bloque_conjunto(r_det.text, ctx["con_a"])
+    assert 'data-recomendado="1"' in bloque_a
+    assert f'data-accion="admin" data-conjunto="{ctx["con_a"]}"' in bloque_a
 
 
 def test_query_gana_sobre_la_cookie(plataforma_recuerdo):
@@ -737,14 +741,15 @@ def test_query_gana_sobre_la_cookie(plataforma_recuerdo):
     assert r.status_code == 200
     assert f'name="organization_id" value="{ctx["org_b"]}"' in r.text
     assert f'name="organization_id" value="{ctx["org_a"]}"' not in r.text
-    assert 'data-recomendado="1"' in _bloque_conjunto(r.text, ctx["con_b"])
-    assert 'data-recomendado="1"' not in _bloque_conjunto(r.text, ctx["con_a"])
+    banner_b = _detalle_org(r.text, ctx["org_b"])
+    assert f'data-conjunto-recomendado="{ctx["con_b"]}"' in banner_b
     cookie_org = next(c for c in _cookies_plataforma(r) if c.startswith("vie_plataforma_org="))
     assert cookie_org.split(";")[0] == f"vie_plataforma_org={ctx['org_b']}"
 
     r = client.get("/plataforma")
     assert 'data-recomendada="1"' in _detalle_org(r.text, ctx["org_b"])
-    assert 'data-recomendado="1"' in _bloque_conjunto(r.text, ctx["con_b"])
+    r_det = client.get(f"/plataforma/organizaciones/{ctx['org_b']}")
+    assert 'data-recomendado="1"' in _bloque_conjunto(r_det.text, ctx["con_b"])
 
 
 def test_ids_invalidos_se_ignoran_sin_romper(plataforma_recuerdo):
@@ -773,8 +778,9 @@ def test_ids_invalidos_se_ignoran_sin_romper(plataforma_recuerdo):
     client = _cliente_plataforma(ctx)
     r = client.get(f"/plataforma?org={ctx['org_a']}&conjunto={ctx['con_b']}")
     assert r.status_code == 200
-    assert 'data-recomendada="1"' in _detalle_org(r.text, ctx["org_a"])
-    assert 'data-recomendado="1"' not in r.text
+    banner = _detalle_org(r.text, ctx["org_a"])
+    assert 'data-recomendada="1"' in banner
+    assert "data-conjunto-recomendado=" not in banner
     nombres = [c.split("=", 1)[0] for c in _cookies_plataforma(r)]
     assert nombres == ["vie_plataforma_org"]
 
