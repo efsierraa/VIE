@@ -49,9 +49,9 @@ O diálogo **Configuração de câmera** (`#dialogo-config-camara`, em
   usada nos metadados de cada captura. No celular os visores e a câmera
   de documentos continuam usando `getUserMedia` com esta preferência; só o diálogo de foto
   no celular usa a câmera nativa (`input capture`).
-- **Estabilização por rajada**: caixa desmarcada por padrão. Fica salva em `localStorage`
+- **Estabilização por rajada**: caixa marcada por padrão. Fica salva em `localStorage`
   com a chave `vie_estabilizacion_imagen` (`"1"` ativada, `"0"` desativada; se a chave
-  não existir, está desativada). Com o modo ativo, cada tentativa de leitura dos visores
+  não existir, está ativada). Com o modo ativo, cada tentativa de leitura dos visores
   e da câmera de documentos captura 3 quadros, estima a translação entre eles, monta a
   fusão alinhada e usa o quadro mais nítido ou a fusão se ficar mais nítida. Funciona com
   a restauração experimental com IA ativa ou desativada; se estiver ativa, a restauração

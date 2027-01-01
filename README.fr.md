@@ -224,8 +224,11 @@ par les trois visionneuses de la guérite et des colis, la caméra des pièces e
 de photo sur bureau (colis, pièce et assistance), et pour activer ou désactiver la
 **stabilisation par rafale** et la **restauration expérimentale par IA** (dans `/developer` la restauration est forcée activée et aucune case n’est affichée; elle reste isolée en mémoire et ne modifie pas la préférence partagée de `/guarda`). Le dialogue est partagé (même interface) et existe dans `/guarda`, `/guarda/paquetes`, `/developer`, `/admin/historial` et `/soporte`; dans `/soporte`, il s’ouvre par un bouton en ligne à côté des contrôles de photo, sans menu flottant ni assistant, et `/admin/soporte` n’a pas de paramètres de la caméra; la préférence de caméra est partagée dans ce navigateur avec la caméra
 des pièces et le dialogue de photo. Les trois préférences sont enregistrées dans le
-navigateur. La restauration est désactivée par défaut; activée, le lecteur télécharge et
-exécute les modèles quand la capture est encore floue. Désactivée, elle lit seulement avec
+navigateur. La stabilisation par rafale est activée par défaut : le lecteur de chaque
+visionneuse et la caméra des pièces capturent une rafale courte, alignent les images et
+utilisent la plus nette ou la fusion si elle améliore le résultat; cela fonctionne avec
+ou sans restauration. La restauration est désactivée par défaut; activée, le lecteur
+télécharge et exécute les modèles quand la capture est encore floue. Désactivée, elle lit seulement avec
 le lecteur Code128 et le traitement d’image, et la page affiche l’avis. Si la caméra
 enregistrée disparaît, l’application utilise la caméra automatique, l’avertit et conserve
 la préférence. Sur mobile, la caméra enregistrée s’applique aussi aux visionneuses et à la

@@ -223,9 +223,9 @@ e pacotes, a câmera de documentos e o diálogo de foto no desktop (encomenda, d
 suporte) usam neste dispositivo, e para ativar ou desativar a **estabilização por rajada** e a **restauração experimental
 com IA** (em `/developer` a restauração é forçada ativa e não mostra caixa; fica isolada em memória e não altera a preferência compartilhada de `/guarda`). O diálogo é compartilhado (mesma interface) e existe em `/guarda`, `/guarda/paquetes`, `/developer`, `/admin/historial` e `/soporte`; em `/soporte` abre-se com um botão em linha junto aos controles de foto e não há menu flutuante nem assistente, e `/admin/soporte` não tem configurações da câmera. A preferência de câmera é
 compartilhada neste navegador com a câmera de documentos e o diálogo de foto. As três
-preferências ficam salvas no navegador. A estabilização está desativada por padrão: com
-ela ativa, o leitor de cada visor e a câmera de documentos capturam uma rajada curta,
-alinham os quadros e usam o mais nítido ou a fusão se melhorar; funciona com ou sem
+preferências ficam salvas no navegador. A estabilização está ativada por padrão: o
+leitor de cada visor e a câmera de documentos capturam uma rajada curta, alinham os
+quadros e usam o mais nítido ou a fusão se melhorar; funciona com ou sem
 restauração. A restauração está desativada por padrão; ao
 ativá-la, o leitor baixa e executa os modelos quando a captura continua borrada. Enquanto
 está desativada, lê apenas com o leitor Code128 e o processamento de imagens, e a página

@@ -50,9 +50,9 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
   cámara usada en los metadatos de cada captura. En móvil los visores y la cámara
   de documentos siguen usando `getUserMedia` con esta preferencia; solo el diálogo de foto
   en móvil usa la cámara nativa (`input capture`).
-- **Estabilización por ráfaga**: casilla desactivada por defecto. Se guarda en
+- **Estabilización por ráfaga**: casilla activada por defecto. Se guarda en
   `localStorage` con la clave `vie_estabilizacion_imagen` (`"1"` activada, `"0"`
-  desactivada; si la clave no existe, está desactivada). Con el modo activo, cada intento
+  desactivada; si la clave no existe, está activada). Con el modo activo, cada intento
   de lectura de los visores y de la cámara de documentos captura 3 cuadros, estima la
   traslación entre ellos, arma la fusión alineada y usa el cuadro más nítido o la fusión
   si queda más nítida. Funciona con la restauración experimental con IA activa o

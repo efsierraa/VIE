@@ -227,9 +227,9 @@ escritorio (paquete, documento y soporte), y para activar o desactivar la **esta
 experimental con IA** (en `/developer` la restauración se fuerza activa y no muestra casilla; queda aislada en memoria y no modifica la preferencia compartida de `/guarda`). El diálogo es compartido (misma interfaz) y está en `/guarda`, `/guarda/paquetes`, `/developer`, `/admin/historial` y `/soporte`; en `/soporte` se abre con un botón en línea junto a los controles de foto y no hay menú flotante ni asistente, y `/admin/soporte` no tiene configuración de cámara. La
 preferencia de cámara se comparte en este navegador con la cámara de documentos y el
 diálogo de foto. Las tres preferencias se guardan en el navegador. La estabilización está
-desactivada por defecto: con ella activa, el lector de cada visor y la cámara de
-documentos capturan una ráfaga corta, alinean los cuadros y usan el más nítido o la
-fusión si mejora; funciona con o sin restauración. La restauración está desactivada por
+activada por defecto: el lector de cada visor y la cámara de documentos capturan una
+ráfaga corta, alinean los cuadros y usan el más nítido o la fusión si mejora; funciona
+con o sin restauración. La restauración está desactivada por
 defecto; al activarla, el lector descarga y ejecuta los modelos cuando la
 captura sigue borrosa. Mientras está desactivada, lee solo con el lector Code128 y el
 procesamiento de imágenes, y la página muestra el aviso. Si la cámara guardada desaparece,
