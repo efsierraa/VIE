@@ -29,7 +29,7 @@
   --superficie: #fff;
   --gris-suave: #eceff1;
   --gris-hover: #cfd8dc;
-  /* Vencida: tono propio medido 6,16:1 sobre texto normal (WCAG AA). */
+  /* Vencida: 6,16:1 sobre --superficie (#fff); revisar si se agrega tema oscuro. */
   --vencida-suave: #f3e5d8;
   --vencida-texto: #6d4c41;
   --radio: 10px;

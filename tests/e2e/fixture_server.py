@@ -52,6 +52,7 @@ from app.auth import hash_password
 from app.database import Base, SessionLocal, engine
 from app.main import app
 from app.models import Conjunto, Organization, Suscripcion, User, Visit
+from app.routers.api import new_short_code
 from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
@@ -110,11 +111,13 @@ def preparar_datos() -> None:
         db.add_all([admin, guarda, residente])
         db.flush()
         ahora = utcnow()
+        # La visita vencida se guarda como pendiente con expires_at pasado:
+        # `vencida` es un estado derivado que la UI calcula al leerla.
         db.add(
             Visit(
                 conjunto_id=conjunto.id,
                 uuid=str(uuid4()),
-                short_code="VENCAA",
+                short_code=new_short_code(db),
                 visitor_name="Visita Vencida E2E",
                 visitor_nombres="Visita",
                 visitor_apellidos="Vencida",
@@ -128,11 +131,12 @@ def preparar_datos() -> None:
                 expires_at=ahora - timedelta(hours=1),
             )
         )
+        db.flush()
         db.add(
             Visit(
                 conjunto_id=conjunto.id,
                 uuid=str(uuid4()),
-                short_code="VGAAAA",
+                short_code=new_short_code(db),
                 visitor_name="Visita Vigente E2E",
                 visitor_nombres="Visita",
                 visitor_apellidos="Vigente",

@@ -93,7 +93,7 @@
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
       <td>{{ texto_destino(user, v.tower, v.apartment, mostrar_torre=True) or "—" }}</td>
       <td>{{ names.get(v.resident_id, "—") }}</td>
-      <td><span class="chip status-{{ estado_visita }}">{{ estado_label(estado_visita) }}</span></td>
+      <td><span class="chip status-{{ estado_visita }}" data-status="{{ v.status }}">{{ estado_label(estado_visita) }}</span></td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.exit_at|dt }}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
