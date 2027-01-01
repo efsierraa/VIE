@@ -123,7 +123,7 @@ Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le m�
 
 ## Historique et supervision
 
-**Listes longues et pagination :** les listes de **l’historique** (Entrées, Colis, Piscine et Journal des modifications), **Comptes**, **Litiges**, **Utilisation et coûts de l’assistant** et **Signalements d’assistance** affichent le total des résultats (pour Comptes, Litiges et Signalements d’assistance, le compteur propre à l’écran, sans le dupliquer), « Page X sur Y » et un saut direct à la page ; le changement de page conserve les filtres et revient à la section de cette liste, pas en haut de la page. Un numéro de page hors plage est ramené à la dernière page valide.
+**Listes longues et pagination :** les listes de **l’historique** (Entrées, Colis, Piscine et Journal des modifications), **Comptes**, **Litiges**, **Utilisation et coûts de l’assistant** et **Signalements d’assistance** affichent le total des résultats (pour Comptes, Litiges et Signalements d’assistance, le compteur propre à l’écran, sans le dupliquer), « Page X sur Y » et un saut direct à la page ; le changement de page conserve les filtres et revient à la section de cette liste, pas en haut de la page. Un numéro de page hors plage est ramené à la dernière page valide. Dans `/admin/historial` et `/guarda/paquetes`, un index en haut (« Sections de cette page ») renvoie aux sections visibles de la page ; dans l’historique, seules les sections conservées par le filtre apparaissent et le lien Contrôle des modifications descend directement à cette section.
 
 - Dans `/admin/historial` vous pouvez filtrer **Entrées**, **Colis** et **Piscine** par type, date, statut, texte ou tour (lorsque l’immeuble utilise des tours) et exporter les lignes filtrées vers Excel avec **Exporter en Excel**. Le filtre de statut des visites inclut l’état effectif `vencida` pour une visite `pendiente` dont le laissez-passer a expiré ; les exportations conservent la tour historique de chaque registre lorsqu’elle est présente.
 - **Photo justificative de la pièce :** dans `/admin/historial`, le champ d’identification utilise la même capture caméra que la guérite (dialogue avec aperçu sur bureau, caméra native sur mobile et choix de fichier). Sur bureau, le dialogue demande la caméra choisie dans **Paramètres de la caméra** (le dialogue existe dans `/guarda`, `/guarda/paquetes`, `/admin/historial` par le menu flottant et `/developer`; dans `/soporte`, il s’agit d’un bouton en ligne à côté des contrôles de photo, et cet écran n’a ni menu flottant ni assistant; `/admin/soporte` n’a pas de paramètres de caméra; la préférence est partagée dans ce navigateur) et, si elle n’est pas disponible, utilise la caméra automatique avec un avertissement et conserve la préférence; sur mobile, le sélecteur natif n’accepte pas `deviceId`.
@@ -138,9 +138,9 @@ Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le m�
 
 Les statuts et règles de chaque module sont dans [Visites](visitas-fr), [Colis](paquetes-fr) et [Piscine](piscina-fr).
 
-![Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.](admin-historial-fr.webp)
+![Historique d’administration avec index des sections, onglets Entrées, Colis et Piscine, filtres et export Excel.](admin-historial-fr.webp)
 
-*Exemple de l’application : Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.*
+*Exemple de l’application : Historique d’administration avec index des sections, onglets Entrées, Colis et Piscine, filtres et export Excel.*
 
 ![Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.](admin-pase-fr.webp)
 

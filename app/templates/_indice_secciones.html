@@ -1,0 +1,13 @@
+{% macro indice_secciones(items) -%}
+{% if items|length > 1 %}
+{% set etiqueta = t('comun.secciones_pagina') %}
+<div class="indice-secciones">
+  <span class="indice-secciones-titulo" aria-hidden="true">{{ etiqueta|e }}</span>
+  <nav class="seccion-anclas" aria-label="{{ etiqueta|e }}">
+    {% for item in items %}
+    <a href="#{{ item.id|e }}">{{ item.etiqueta|e }}</a>
+    {% endfor %}
+  </nav>
+</div>
+{% endif %}
+{%- endmacro %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_paginador.html" import paginador_bloque with context %}
+{% from "_indice_secciones.html" import indice_secciones with context %}
 {% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
 {% from "_rol_visitante.html" import campo_rol_visitante with context %}
@@ -12,6 +13,18 @@
 {% if error_historial == 'exportacion_prueba' %}
 <p class="alert error" role="alert">{{ t('suscripcion.error.exportacion_prueba') }}</p>
 {% endif %}
+{% set secciones_historial = [] %}
+{% if ver_ingresos %}
+{% set secciones_historial = secciones_historial + [{"id": "historial-ingresos-titulo", "etiqueta": t('historial.tab_ingresos')}] %}
+{% endif %}
+{% if ver_paquetes %}
+{% set secciones_historial = secciones_historial + [{"id": "historial-paquetes-titulo", "etiqueta": t('historial.tab_paquetes')}] %}
+{% endif %}
+{% if ver_piscina %}
+{% set secciones_historial = secciones_historial + [{"id": "historial-piscina-titulo", "etiqueta": t('historial.tab_piscina')}] %}
+{% endif %}
+{% set secciones_historial = secciones_historial + [{"id": "historial-ediciones-titulo", "etiqueta": t('historial.control_ediciones')}] %}
+{{ indice_secciones(secciones_historial) }}
 
 <section class="card">
   <div class="tipo-links">

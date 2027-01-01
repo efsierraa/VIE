@@ -57,7 +57,7 @@ def test_edicion_de_cuenta_en_control_de_ediciones(client):
     )
 
     page = client.get("/admin/historial").text
-    control = page.split("Control de ediciones")[1].split("</section>")[0]
+    control = page.split('id="historial-ediciones-titulo">Control de ediciones</h2>', 1)[1].split("</section>")[0]
     assert "Cuenta de cuentaedit" in control  # el nombre actual puede variar (tests previos)
     assert "celular:" in control and "573219998877" in control
 

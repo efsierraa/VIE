@@ -63,7 +63,7 @@ def test_diff_id_vacio_sin_none(client):
     )
     assert r.status_code == 200, r.text
     page = client.get("/admin/historial").text
-    control = page.split("Control de ediciones")[1].split("</section>")[0]
+    control = page.split('id="historial-ediciones-titulo">Control de ediciones</h2>', 1)[1].split("</section>")[0]
     assert "'None'" not in control
     assert "asunto:" in control
 
@@ -87,7 +87,7 @@ def test_etiqueta_paquete_registrado_con_codigo(client):
     # el control se consulta como administrador
     login(client, "admin1")
     page = client.get("/admin/historial").text
-    control = page.split("Control de ediciones")[1].split("</section>")[0]
+    control = page.split('id="historial-ediciones-titulo">Control de ediciones</h2>', 1)[1].split("</section>")[0]
     assert "Paquete de ?" not in control
     assert f"Paquete de Residenta Uno (código {pkg['short_code']})" in control
     assert "aceptada por portería (admin1)" in control

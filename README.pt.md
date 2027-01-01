@@ -55,7 +55,7 @@ acrescenta suporte e administração multi-condomínio. Cada tela resolve uma ta
 | **Suporte** | Enviar relatórios com anexos que viram issues do GitHub |
 | **Assistente de suporte** | Responder dúvidas de uso apenas com a wiki, com voz, fotos opcionais, referências, limite diário e rascunho para o Suporte |
 
-As listas longas do app (administração, assistente, portaria, morador, piscina e plataforma) mostram o total de resultados, «Página X de Y» e um salto direto para a página; ao mudar de página os filtros são preservados e, quando a visualização recarrega, volta para a seção da lista.
+As listas longas do app (administração, assistente, portaria, morador, piscina e plataforma) mostram o total de resultados, «Página X de Y» e um salto direto para a página; ao mudar de página os filtros são preservados e, quando a visualização recarrega, volta para a seção da lista. Em `/admin/historial` e `/guarda/paquetes`, um índice superior com as seções visíveis permite saltar diretamente para cada uma.
 
 No celular, as páginas são organizadas com uma barra de navegação inferior.
 

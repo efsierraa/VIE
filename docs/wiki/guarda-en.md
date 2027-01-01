@@ -57,13 +57,13 @@ Pass details, states, and visitor roles are in [Visits](visitas-en). Email resen
 - **Deliver package:** scan the claim QR code or claim code in **Delivery code**, or search for the package by short code, name, tower and apartment, tracking number, mobile phone, or description. **View photo** shows the image before delivery; press **Mark delivered**.
 - **Secure delivery:** only the signed QR of a registered resident's package is recorded as `qr` and would exonerate the guard in a dispute. Other methods open the **Delivery without QR** dialog and ask for explicit confirmation; "I do not accept" is the initial option.
 - **Open disputes:** disputes from any date appear here. You can re-check the document of the person who claimed an unregistered package against the saved evidence.
-- **Pending and delivered:** the day's lists include packages at the gate and delivered packages. The pending, open disputes, and today's delivered lists paginate with totals, "Page X of Y," a direct page jump, and a return to their section.
+- **Pending and delivered:** the day's lists include packages at the gate and delivered packages. The pending, open disputes, and today's delivered lists paginate with totals, "Page X of Y," a direct page jump, and a return to their section. The "Sections on this page" index appears after the **Scan code** card and links to **Pending delivery**, **Open disputes**, and **Delivered today**.
 
 The full flow, states, and delivery methods are in [Packages](paquetes-en). Document capture is in [Identity documents](documentos-de-identidad-en).
 
-![Gate packages screen /guarda/paquetes with the Scan code card and the pending packages list.](guarda-paquetes-en.webp)
+![Gate packages screen /guarda/paquetes with the Scan code card, the section index, and the pending packages list.](guarda-paquetes-en.webp)
 
-*App example: Gate packages screen /guarda/paquetes with the Scan code card and the pending packages list.*
+*App example: Gate packages screen /guarda/paquetes with the Scan code card, the section index, and the pending packages list.*
 
 ![Register package form with resident search, photo, description and tracking number.](guarda-paquetes-registrar-en.webp)
 

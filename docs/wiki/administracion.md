@@ -123,7 +123,7 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 
 ## Historial y supervisión
 
-**Listas largas y paginación:** las listas de **Historial** (Ingresos, Paquetes, Piscina y Control de ediciones), **Cuentas**, **Disputas**, **Uso y costos del asistente** y **Reportes de soporte** muestran el total de resultados (en Cuentas, Disputas y Reportes de soporte, el contador propio de la pantalla, sin duplicarlo), «Página X de Y» y un salto directo a la página; al cambiar de página se conservan los filtros y la vista vuelve a la sección de esa lista, no al inicio. Un número de página fuera de rango se acota a la última válida.
+**Listas largas y paginación:** las listas de **Historial** (Ingresos, Paquetes, Piscina y Control de ediciones), **Cuentas**, **Disputas**, **Uso y costos del asistente** y **Reportes de soporte** muestran el total de resultados (en Cuentas, Disputas y Reportes de soporte, el contador propio de la pantalla, sin duplicarlo), «Página X de Y» y un salto directo a la página; al cambiar de página se conservan los filtros y la vista vuelve a la sección de esa lista, no al inicio. Un número de página fuera de rango se acota a la última válida. En `/admin/historial` y `/guarda/paquetes` un índice superior («Secciones de esta página») enlaza a las secciones visibles de la página; en Historial solo aparecen las secciones que el filtro mantiene visibles, y el enlace de Control de ediciones baja directamente a esa sección.
 
 - En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre (cuando el conjunto usa torre), y exportar las filas filtradas a Excel con **Exportar a Excel**. El filtro de estados de visitas incluye el estado efectivo `vencida` para una visita `pendiente` con el pase vencido; la exportación conserva la torre histórica de cada registro cuando existe.
 - **Foto de soporte del documento:** en `/admin/historial`, el campo de identificación usa la misma captura de cámara que portería (diálogo con vista previa en escritorio, cámara nativa en móvil y elección de archivo). En escritorio el diálogo pide la cámara elegida en **Configuración de cámara** (el diálogo está en `/guarda`, `/guarda/paquetes`, `/admin/historial` por el menú flotante y `/developer`; en `/soporte` es un botón en línea junto a los controles de foto, y esta pantalla no tiene menú flotante ni asistente; `/admin/soporte` no tiene configuración de cámara; la preferencia se comparte en este navegador) y, si no está disponible, usa la automática con aviso y conserva la preferencia; en móvil el selector nativo no admite `deviceId`.
@@ -139,9 +139,9 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 
 Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](paquetes) y [Piscina](piscina).
 
-![Historial de administración con pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.](admin-historial-es.webp)
+![Historial de administración con índice de secciones, pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.](admin-historial-es.webp)
 
-*Ejemplo de la app: Historial de administración con pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.*
+*Ejemplo de la app: Historial de administración con índice de secciones, pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.*
 
 ![Pase reemitido desde el historial de administración con código, enlace de WhatsApp, descarga y reenvío por correo.](admin-pase-es.webp)
 
