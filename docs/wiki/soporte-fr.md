@@ -81,7 +81,7 @@ stateDiagram-v2
 
 Un échec du release des pièces jointes n’empêche pas de créer l’issue : l’issue est créée quand même avec une note dans le corps sur les pièces jointes qui n’ont pas pu être publiées. Un envoi invalide répond 4xx et n’enregistre rien.
 
-L’administration examine les signalements de l’immeuble dans `/admin/soporte` et réessaie ceux qui sont `pendiente` ou `error`. Si un signalement est déjà `enviado`, le nouvel essai renvoie son statut actuel sans créer une autre issue; les pièces jointes déjà publiées ne sont pas téléversées de nouveau.
+L’administration examine les signalements de l’immeuble dans `/admin/soporte` et réessaie ceux qui sont `pendiente` ou `error`. Si un signalement est déjà `enviado`, le nouvel essai renvoie son statut actuel sans créer une autre issue; les pièces jointes déjà publiées ne sont pas téléversées de nouveau. La liste des signalements affiche le total, « Page X sur Y » et un saut direct à la page.
 
 ![Écran /admin/soporte avec les signalements de la copropriété et l’action pour réessayer de les publier.](admin-soporte-fr.webp)
 

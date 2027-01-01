@@ -1269,9 +1269,23 @@ function pintarUsuariosUso(datos, filtros) {
     );
   }
 
-  if (paginador) paginador.hidden = total === 0;
+  if (paginador) paginador.hidden = paginas <= 1;
   if (botonAnterior) botonAnterior.disabled = pagina <= 1;
   if (botonSiguiente) botonSiguiente.disabled = pagina >= paginas;
+  const bloqueSalto = document.getElementById(
+    "asistente-uso-usuarios-salto-bloque",
+  );
+  const campoPagina = document.getElementById("asistente-uso-usuarios-salto");
+  const botonIr = document.getElementById("asistente-uso-usuarios-ir");
+  if (bloqueSalto) bloqueSalto.hidden = paginas <= 2;
+  if (campoPagina) {
+    campoPagina.max = String(paginas);
+    if (document.activeElement !== campoPagina) {
+      campoPagina.value = String(pagina);
+    }
+    campoPagina.disabled = paginas <= 1;
+  }
+  if (botonIr) botonIr.disabled = paginas <= 1;
   const info = document.getElementById("asistente-uso-usuarios-pagina");
   if (info) {
     info.textContent = window.tSeguro("plataforma.uso_pagina_info", {
@@ -2770,6 +2784,42 @@ function enlazarEventosUso() {
       if (pagina >= paginas) return;
       tarjetaUso.dataset.pagina = String(pagina + 1);
       cargarUsuariosUso();
+    });
+  }
+  const campoPaginaUsuarios = document.getElementById(
+    "asistente-uso-usuarios-salto",
+  );
+  const botonIrUsuarios = document.getElementById("asistente-uso-usuarios-ir");
+  const paginaActualUsuarios = () =>
+    Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1);
+  const irAPaginaUsuarios = () => {
+    if (!campoPaginaUsuarios) return;
+    const texto = campoPaginaUsuarios.value.trim();
+    if (!texto) {
+      campoPaginaUsuarios.value = String(paginaActualUsuarios());
+      return;
+    }
+    const bruto = Number(texto);
+    if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
+      campoPaginaUsuarios.value = String(paginaActualUsuarios());
+      return;
+    }
+    const paginas = Math.max(1, numeroUso(tarjetaUso.dataset.paginas) ?? 1);
+    const destino = Math.min(bruto, paginas);
+    campoPaginaUsuarios.value = String(destino);
+    const actual = paginaActualUsuarios();
+    if (destino === actual) return;
+    tarjetaUso.dataset.pagina = String(destino);
+    cargarUsuariosUso();
+  };
+  if (botonIrUsuarios) {
+    botonIrUsuarios.addEventListener("click", irAPaginaUsuarios);
+  }
+  if (campoPaginaUsuarios) {
+    campoPaginaUsuarios.addEventListener("keydown", (evento) => {
+      if (evento.key !== "Enter") return;
+      evento.preventDefault();
+      irAPaginaUsuarios();
     });
   }
 

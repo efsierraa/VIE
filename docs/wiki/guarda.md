@@ -12,7 +12,7 @@ La cuenta de guarda trabaja en la portería de un conjunto. Tiene dos pantallas 
 - **Lector USB:** funciona con lectores que emulan teclado. La lectura se procesa aunque el foco no esté en el campo. Si la cámara está abierta, se detiene al llegar la lectura.
 - **Cámara:** lee QR y códigos de barras. Sigue la cámara elegida en **Configuración de cámara**; si la guardada no está disponible, usa la automática y lo avisa. Si el servidor rechaza el código (4xx), la cámara se cierra y el error queda a la vista; si falla la red o hay un 5xx, puedes reintentar con la cámara abierta. Con **Estabilización por ráfaga** activa (opción activada por defecto en **Configuración de cámara**), cada intento usa una ráfaga corta de cuadros alineados para leer QR y códigos de barras.
 - **Entrada manual:** registra a quien no trae pase. Pide nombres y apellidos separados, asunto, **al menos un contacto válido** (celular móvil con WhatsApp o correo electrónico), rol del visitante y, si aplica, identificación. El correo es opcional si hay móvil con WhatsApp; el móvil es opcional si hay correo. Si el documento no tiene código legible, la foto de soporte es obligatoria y la evidencia documental del ingreso manual se conserva. Si indicas correo y el canal de correo está activo, el pase se encola por correo al registrar la entrada.
-- **Visitas activas:** consulta quién está dentro y vigente, con buscador y paginación.
+- **Visitas activas:** consulta quién está dentro y vigente, con buscador y paginación. La lista muestra el total de resultados, «Página X de Y» y salto directo, conserva el texto buscado y vuelve a su sección al cambiar de página.
 - **Pase de visita y reenvío:** la tarjeta del pase muestra la imagen PNG con código, destino y vigencia (sin PII), el código corto y el estado del correo (`programado`, encolado en segundo plano y no entrega confirmada; `desactivado`; `sin_configurar`; `sin_contacto`; o `limitado` al crear por cupo). **Descargar imagen** descarga el PNG autenticado; **Compartir pase** abre la hoja de compartir del navegador; **Copiar código** copia el código corto; **Reenviar por correo** envía el pase solo al correo guardado mientras el estado sea `programado`. El guarda no ve la dirección de una visita creada por un residente: ve si tiene correo y el estado del aviso, y puede reenviar sin verla. En un ingreso manual propio dentro de la hora de edición sí ve y corrige el correo.
 - **Editar ingreso manual:** puedes corregir tus propios ingresos manuales mientras sigan `pendiente` vigentes o `dentro`, durante los primeros 60 minutos, incluidos el celular y el correo del visitante. Debe quedar al menos un contacto válido. Una visita manual con salida registrada, cancelada o `pendiente` vencida queda congelada. El control de ediciones registra «correo actualizado» o «correo eliminado» sin el valor.
 - **Cierre automático:** si nadie marca la salida, la visita `dentro` pasa a `finalizada` cuando vence el pase y queda con la nota «salida automática».
@@ -43,6 +43,10 @@ Los detalles del pase, los estados y los roles del visitante están en [Visitas]
 
 *Ejemplo de la app: Diálogo Configuración de cámara para elegir cámara, estabilización por ráfaga y restauración con IA.*
 
+![Lista de visitas activas con total de resultados, Página X de Y y salto directo a la página.](guarda-paginacion-es.webp)
+
+*Ejemplo de la app: Lista de visitas activas con total de resultados, Página X de Y y salto directo a la página.*
+
 ## Portería: paquetes
 
 - **Escanear código:** la tarjeta inicial tiene el selector **Guía del paquete** o **Código de entrega**. En **Guía del paquete**, la lectura deja visibles **Registrar paquete** y **Entregar paquete**; el botón **Continuar** solo aparece cuando hay que avanzar. Una guía de más de 40 caracteres se rechaza.
@@ -53,7 +57,7 @@ Los detalles del pase, los estados y los roles del visitante están en [Visitas]
 - **Entregar paquete:** escanea el QR o código de reclamo en **Código de entrega**, o busca el paquete por código corto, nombre, torre y apartamento, guía, celular o descripción. **Ver foto** muestra la imagen antes de entregar; pulsa **Marcar entregado**.
 - **Entrega segura:** solo el QR firmado de un paquete de residente registrado se registra como `qr` y exoneraría al celador en una disputa. Las demás vías abren el diálogo **Entrega sin QR** y piden confirmación explícita; «No acepto» es la opción inicial.
 - **Disputas abiertas:** aparecen las de cualquier fecha. Puedes cotejar de nuevo el documento de quien reclamó un paquete de no registrado con la evidencia guardada.
-- **Pendientes y entregados:** las listas del día incluyen los paquetes en portería y los entregados.
+- **Pendientes y entregados:** las listas del día incluyen los paquetes en portería y los entregados. Las listas de pendientes, disputas abiertas y entregados del día paginan con total, «Página X de Y», salto directo y regreso a su sección.
 
 El flujo completo, los estados y los métodos de entrega están en [Paquetes](paquetes). La captura de documentos está en [Documentos de identidad](documentos-de-identidad).
 

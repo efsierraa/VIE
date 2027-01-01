@@ -164,10 +164,12 @@ relativo, tipo, texto de candidato, métricas numéricas, backend y error sanead
 incluye cookies, tokens, cabeceras, correo, celular, nombres ni secretos. El registro
 se vacía al iniciar una sesión nueva y no se escribe en `localStorage`.
 
-En **Capturas** se listan solo las capturas propias (últimas 30 en la página, 50 en
-la API) con etiqueta, fecha, duración, tamaño, estado de etiqueta, estado de envío,
-la columna **Base de datos** (`Sin marcar`, `Ingerida (manual)` o `Ingerida`) y
-un enlace autenticado **Descargar JSON**, que reconstruye el sidecar desde la base.
+En **Capturas** se listan solo las capturas propias, paginadas de 30 en 30 con total
+de resultados, «Página X de Y», salto directo y ancla a la sección (la API de
+capturas sigue devolviendo hasta 50), con etiqueta, fecha, duración, tamaño, estado
+de etiqueta, estado de envío, la columna **Base de datos** (`Sin marcar`,
+`Ingerida (manual)` o `Ingerida`) y un enlace autenticado **Descargar JSON**, que
+reconstruye el sidecar desde la base.
 El video no se descarga del servidor: vive en el equipo local donde se guardó. La
 marca de ingesta es independiente del estado de etiqueta y de `email_status`; no
 guarda el video en la base ni confirma la etiqueta. La página amplía su contenedor a

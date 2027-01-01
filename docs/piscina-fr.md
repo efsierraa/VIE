@@ -85,7 +85,7 @@ d’avis.
   `101-A`) ou par nom.
 - **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident,
   de l’enfant, de l’invité ou de l’hôte.
-- La pagination conserve le texte recherché (`q`) et numérote les groupes.
+- La pagination conserve le texte recherché (`q`), numérote les groupes, affiche le total, « Page X sur Y » et un saut direct, et revient à la section au changement de page.
 
 ## « Enregistrer une entrée » guidé
 

@@ -82,7 +82,7 @@ found by name and shown in their warning card.
   by apartment (for example `101` or `101-A`) or by name.
 - **Name:** every word with letters must appear in the adult resident's, child's, guest's,
   or sponsor's name.
-- Pagination keeps the search text (`q`) and numbers groups.
+- Pagination keeps the search text (`q`), numbers groups, shows the total, "Page X of Y," and a direct page jump, and returns to the section when changing pages.
 
 ## "Registrar ingreso" guided card
 

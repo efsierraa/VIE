@@ -8,6 +8,8 @@ Le compte résident se connecte par `/login` avec le code de l’immeuble et son
 
 ## Visites
 
+Les listes **Mes visites** et **Mes colis** se paginent par 25 : elles affichent le total des résultats, « Page X sur Y » et un saut direct à la page ; le changement de page revient à la section de la liste.
+
 1. Dans **Nouvelle visite**, saisissez les prénoms et le nom de famille du visiteur séparément, l’objet, le **rôle du visiteur**, la pièce d’identité (facultative) et le contact : cellulaire compatible WhatsApp ou **courriel**. Lorsque vous choisissez **Livreur ou messager**, l’écran marque **Cellulaire (WhatsApp)** et **Courriel du visiteur** comme **Facultatif** et modifie l’aide de chaque champ ; les deux peuvent rester vides pour télécharger l’image du laissez-passer et l’envoyer dans le clavardage d’une appli de livraison (comme Rappi). Les autres rôles exigent toujours un mobile avec WhatsApp ou un courriel.
 2. Choisissez la période de validité : de 1 à 24 heures (le rôle **Livreur ou messager** présélectionne `2` heures si vous ne l’avez pas modifiée), ou une visite prolongée de 2 à 30 jours pour de la famille en visite ou des rénovations.
 3. À l’enregistrement, vous recevez le laissez-passer avec un code QR ou un code à barres (l’image PNG inclut code court, destination et validité locale, sans PII), un code court de 6 caractères et les actions d’envoi. Si vous avez saisi un courriel et que le canal courriel de l’immeuble est actif, l’application met l’envoi SMTP en file en arrière-plan ; vous verrez l’état (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, si le quota est atteint à la création, `limitado`). **Programado** signifie mis en file, pas livré.

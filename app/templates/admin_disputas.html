@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento with context %}
 {% block title %}{{ t('disputas.titulo_pagina') }}{% endblock %}
@@ -217,13 +218,7 @@
   {% endif %}
 </section>
 
-{% if pager_disputas.anterior or pager_disputas.siguiente %}
-<p class="paginador">
-  {% if pager_disputas.anterior %}<a class="small" href="{{ pager_disputas.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-  <span>{{ t('comun.pagina', pagina=pager_disputas.pagina) }}</span>
-  {% if pager_disputas.siguiente %}<a class="small" href="{{ pager_disputas.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-</p>
-{% endif %}
+{{ paginador_bloque(pager_disputas, t('disputas.paginacion_aria')) }}
 
 <dialog id="drawer-disputa" class="drawer-disputa" closedby="closerequest" aria-labelledby="drawer-titulo" aria-describedby="drawer-resumen" data-url-detalle="/api/admin/disputas/{uuid}" data-url-resolver="/api/packages/{uuid}/resolver" data-url-foto="/api/packages/{uuid}/foto" data-url-documento-foto="/api/packages/{uuid}/documento-foto" data-url-historial="/admin/historial?tipo=paquetes">
   <div class="drawer-disputa-cabecera">

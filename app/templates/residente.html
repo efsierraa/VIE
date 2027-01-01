@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega with context %}
 {% from "_rol_visitante.html" import campo_rol_visitante with context %}
@@ -149,16 +150,10 @@
   <p class="hint">{{ t('residente.sin_visitas') }}</p>
   {% endif %}
   </div>
-  {% if pager_v.anterior or pager_v.siguiente %}
-  <p class="paginador">
-    {% if pager_v.anterior %}<a class="small" href="{{ pager_v.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_v.pagina) }}</span>
-    {% if pager_v.siguiente %}<a class="small" href="{{ pager_v.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_v.total_items %}{{ paginador_bloque(pager_v, t('residente.paginacion_visitas_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
-<h2>{{ t('residente.mis_paquetes') }}</h2>
+<h2 id="mis-paquetes-titulo">{{ t('residente.mis_paquetes') }}</h2>
 <section class="card">
   {% if paquetes %}
   {% if hay_entrega_alternativa %}
@@ -189,13 +184,7 @@
   {% else %}
   <p class="hint">{{ t('residente.sin_paquetes') }}</p>
   {% endif %}
-  {% if pager_p.anterior or pager_p.siguiente %}
-  <p class="paginador">
-    {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_p.pagina) }}</span>
-    {% if pager_p.siguiente %}<a class="small" href="{{ pager_p.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_p.total_items %}{{ paginador_bloque(pager_p, t('residente.paginacion_paquetes_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 {% endblock %}

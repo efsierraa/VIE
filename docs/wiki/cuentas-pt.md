@@ -56,6 +56,7 @@ stateDiagram-v2
 - **Reenviar convite** ou **Novo convite** gera um link novo e invalida o anterior.
 - Enquanto a conta estiver pendente de convite **não se pode atribuir senha manualmente nem ativar**.
 - A lista de contas mostra o estado `pendiente de invitación`, `invitación vencida` ou `invitación revocada`.
+- A lista de contas é paginada de 50 em 50 com o total já visível no resumo, «Página X de Y» e salto direto para a página; os filtros são preservados e a visualização volta para **Contas** ao mudar de página.
 - Desativar a conta revoga o link pendente.
 - O convite só é enviado se houver uma URL pública HTTPS válida; se não houver, fica o link manual (em HTTP local usa a origem do navegador).
 - O convite é redigido no idioma salvo na conta convidada; se ela não tiver preferência, usa o idioma ativo da requisição de quem o envia e, por padrão, o espanhol. O seletor do cabeçalho atualiza a preferência da conta com sessão iniciada.

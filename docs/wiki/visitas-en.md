@@ -120,7 +120,7 @@ In `/guarda`, the guard chooses **Entry** or **Exit** and uses the USB reader (d
 - **USB reader:** reads visit passes and package claims; recognizes short code, timestamped barcode, and QR token. If the camera is open, it stops when the reading arrives.
 - **Camera:** when it reads a valid code, it closes and the result stays visible. If the server rejects the code (4xx), the camera closes and the error stays visible; only a network or server failure (5xx) leaves it open to retry.
 
-Active visits (`pendiente` and `dentro`) are listed in `/guarda` with search and pagination.
+Active visits (`pendiente` and `dentro`) are listed in `/guarda` with search and pagination. The list shows the total results, "Page X of Y," and a direct page jump, and returns to its section when changing pages.
 
 ![Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.](guarda-visitas-en.webp)
 
@@ -149,6 +149,8 @@ The guard records manual entries from `/guarda`:
 *App example: Identity document field with document type, number and options to receive it by code, photo or manually typed number.*
 
 ## Administration and history
+
+The **Entries** and **Edit log** lists show the total results, "Page X of Y," and a direct page jump; changing pages keeps filters and returns to their section.
 
 In `/admin/historial` → **Entries**, administration filters by date, status, text, or tower and exports to Excel. It can:
 

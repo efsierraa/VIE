@@ -71,7 +71,8 @@ The **At the pool now** search works by group: if any member matches, the comple
 
 - **Keyterms:** every word must match the name (adult resident, child, guest, or sponsor), username, tower, apartment, or destination composed with the configured label. It accepts the label with the tower (`Bloque 4`), the tower or apartment (`1005`, `101-A`), and destinations such as `Bloque 4 1005`, `4-1005`, or `4.1005`; at least 2 characters are required. Legacy formats `T4 1005` and `T4.1005` are still accepted. The label alone (`Bloque`) or a fragment of it does not list every resident; combine it with the tower or apartment. If the building does not use towers, search by apartment (`101`, `101-A`) or by name.
 - **Name:** every word with letters must appear in the adult resident's, child's, guest's, or sponsor's name.
-- Pagination keeps the search text.
+- Pagination keeps the search text and returns to the **At the pool now** section when changing pages.
+- **Today's entries** shows the total results, "Page X of Y," and a direct page jump; changing pages returns to its section.
 
 ![Pool screen /piscina with the groups currently in the pool, search and the Exit button with their children.](piscina-ahora-en.webp)
 

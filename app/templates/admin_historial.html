@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
 {% from "_rol_visitante.html" import campo_rol_visitante with context %}
@@ -107,13 +108,7 @@
   <p class="hint">{{ t('historial.sin_ingresos') }}</p>
   {% endif %}
   </div>
-  {% if pager_ingresos.anterior or pager_ingresos.siguiente %}
-  <p class="paginador">
-    {% if pager_ingresos.anterior %}<a class="small" href="{{ pager_ingresos.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_ingresos.pagina) }}</span>
-    {% if pager_ingresos.siguiente %}<a class="small" href="{{ pager_ingresos.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_ingresos.total_items %}{{ paginador_bloque(pager_ingresos, t('historial.paginacion_ingresos_aria'), mostrar_total=true) }}{% endif %}
 </section>
 {% endif %}
 
@@ -149,13 +144,7 @@
   {% if paquetes_hist %}
   <p class="hint">{{ t('historial.asignar_ayuda')|html_catalogo }}</p>
   {% endif %}
-  {% if pager_paquetes.anterior or pager_paquetes.siguiente %}
-  <p class="paginador">
-    {% if pager_paquetes.anterior %}<a class="small" href="{{ pager_paquetes.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_paquetes.pagina) }}</span>
-    {% if pager_paquetes.siguiente %}<a class="small" href="{{ pager_paquetes.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_paquetes.total_items %}{{ paginador_bloque(pager_paquetes, t('historial.paginacion_paquetes_aria'), mostrar_total=true) }}{% endif %}
 </section>
 {% endif %}
 
@@ -185,13 +174,7 @@
   <p class="hint">{{ t('historial.sin_piscina') }}</p>
   {% endif %}
   </div>
-  {% if pager_piscina.anterior or pager_piscina.siguiente %}
-  <p class="paginador">
-    {% if pager_piscina.anterior %}<a class="small" href="{{ pager_piscina.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_piscina.pagina) }}</span>
-    {% if pager_piscina.siguiente %}<a class="small" href="{{ pager_piscina.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_piscina.total_items %}{{ paginador_bloque(pager_piscina, t('historial.paginacion_piscina_aria'), mostrar_total=true) }}{% endif %}
 </section>
 {% endif %}
 
@@ -213,13 +196,7 @@
     </tbody>
   </table>
   </div>
-  {% if pager_ed.anterior or pager_ed.siguiente %}
-  <p class="paginador">
-    {% if pager_ed.anterior %}<a class="small" href="{{ pager_ed.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_ed.pagina) }}</span>
-    {% if pager_ed.siguiente %}<a class="small" href="{{ pager_ed.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_ed.total_items %}{{ paginador_bloque(pager_ed, t('historial.paginacion_ediciones_aria'), mostrar_total=true) }}{% endif %}
   {% else %}
   <p class="hint">{{ t('historial.no_editados') }}</p>
   {% endif %}

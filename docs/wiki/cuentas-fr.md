@@ -56,6 +56,7 @@ stateDiagram-v2
 - **Renvoyer l’invitation** ou **Nouvelle invitation** génère un nouveau lien et invalide le précédent.
 - Tant que le compte est en attente d’invitation, **vous ne pouvez pas attribuer de mot de passe manuellement ni l’activer**.
 - La liste de comptes affiche `pendiente de invitación`, `invitación vencida` ou `invitación revocada`.
+- La liste des comptes est paginée par 50 avec le total déjà affiché dans le résumé, « Page X sur Y » et un saut direct à la page ; les filtres sont conservés et la vue revient à **Comptes** au changement de page.
 - Désactiver le compte révoque le lien en attente.
 - L’invitation n’est envoyée que s’il existe une URL publique HTTPS valide; sinon le lien manuel reste disponible (en HTTP local, il utilise l’origine du navigateur).
 - L’invitation est rédigée dans la langue enregistrée sur le compte invité; si celui-ci n’a pas de préférence, elle utilise la langue active de la requête de la personne qui l’envoie et, par défaut, l’espagnol. Le sélecteur de l’en-tête met à jour la préférence du compte lorsque la session est ouverte.

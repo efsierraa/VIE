@@ -109,7 +109,7 @@ niño huérfano también se encuentra por su nombre y se muestra en su tarjeta d
   usa torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por nombre.
 - **Nombre:** cada palabra con letras debe aparecer en el nombre del adulto residente,
   del niño, del invitado o del padrino.
-- La paginación conserva el texto buscado (`q`) y numera grupos.
+- La paginación conserva el texto buscado (`q`), numera grupos, muestra el total, «Página X de Y» y salto directo, y vuelve a la sección al cambiar de página.
 
 ## «Registrar ingreso»
 

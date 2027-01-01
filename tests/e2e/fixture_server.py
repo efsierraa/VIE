@@ -55,6 +55,7 @@ from app.models import (
     ROLE_ORG_ADMIN,
     ROLE_SUPERADMIN,
     Conjunto,
+    EditLog,
     Organization,
     Suscripcion,
     User,
@@ -136,6 +137,17 @@ def preparar_datos() -> None:
             apartment="1005",
             active=True,
         )
+        residente_masivo = User(
+            username="e2e_paginacion",
+            password_hash=hash_password(PASSWORD_RESIDENTE),
+            nombres="Residente",
+            apellidos="Masivo",
+            role="residente",
+            conjunto_id=conjunto.id,
+            tower="4",
+            apartment="1006",
+            active=True,
+        )
         superadmin = User(
             username="e2e_superadmin",
             password_hash=hash_password(PASSWORD_SUPERADMIN),
@@ -155,7 +167,7 @@ def preparar_datos() -> None:
             organization_id=org.id,
             active=True,
         )
-        db.add_all([admin, guarda, residente, superadmin, org_admin])
+        db.add_all([admin, guarda, residente, residente_masivo, superadmin, org_admin])
         for idx in range(1, 31):
             extra_org = Organization(name=f"Organización Escala {idx:02d}")
             db.add(extra_org)
@@ -200,6 +212,35 @@ def preparar_datos() -> None:
                 expires_at=ahora - timedelta(hours=1),
             )
         )
+        # Datos sintéticos para paginación SSR de listas largas en /admin/historial.
+        for idx in range(1, 106):
+            db.add(
+                Visit(
+                    conjunto_id=conjunto.id,
+                    uuid=str(uuid4()),
+                    visitor_name=f"Visita Paginación {idx:03d}",
+                    subject=f"visita e2e {idx}",
+                    visitor_role="visitante",
+                    resident_id=residente_masivo.id,
+                    tower="4",
+                    apartment="1006",
+                    status="dentro",
+                    created_at=ahora - timedelta(minutes=idx),
+                    entry_at=ahora - timedelta(minutes=idx),
+                    expires_at=ahora + timedelta(hours=1),
+                )
+            )
+        for idx in range(1, 61):
+            db.add(
+                EditLog(
+                    conjunto_id=conjunto.id,
+                    entity_type="visita",
+                    entity_uuid=f"e2e-paginacion-{idx:02d}",
+                    editor_id=admin.id,
+                    creado_at=ahora - timedelta(minutes=idx),
+                    cambios=f"cambio e2e {idx}",
+                )
+            )
         db.add(
             Suscripcion(
                 conjunto_id=conjunto.id,

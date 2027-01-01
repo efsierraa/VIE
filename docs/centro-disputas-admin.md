@@ -59,7 +59,7 @@ Los filtros se aplican en el servidor y viven en la URL:
   antigua.
 - **Limpiar filtros** vuelve al listado de abiertas sin búsqueda.
 
-La paginación conserva todos los filtros en sus enlaces.
+La paginación conserva todos los filtros en sus enlaces y muestra el total de casos ya visible, «Página X de Y», salto directo y ancla a la lista; un número de página fuera de rango se acota a la última válida.
 
 ## Tarjetas de caso
 

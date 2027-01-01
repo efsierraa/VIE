@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block title %}{{ t('admin.asistente.titulo_pagina') }}{% endblock %}
 {% block wrap_clase %} wrap-ancho{% endblock %}
 {% block content %}
@@ -213,13 +214,7 @@
             </tbody>
           </table>
         </div>
-        {% if url_u_ant or url_u_sig %}
-        <nav class="paginador" aria-label="{{ t('admin.asistente.paginacion_usuarios_aria') }}">
-          {% if url_u_ant %}<a class="button secundario" href="{{ url_u_ant }}">{{ t('admin.asistente.anterior') }}</a>{% endif %}
-          <span class="hint">{{ t('admin.asistente.pagina_info', pagina=usuarios.pagina, paginas=((usuarios.total + usuarios.por_pagina - 1) // usuarios.por_pagina) if usuarios.por_pagina else 1) }}</span>
-          {% if url_u_sig %}<a class="button secundario" href="{{ url_u_sig }}">{{ t('admin.asistente.siguiente') }}</a>{% endif %}
-        </nav>
-        {% endif %}
+        {{ paginador_bloque(pager_usuarios, t('admin.asistente.paginacion_usuarios_aria'), mostrar_total=true) }}
         {% endif %}
         <p class="hint">{{ t('admin.asistente.limites_usuario_nota') }}</p>
       </section>
@@ -464,13 +459,7 @@
         </tbody>
       </table>
     </div>
-    {% if url_e_ant or url_e_sig %}
-    <nav class="paginador" aria-label="{{ t('admin.asistente.paginacion_eventos_aria') }}">
-      {% if url_e_ant %}<a class="button secundario" href="{{ url_e_ant }}">{{ t('admin.asistente.anterior') }}</a>{% endif %}
-      <span class="hint">{{ t('admin.asistente.pagina_info', pagina=eventos.pagina, paginas=((eventos.total + eventos.por_pagina - 1) // eventos.por_pagina) if eventos.por_pagina else 1) }}</span>
-      {% if url_e_sig %}<a class="button secundario" href="{{ url_e_sig }}">{{ t('admin.asistente.siguiente') }}</a>{% endif %}
-    </nav>
-    {% endif %}
+    {{ paginador_bloque(pager_eventos, t('admin.asistente.paginacion_eventos_aria'), mostrar_total=true) }}
     {% endif %}
   </section>
 

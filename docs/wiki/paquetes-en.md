@@ -48,6 +48,8 @@ flowchart TD
 
 ## Reception at the gate
 
+The pending, open disputes, and today's delivered lists paginate on the server: they show the total results, "Page X of Y," and a direct page jump, keep filters, and return to the list's section when changing pages.
+
 In `/guarda/paquetes`, the **Scan code** card lets you read the **Package tracking number** with the USB reader or camera, or type the tracking number. The tracking number is optional; if the code exceeds 40 characters, the card warns and does not write a truncated number. With **Burst stabilization** on (enabled by default in **Camera settings**), each camera attempt uses a short burst of aligned frames to read codes and QR. After reading the tracking number, **Register package** and **Deliver package** appear; **Continue** hides while those actions are visible.
 
 1. **Register package:** add the photo (on desktop, **Take photo** opens the camera in a preview dialog; on mobile it uses the native camera; you can also choose a file; it is compressed in the browser). On desktop the dialog requests the camera chosen in **Camera settings** and, if it is not available, uses the automatic camera, warns about it, and keeps the preference; on mobile the native picker does not accept `deviceId`. Assign the resident and submit the form. Resident search uses at least two characters of keyterms over first or last name, username, **tower**, **apartment**, or destination (`Bloque 4`, `Bloque 4 1005`, `4-1005`, `4.1005`, or the configured label; legacy `T4 1005` and `T4.1005` are still accepted); the label alone or a fragment of it does not list every resident. You can register the package without a tracking number as well.

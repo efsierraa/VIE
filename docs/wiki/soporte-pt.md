@@ -81,7 +81,7 @@ stateDiagram-v2
 
 Uma falha da publicação de anexos não impede criar o issue: o issue é criado igualmente com uma nota no corpo sobre os anexos que não puderam ser publicados. Um envio inválido responde 4xx e não guarda nada.
 
-A administração revisa os relatos do condomínio em `/admin/soporte` e tenta novamente os que estão `pendiente` ou `error`. Se um relato já está `enviado`, a nova tentativa devolve seu estado atual sem criar outro issue; os anexos já publicados não são enviados de novo.
+A administração revisa os relatos do condomínio em `/admin/soporte` e tenta novamente os que estão `pendiente` ou `error`. Se um relato já está `enviado`, a nova tentativa devolve seu estado atual sem criar outro issue; os anexos já publicados não são enviados de novo. A lista de relatos mostra o total, «Página X de Y» e um salto direto para a página.
 
 ![Tela /admin/soporte com os relatos do condomínio e a ação para tentar publicá-los novamente.](admin-soporte-pt.webp)
 

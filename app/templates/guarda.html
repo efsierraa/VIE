@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_zoom_camara.html" import zoom_camara with context %}
 {% from "_vista_camara.html" import vista_camara, ayuda_indicador with context %}
@@ -73,13 +74,7 @@
   <p class="hint">{{ t('guarda.sin_visitas_activas') }}{% if f_q_activas %} {{ t('guarda.sin_coincidencias', texto=f_q_activas) }}{% endif %}</p>
   {% endif %}
   </div>
-  {% if pager_a.anterior or pager_a.siguiente %}
-  <p class="paginador">
-    {% if pager_a.anterior %}<a class="small" href="{{ pager_a.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_a.pagina) }}</span>
-    {% if pager_a.siguiente %}<a class="small" href="{{ pager_a.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_a.total_items %}{{ paginador_bloque(pager_a, t('guarda.paginacion_activas_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <details class="card">
@@ -139,13 +134,7 @@
   <p class="hint">{{ t('guarda.sin_ingresos_hoy') }}</p>
   {% endif %}
   </div>
-  {% if pager_h.anterior or pager_h.siguiente %}
-  <p class="paginador">
-    {% if pager_h.anterior %}<a class="small" href="{{ pager_h.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_h.pagina) }}</span>
-    {% if pager_h.siguiente %}<a class="small" href="{{ pager_h.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_h.total_items %}{{ paginador_bloque(pager_h, t('guarda.paginacion_ingresos_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <section id="edit-visita-card" class="card hidden">

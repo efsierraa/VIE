@@ -59,7 +59,7 @@ Les filtres s’appliquent sur le serveur et vivent dans l’URL :
   plus récente à la plus ancienne.
 - **Effacer les filtres** revient à la liste des ouverts sans recherche.
 
-La pagination conserve tous les filtres dans ses liens.
+La pagination conserve tous les filtres dans ses liens et affiche le total des cas déjà visible, « Page X sur Y », un saut direct et une ancre vers la liste ; un numéro de page hors plage est ramené à la dernière page valide.
 
 ## Cartes de cas
 

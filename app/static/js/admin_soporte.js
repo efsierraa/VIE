@@ -263,20 +263,121 @@
     return articulo;
   }
 
-  function pintarReportes(reportes) {
+  const REPORTES_POR_PAGINA = 20;
+  let reportesTodos = [];
+  let paginaReportes = 1;
+  const paginador = document.getElementById("admin-soporte-paginador");
+  const botonAnterior = document.getElementById("admin-soporte-anterior");
+  const botonSiguiente = document.getElementById("admin-soporte-siguiente");
+  const paginaTexto = document.getElementById("admin-soporte-pagina");
+  const bloqueSalto = document.getElementById("admin-soporte-salto-bloque");
+  const campoSalto = document.getElementById("admin-soporte-salto");
+  const botonIr = document.getElementById("admin-soporte-ir");
+
+  function totalPaginasReportes() {
+    return Math.max(1, Math.ceil(reportesTodos.length / REPORTES_POR_PAGINA));
+  }
+
+  function pintarPaginaReportes() {
+    const paginas = totalPaginasReportes();
+    paginaReportes = Math.min(Math.max(1, paginaReportes), paginas);
     lista.textContent = "";
-    if (!reportes.length) {
+    if (!reportesTodos.length) {
       const vacio = document.createElement("p");
       vacio.className = "hint";
       vacio.textContent = window.tSeguro("js.soporte.sin_reportes");
       lista.append(vacio);
+    } else {
+      const inicio = (paginaReportes - 1) * REPORTES_POR_PAGINA;
+      for (const reporte of reportesTodos.slice(
+        inicio,
+        inicio + REPORTES_POR_PAGINA,
+      )) {
+        lista.append(crearReporte(reporte));
+      }
+    }
+    if (!paginador) return;
+    paginador.hidden = paginas <= 1;
+    if (bloqueSalto) bloqueSalto.hidden = paginas <= 2;
+    if (paginaTexto) {
+      paginaTexto.textContent = window.tSeguro("comun.pagina_de", {
+        pagina: paginaReportes,
+        total: paginas,
+      });
+    }
+    if (botonAnterior) botonAnterior.disabled = paginaReportes <= 1;
+    if (botonSiguiente) botonSiguiente.disabled = paginaReportes >= paginas;
+    if (campoSalto) {
+      campoSalto.max = String(paginas);
+      if (document.activeElement !== campoSalto) {
+        campoSalto.value = String(paginaReportes);
+      }
+      campoSalto.disabled = paginas <= 1;
+    }
+    if (botonIr) botonIr.disabled = paginas <= 1;
+  }
+
+  function pintarReportes(reportes) {
+    reportesTodos = Array.isArray(reportes) ? reportes : [];
+    paginaReportes = 1;
+    pintarPaginaReportes();
+  }
+
+  function irAPaginaReportes() {
+    if (!campoSalto) return;
+    const texto = campoSalto.value.trim();
+    if (!texto) {
+      campoSalto.value = String(paginaReportes);
       return;
     }
-    reportes.forEach((reporte) => lista.append(crearReporte(reporte)));
+    const bruto = Number(texto);
+    if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
+      campoSalto.value = String(paginaReportes);
+      return;
+    }
+    const destino = Math.min(bruto, totalPaginasReportes());
+    campoSalto.value = String(destino);
+    if (destino === paginaReportes) return;
+    paginaReportes = destino;
+    pintarPaginaReportes();
   }
+
+  function conectarSalto(campo, boton, ir) {
+    if (!campo || !boton) return;
+    boton.addEventListener("click", ir);
+    campo.addEventListener("keydown", (evento) => {
+      if (evento.key !== "Enter") return;
+      evento.preventDefault();
+      ir();
+    });
+  }
+
+  if (botonAnterior) {
+    botonAnterior.addEventListener("click", () => {
+      if (paginaReportes <= 1) return;
+      paginaReportes -= 1;
+      pintarPaginaReportes();
+    });
+  }
+  if (botonSiguiente) {
+    botonSiguiente.addEventListener("click", () => {
+      if (paginaReportes >= totalPaginasReportes()) return;
+      paginaReportes += 1;
+      pintarPaginaReportes();
+    });
+  }
+  conectarSalto(campoSalto, botonIr, irAPaginaReportes);
 
   function actualizarReporte(articulo, datos) {
     const estado = datos.estado || datos.status;
+    const reporte = reportesTodos.find(
+      (item) => item.uuid === articulo.dataset.uuid,
+    );
+    if (reporte) {
+      if (estado) reporte.status = estado;
+      if (datos.issue_url) reporte.issue_url = datos.issue_url;
+      if (datos.error !== undefined) reporte.error = datos.error;
+    }
     if (estado) {
       const chip = articulo.querySelector(".soporte-estado");
       if (chip) {

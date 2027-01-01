@@ -120,7 +120,7 @@ Dans `/guarda`, le garde choisit **Entrée** ou **Sortie** et utilise le lecteur
 - **Lecteur USB :** lit les laissez-passer de visite et les réclamations de colis; reconnaît le code court, le code à barres horodaté et le jeton QR. Si la caméra est ouverte, elle s’arrête à l’arrivée de la lecture.
 - **Caméra :** lorsqu’elle lit un code valide, elle se ferme et le résultat reste visible. Si le serveur rejette le code (4xx), la caméra se ferme et l’erreur reste visible; seule une panne réseau ou serveur (5xx) la laisse ouverte pour réessayer.
 
-Les visites actives (`pendiente` et `dentro`) sont listées dans `/guarda` avec recherche et pagination.
+Les visites actives (`pendiente` et `dentro`) sont listées dans `/guarda` avec recherche et pagination. La liste affiche le total des résultats, « Page X sur Y » et un saut direct, et revient à sa section au changement de page.
 
 ![Écran /guarda pour lire les laissez-passer avec un lecteur USB ou la caméra, choisir Entrée ou Sortie et voir les visites actives.](guarda-visitas-fr.webp)
 
@@ -149,6 +149,8 @@ Le garde enregistre les entrées manuelles depuis `/guarda` :
 *Exemple de l’application : Champ de pièce d’identité avec type de document, numéro et options pour le recevoir par code, photo ou saisie manuelle.*
 
 ## Administration et historique
+
+Les listes **Entrées** et **Journal des modifications** affichent le total des résultats, « Page X sur Y » et un saut direct ; le changement de page conserve les filtres et revient à leur section.
 
 Dans `/admin/historial` → **Entrées**, l’administration filtre par date, statut, texte ou tour et exporte vers Excel. Elle peut :
 

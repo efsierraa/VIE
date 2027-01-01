@@ -57,7 +57,7 @@ Filters run on the server and live in the URL:
   order is resolution date, newest first.
 - **Clear filters** returns to the open list without a search.
 
-Pagination keeps every filter in its links.
+Pagination keeps every filter in its links and shows the total cases already visible on the screen, "Page X of Y," a direct page jump, and an anchor to the list; an out-of-range page number is clamped to the last valid page.
 
 ## Case cards
 

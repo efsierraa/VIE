@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block title %}{{ t('developer.titulo_pagina') }}{% endblock %}
 {% block wrap_clase %} wrap-amplio{% endblock %}
 {% block content %}
@@ -174,6 +175,7 @@
       </tbody>
     </table>
   </div>
+  {% if pager_capturas.total_items %}{{ paginador_bloque(pager_capturas, t('developer.paginacion_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <p id="estado-restauracion" hidden

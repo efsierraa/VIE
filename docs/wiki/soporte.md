@@ -81,7 +81,7 @@ stateDiagram-v2
 
 Un fallo del release de adjuntos no impide crear el issue: el issue se crea igual con una nota en el cuerpo sobre los adjuntos que no se pudieron publicar. Un envío inválido responde 4xx y no guarda nada.
 
-Administración revisa los reportes del conjunto en `/admin/soporte` y reintenta los que están `pendiente` o `error`. Si un reporte ya está `enviado`, el reintento devuelve su estado actual sin crear otro issue; los adjuntos ya publicados no se vuelven a subir.
+Administración revisa los reportes del conjunto en `/admin/soporte` y reintenta los que están `pendiente` o `error`. Si un reporte ya está `enviado`, el reintento devuelve su estado actual sin crear otro issue; los adjuntos ya publicados no se vuelven a subir. La lista de reportes muestra el total, «Página X de Y» y un salto directo a la página.
 
 ![Pantalla /admin/soporte con los reportes del conjunto y la acción para reintentar publicarlos.](admin-soporte-es.webp)
 

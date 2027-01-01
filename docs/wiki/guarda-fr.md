@@ -12,7 +12,7 @@ Le compte de garde travaille à la guérite d’un immeuble. Il a deux écrans p
 - **Lecteur USB :** fonctionne avec les lecteurs qui émulent un clavier. La lecture est traitée même si le focus n’est pas dans le champ. Si la caméra est ouverte, elle s’arrête à l’arrivée de la lecture.
 - **Caméra :** lit les codes QR et les codes à barres. Elle suit la caméra choisie dans **Paramètres de la caméra**; si la caméra enregistrée n’est pas disponible, elle utilise la caméra automatique et l’avertit. Si le serveur rejette le code (4xx), la caméra se ferme et l’erreur reste visible; si le réseau échoue ou s’il y a un 5xx, vous pouvez réessayer avec la caméra ouverte. Avec la **Stabilisation par rafale** activée (activée par défaut dans **Paramètres de la caméra**), chaque tentative utilise une rafale courte d’images alignées pour lire les codes QR et les codes à barres.
 - **Entrée manuelle :** enregistre une personne sans laissez-passer. Demande prénoms et nom de famille séparés, objet, **au moins un contact valide** (cellulaire mobile compatible WhatsApp ou courriel), rôle du visiteur et, au besoin, pièce d’identité. Le courriel est facultatif s’il y a un cellulaire compatible WhatsApp ; le cellulaire est facultatif s’il y a un courriel. Si la pièce n’a pas de code lisible, la photo justificative est obligatoire et la preuve documentaire de l’entrée manuelle est conservée. Si vous saisissez un courriel et que le canal courriel est actif, le courriel du laissez-passer est mis en file lors de l’enregistrement de l’entrée.
-- **Visites actives :** montre qui est à l’intérieur et encore valide, avec recherche et pagination.
+- **Visites actives :** montre qui est à l’intérieur et encore valide, avec recherche et pagination. La liste affiche le total des résultats, « Page X sur Y » et un saut direct, conserve le texte recherché et revient à sa section au changement de page.
 - **Laissez-passer de visite et renvoi :** la carte affiche l’image PNG avec code, destination et validité (sans PII), le code court et l’état du courriel (`programado`, mis en file en arrière-plan et pas une livraison confirmée ; `desactivado` ; `sin_configurar` ; `sin_contacto` ; ou `limitado` à la création par quota). **Télécharger l’image** télécharge le PNG authentifié ; **Partager le laissez-passer** ouvre la feuille de partage du navigateur ; **Copier le code** copie le code court ; **Renvoyer par courriel** envoie le laissez-passer uniquement au courriel enregistré tant que l’état est `programado`. Le garde ne voit pas l’adresse d’une visite créée par un résident : il voit s’il y a un courriel et l’état de l’avis, et peut renvoyer sans la voir. Dans sa propre entrée manuelle modifiable pendant l’heure de grâce, il voit et corrige le courriel.
 - **Modifier l’entrée manuelle :** vous pouvez corriger vos propres entrées manuelles tant qu’elles sont `pendiente` et valides ou `dentro`, pendant les 60 premières minutes, y compris le cellulaire et le courriel du visiteur. Au moins un contact valide doit rester. Une visite manuelle avec sortie enregistrée, annulée ou `pendiente` expirée est figée. Le contrôle des modifications consigne « courriel mis à jour » ou « courriel supprimé » sans la valeur.
 - **Fermeture automatique :** si personne ne marque la sortie, la visite `dentro` passe à `finalizada` lorsque le laissez-passer expire et reçoit la note « sortie automatique ».
@@ -43,6 +43,10 @@ Les détails du laissez-passer, les statuts et les rôles du visiteur sont dans 
 
 *Exemple de l’application : Boîte de dialogue Configuration de la caméra pour choisir la caméra, la stabilisation par rafale et la restauration IA.*
 
+![Liste des visites actives avec total des résultats, Page X sur Y et saut direct à la page.](guarda-paginacion-fr.webp)
+
+*Exemple de l’application : Liste des visites actives avec total des résultats, Page X sur Y et saut direct à la page.*
+
 ## Guérite : colis
 
 - **Scanner un code :** la carte initiale a le sélecteur **Numéro de suivi du colis** ou **Code de livraison**. Dans **Numéro de suivi du colis**, la lecture laisse visibles **Enregistrer le colis** et **Livrer le colis**; le bouton **Continuer** n’apparaît que lorsqu’il faut avancer. Un numéro de suivi de plus de 40 caractères est rejeté.
@@ -53,7 +57,7 @@ Les détails du laissez-passer, les statuts et les rôles du visiteur sont dans 
 - **Livrer le colis :** scannez le QR ou le code de réclamation dans **Code de livraison**, ou cherchez le colis par code court, nom, tour et appartement, numéro de suivi, cellulaire ou description. **Voir la photo** montre l’image avant de livrer; appuyez sur **Marquer comme livré**.
 - **Livraison sécurisée :** seul le QR signé d’un colis d’un résident enregistré est enregistré comme `qr` et dégagerait le garde de responsabilité lors d’un litige. Les autres voies ouvrent le dialogue **Livraison sans QR** et demandent une confirmation explicite; « Je n’accepte pas » est l’option initiale.
 - **Litiges ouverts :** apparaissent ceux de n’importe quelle date. Vous pouvez vérifier de nouveau la pièce de la personne qui a réclamé un colis de non-enregistré avec la preuve enregistrée.
-- **En attente et livrés :** les listes du jour incluent les colis à la guérite et les colis livrés.
+- **En attente et livrés :** les listes du jour incluent les colis à la guérite et les colis livrés. Les listes des colis en attente, des litiges ouverts et des colis livrés du jour se paginent avec total, « Page X sur Y », saut direct et retour à leur section.
 
 Le flux complet, les statuts et les méthodes de livraison sont dans [Colis](paquetes-fr). La capture des pièces d’identité est dans [Pièces d’identité](documentos-de-identidad-fr).
 

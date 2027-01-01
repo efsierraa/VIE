@@ -8,6 +8,8 @@ La cuenta de residente entra por `/login` con el código del conjunto y su usuar
 
 ## Visitas
 
+Las listas **Mis visitas** y **Mis paquetes** se paginan de 25 en 25: muestran el total de resultados, «Página X de Y» y un salto directo a la página; al cambiar de página vuelven a la sección de la lista.
+
 1. En **Nueva visita** escribe nombres y apellidos del visitante por separado, el asunto, el **rol del visitante**, la identificación (opcional) y el contacto: celular móvil con WhatsApp o **correo electrónico**. Cuando eliges el rol **Domiciliario o mensajero**, la pantalla marca **Celular (WhatsApp)** y **Correo del visitante** como **Opcional** y cambia la ayuda de cada campo; ambos pueden quedar vacíos para que descargues la imagen del pase y la envíes por el chat de la app de domicilios (como Rappi). En el resto de roles se exige al menos un celular móvil con WhatsApp o un correo.
 2. Elige la vigencia: de 1 a 24 horas (si eliges **Domiciliario o mensajero** sin haber cambiado la vigencia, la pantalla sugiere `2` horas), o una visita extendida de 2 a 30 días para familia de visita o remodelaciones.
 3. Al guardar recibes el pase con un QR o código de barras (la imagen PNG incluye código corto, destino y vigencia local, sin datos personales), un código corto de 6 caracteres y las acciones de envío. Si indicaste correo y el canal de correo del conjunto está activo, la app encola el envío por correo SMTP en segundo plano; verás el estado (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` o, si se alcanzó el cupo al crear, `limitado`). **Programado** significa encolado, no entrega confirmada.

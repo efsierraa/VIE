@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_paginador.html" import paginador_bloque with context %}
 {% block title %}{{ t('piscina.titulo_pagina') }}{% endblock %}
 {% block content %}
 <h1>{{ t('piscina.titulo') }}</h1>
@@ -50,13 +51,7 @@
   {% else %}
   <p class="hint">{% if f_q %}{{ t('piscina.sin_coincidencias', texto=f_q) }} <a href="/piscina">{{ t('piscina.limpiar_busqueda') }}</a>{% else %}{{ t('piscina.vacia') }}{% endif %}</p>
   {% endif %}
-  {% if pager_a.anterior or pager_a.siguiente %}
-  <p class="paginador">
-    {% if pager_a.anterior %}<a class="small" href="{{ pager_a.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_a.pagina) }}</span>
-    {% if pager_a.siguiente %}<a class="small" href="{{ pager_a.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_a.total_items %}{{ paginador_bloque(pager_a, t('piscina.paginacion_abiertos_aria')) }}{% endif %}
 </section>
 
 <section class="card" id="registrar-ingreso">
@@ -111,7 +106,7 @@
 </section>
 
 <h2>{{ t('piscina.ingresos_hoy') }}</h2>
-<section class="card">
+<section class="card" id="piscina-hoy">
   {% if hoy %}
   <ul class="piscina-hoy">
     {% for f in hoy %}
@@ -140,13 +135,7 @@
   {% else %}
   <p class="hint">{{ t('piscina.sin_ingresos_hoy') }}</p>
   {% endif %}
-  {% if pager_h.anterior or pager_h.siguiente %}
-  <p class="paginador">
-    {% if pager_h.anterior %}<a class="small" href="{{ pager_h.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
-    <span>{{ t('comun.pagina', pagina=pager_h.pagina) }}</span>
-    {% if pager_h.siguiente %}<a class="small" href="{{ pager_h.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
-  </p>
-  {% endif %}
+  {% if pager_h.total_items %}{{ paginador_bloque(pager_h, t('piscina.paginacion_hoy_aria'), mostrar_total=true) }}{% endif %}
 </section>
 
 <dialog id="dialogo-salida" class="dialogo-entrega" closedby="closerequest" aria-labelledby="salida-titulo" aria-describedby="salida-texto">

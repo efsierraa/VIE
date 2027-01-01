@@ -81,7 +81,7 @@ stateDiagram-v2
 
 An attachment release failure does not prevent creating the issue: the issue is created anyway with a note in the body about attachments that could not be published. An invalid submission responds 4xx and saves nothing.
 
-Administration reviews the community's reports in `/admin/soporte` and retries those that are `pendiente` or `error`. If a report is already `enviado`, retry returns its current state without creating another issue; attachments already published are not uploaded again.
+Administration reviews the community's reports in `/admin/soporte` and retries those that are `pendiente` or `error`. If a report is already `enviado`, retry returns its current state without creating another issue; attachments already published are not uploaded again. The reports list shows the total, "Page X of Y," and a direct page jump.
 
 ![Screen /admin/soporte with the community reports and the action to retry publishing them.](admin-soporte-en.webp)
 

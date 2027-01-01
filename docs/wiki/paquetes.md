@@ -48,6 +48,8 @@ flowchart TD
 
 ## Recepción en portería
 
+Las listas de pendientes, disputas abiertas y entregados del día se paginan en el servidor: muestran el total de resultados, «Página X de Y» y un salto directo, conservan los filtros y vuelven a la sección de la lista al cambiar de página.
+
 En `/guarda/paquetes`, la tarjeta **Escanear código** permite leer la **Guía del paquete** con el lector USB o la cámara, o digitar el número de guía. La guía es opcional; si el código supera 40 caracteres, la tarjeta avisa y no escribe la guía recortada. Con **Estabilización por ráfaga** activa (opción activada por defecto en **Configuración de cámara**), cada intento de la cámara usa una ráfaga corta de cuadros alineados para leer códigos y QR. Tras leer la guía aparecen **Registrar paquete** y **Entregar paquete**; **Continuar** se oculta mientras esas acciones están visibles.
 
 1. **Registrar paquete:** añade la foto (en escritorio, **Tomar foto** abre la cámara en un diálogo con vista previa; en móvil usa la cámara nativa; también puedes elegir un archivo; se comprime en el navegador). En escritorio el diálogo pide la cámara elegida en **Configuración de cámara** y, si no está disponible, usa la automática, lo avisa y conserva la preferencia; en móvil el selector nativo no admite `deviceId`. Asigna al residente y envía el formulario. La búsqueda de residente usa al menos dos caracteres por términos clave sobre nombre, apellido, usuario, **torre**, **apartamento** o destino (`Bloque 4`, `Bloque 4 1005`, `4-1005`, `4.1005` o la etiqueta configurada; `T4 1005` y `T4.1005` se siguen aceptando); la etiqueta sola o un fragmento de ella no lista a todos los residentes. Sin guía puedes registrar el paquete igualmente.
