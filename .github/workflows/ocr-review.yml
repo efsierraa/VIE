@@ -135,7 +135,7 @@ jobs:
 
       - name: OpenCodeReview
         if: env.OCR_ENABLED == 'true'
-        uses: alibaba/open-code-review@6678704e617c22fdfd339dddf45b8a8d2fe8e99e # v1.15.3
+        uses: alibaba/open-code-review@fcc59d0f86d7ea7249d9678eb3efa71327c42576 # v1.15.5
         with:
           llm_url: ${{ secrets.OCR_LLM_URL }}
           llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
