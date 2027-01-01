@@ -28,7 +28,7 @@ import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import func, or_
+from sqlalchemy import Text, cast, func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
@@ -304,17 +304,19 @@ def preparar_solicitud_prueba(
         if consulta_choque.first() is not None:
             return True
         # Verifica también los códigos en extras de solicitudes vigentes sin cargar PII.
-        otras = db.query(SolicitudPrueba.extras).filter(
+        # Se proyecta texto crudo con `cast(..., Text)` para capturar `PiiDescifradoError`
+        # fila por fila en lugar de abortar el iterador de SQLAlchemy.
+        otras = db.query(cast(SolicitudPrueba.extras, Text)).filter(
             SolicitudPrueba.expira_en > momento,
             SolicitudPrueba.extras.isnot(None),
-            SolicitudPrueba.extras != "[]",
         )
         if excluir_id is not None:
             otras = otras.filter(SolicitudPrueba.id != excluir_id)
         for (extras_raw,) in otras.yield_per(200):
             try:
-                extras_otra = json.loads(extras_raw or "[]")
-            except (TypeError, ValueError):
+                extras_texto = pii.descifrar_texto(extras_raw)
+                extras_otra = json.loads(extras_texto or "[]")
+            except (pii.PiiDescifradoError, TypeError, ValueError):
                 continue
             if isinstance(extras_otra, list):
                 for item in extras_otra:
