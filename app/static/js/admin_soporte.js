@@ -370,6 +370,14 @@
 
   function actualizarReporte(articulo, datos) {
     const estado = datos.estado || datos.status;
+    const reporte = reportesTodos.find(
+      (item) => item.uuid === articulo.dataset.uuid,
+    );
+    if (reporte) {
+      if (estado) reporte.status = estado;
+      if (datos.issue_url) reporte.issue_url = datos.issue_url;
+      if (datos.error !== undefined) reporte.error = datos.error;
+    }
     if (estado) {
       const chip = articulo.querySelector(".soporte-estado");
       if (chip) {

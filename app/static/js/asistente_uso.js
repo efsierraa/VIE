@@ -2788,26 +2788,24 @@ function enlazarEventosUso() {
     "asistente-uso-usuarios-salto",
   );
   const botonIrUsuarios = document.getElementById("asistente-uso-usuarios-ir");
+  const paginaActualUsuarios = () =>
+    Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1);
   const irAPaginaUsuarios = () => {
     if (!campoPaginaUsuarios) return;
     const texto = campoPaginaUsuarios.value.trim();
     if (!texto) {
-      campoPaginaUsuarios.value = String(
-        Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1),
-      );
+      campoPaginaUsuarios.value = String(paginaActualUsuarios());
       return;
     }
     const bruto = Number(texto);
     if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
-      campoPaginaUsuarios.value = String(
-        Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1),
-      );
+      campoPaginaUsuarios.value = String(paginaActualUsuarios());
       return;
     }
     const paginas = Math.max(1, numeroUso(tarjetaUso.dataset.paginas) ?? 1);
     const destino = Math.min(bruto, paginas);
     campoPaginaUsuarios.value = String(destino);
-    const actual = Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1);
+    const actual = paginaActualUsuarios();
     if (destino === actual) return;
     tarjetaUso.dataset.pagina = String(destino);
     cargarUsuariosUso();
