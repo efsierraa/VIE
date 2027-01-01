@@ -145,6 +145,47 @@ def clear_confirmacion_compra(response) -> None:
     response.delete_cookie(CONFIRMACION_COMPRA_COOKIE, path="/suscripcion")
 
 
+# Conveniencia de alta multi-conjunto (#475): cookie firmada corta sin PII que
+# muestra únicamente `org.code` en `/suscripcion/estado/<token>` (nunca en
+# `/suscripcion/confirmada` donde carga GTM).
+ORG_ALTA_COOKIE = "vie_org_alta"
+ORG_ALTA_MAX_AGE = 3600
+_org_alta = URLSafeTimedSerializer(
+    SECRET,
+    salt="vie-org-alta-v1",
+)
+
+
+def create_org_alta_cookie(response, organization_id: int, org_code: str) -> None:
+    codigo = (org_code or "").strip().lower()
+    if not codigo or int(organization_id) <= 0:
+        return
+    response.set_cookie(
+        ORG_ALTA_COOKIE,
+        _org_alta.dumps({"oid": int(organization_id), "code": codigo}),
+        max_age=ORG_ALTA_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/suscripcion",
+        secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
+    )
+
+
+def read_org_alta_cookie(request: Request) -> tuple[int, str] | None:
+    valor = request.cookies.get(ORG_ALTA_COOKIE)
+    if not valor:
+        return None
+    try:
+        datos = _org_alta.loads(valor, max_age=ORG_ALTA_MAX_AGE)
+        oid = int(datos.get("oid"))
+        code = str(datos.get("code") or "").strip().lower()
+    except (BadSignature, TypeError, ValueError):
+        return None
+    if oid <= 0 or not code:
+        return None
+    return oid, code
+
+
 def hash_password(plain: str) -> str:
     return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
 

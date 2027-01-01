@@ -32,6 +32,8 @@ from app.models import (
 
 # 3 a 40 caracteres: minúsculas, dígitos y guiones; empieza por letra o dígito.
 CODIGO_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,39}$")
+# Código de acceso de organización (`org_admin`, #475): prefijo `org-` + 2..36 caracteres.
+CODIGO_ORG_RE = re.compile(r"^org-[a-z0-9][a-z0-9-]{1,35}$")
 
 
 def normalizar_codigo(valor: str) -> str:
@@ -46,6 +48,14 @@ def validar_codigo(valor: str) -> str:
         raise ValueError(i18n.t("error.conjunto.codigo_formato"))
     if codigo == CODIGO_PLATAFORMA:
         raise ValueError(i18n.t("error.conjunto.codigo_reservado", codigo=CODIGO_PLATAFORMA))
+    return codigo
+
+
+def validar_codigo_organizacion(valor: str) -> str:
+    """Código de organización (`org-...`) para `org_admin`. Levanta ValueError si no cumple."""
+    codigo = normalizar_codigo(valor)
+    if not CODIGO_ORG_RE.fullmatch(codigo):
+        raise ValueError(i18n.t("suscripcion.error.codigo_org_invalido"))
     return codigo
 
 

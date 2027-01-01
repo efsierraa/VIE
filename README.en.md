@@ -58,11 +58,13 @@ official instance at `vie-app.co` is funded by a **paid** monthly subscription p
 community: initial price **50,000 COP/month**, up to 10,000 accounts per community, 5 grace
 days after the paid period ends, and payment through Mercado Pago Suscripciones in COP. The
 **Organization plan** lets an organization with more than one community buy several
-communities from `/suscribirse` or add additional communities from `/suscripcion`, up to 10
-by default (configurable in `/plataforma`). Organizations that need more communities than
-that limit are handled by sales at `mariana.vazquez@vie-app.co`; platform
-superadministration subscribes them from `/plataforma` with a CSV (details in
-[docs/suscripciones.md](docs/suscripciones.md)). If Mercado Pago fails or is not configured,
+communities from `/suscribirse` (creating a single `org_admin` multi-community account with
+one 2FA, an organization code `org-...` chosen at signup, and a quick switcher to operate
+all active communities without signing out) or add additional communities from
+`/suscripcion`, up to 10 by default (configurable in `/plataforma`). Organizations that need
+more communities than that limit are handled by sales at `mariana.vazquez@vie-app.co`;
+platform superadministration subscribes them from `/plataforma` with a CSV (details in
+[docs/suscripciones.md](docs/suscripciones.md) and [docs/org-admin.md](docs/org-admin.md)). If Mercado Pago fails or is not configured,
 the purchase is handled by email at `soporte@vie-app.co`, and superadministration activates it
 from `/plataforma → Manual payments`. Superadministration can also disable online payments from
 `/plataforma → Suscripciones`; manual payment remains available. Expired paid communities

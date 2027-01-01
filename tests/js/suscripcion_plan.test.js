@@ -16,6 +16,7 @@ class NodoPlan {
     this.value = "";
     this.min = "";
     this.max = "";
+    this.dataset = {};
     this.children = [];
     this.listeners = {};
     this.classList = { toggle() {} };
@@ -120,4 +121,85 @@ test("suscripcion_plan limita filas DOM a 50 y muestra aviso para lotes mayores"
   selector.dispatchEvent({ type: "input" });
   expect(contenedor.children.length).toBe(3);
   expect(aviso.hidden).toBe(true);
+});
+
+test("suscripcion_plan sugiere codigo_organizacion editable y lo deshabilita en Plan Conjunto", () => {
+  const radioConjunto = new NodoPlan("input");
+  radioConjunto.value = "conjunto";
+  radioConjunto.checked = true;
+  const radioOrg = new NodoPlan("input");
+  radioOrg.value = "organizacion";
+  radioOrg.checked = false;
+
+  const campoOrg = new NodoPlan("input");
+  const campoCodigoOrg = new NodoPlan("input");
+  const selectorCantidad = new NodoPlan("input");
+  selectorCantidad.min = "2";
+  selectorCantidad.max = "10";
+  selectorCantidad.value = "1";
+  const contenedorExtra = new NodoPlan("div");
+  const plantillaExtra = new NodoPlan("template");
+  plantillaExtra.content = {
+    firstElementChild: { cloneNode: () => new NodoPlan("div") },
+  };
+  const bloqueOrg = new NodoPlan("div");
+  bloqueOrg.hidden = true;
+  bloqueOrg.querySelectorAll = () => [campoCodigoOrg, selectorCantidad];
+
+  const formPlan = new NodoPlan("form");
+  formPlan.querySelector = (sel) => {
+    if (sel === "[data-plan-organizacion]") return bloqueOrg;
+    if (sel === "[data-cantidad-conjuntos]") return selectorCantidad;
+    if (sel === '[data-conjuntos-extra][data-conjuntos-modo="extras"]')
+      return contenedorExtra;
+    if (sel === 'input[name="organizacion"]') return campoOrg;
+    if (sel === "[data-codigo-organizacion]") return campoCodigoOrg;
+    return null;
+  };
+
+  const document = {
+    querySelector: (sel) => (sel === "[data-plan-form]" ? formPlan : null),
+    querySelectorAll: (sel) =>
+      sel === 'input[name="plan"]' ? [radioConjunto, radioOrg] : [],
+    getElementById: (id) =>
+      id === "plan-extra-plantilla" ? plantillaExtra : null,
+    createDocumentFragment: () => new NodoPlan("fragment"),
+  };
+  const window = { addEventListener() {} };
+
+  vm.runInContext(
+    fs.readFileSync(PLAN_JS, "utf8"),
+    vm.createContext({ window, document, Number, Math }),
+  );
+
+  // En Plan Conjunto el bloque y codigo_organizacion quedan ocultos y deshabilitados.
+  expect(bloqueOrg.hidden).toBe(true);
+  expect(campoCodigoOrg.disabled).toBe(true);
+
+  // Al cambiar a Plan Organización y escribir el nombre, autocompleta org-<slug>.
+  campoOrg.value = "Seguridad Águila 24";
+  radioConjunto.checked = false;
+  radioOrg.checked = true;
+  radioOrg.dispatchEvent({ type: "change" });
+  expect(bloqueOrg.hidden).toBe(false);
+  expect(campoCodigoOrg.disabled).toBe(false);
+  expect(selectorCantidad.value).toBe("2");
+  expect(campoCodigoOrg.value).toBe("org-seguridad-aguila-24");
+
+  // Al borrar el nombre sin edición manual, limpia la sugerencia obsoleta.
+  campoOrg.value = "";
+  campoOrg.dispatchEvent({ type: "input" });
+  expect(campoCodigoOrg.value).toBe("");
+
+  // Al volver a escribir, sugiere de nuevo.
+  campoOrg.value = "Seguridad Águila 24";
+  campoOrg.dispatchEvent({ type: "input" });
+  expect(campoCodigoOrg.value).toBe("org-seguridad-aguila-24");
+
+  // Si el usuario edita manualmente el código, escribir en organización ya no lo pisa.
+  campoCodigoOrg.value = "org-mi-codigo";
+  campoCodigoOrg.dispatchEvent({ type: "input" });
+  campoOrg.value = "Otro Nombre Distinto";
+  campoOrg.dispatchEvent({ type: "input" });
+  expect(campoCodigoOrg.value).toBe("org-mi-codigo");
 });

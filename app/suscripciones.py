@@ -47,6 +47,7 @@ from app.models import (
     PruebaConjuntoExtra,
     PruebaSuscripcion,
     SolicitudPagoManual,
+    SolicitudPrueba,
     Suscripcion,
     SuscripcionConfig,
     User,
@@ -61,6 +62,7 @@ from app.tenancy import (
     generar_codigo_organizacion_unico,
     organizacion_por_codigo,
     validar_codigo,
+    validar_codigo_organizacion,
 )
 from app.utils import utcnow
 
@@ -1335,6 +1337,7 @@ def validar_alta_publica(
     email: str,
     password: str | None = None,
     password_hash_previo: str | None = None,
+    codigo_organizacion: str | None = None,
     idioma: str = "es",
 ) -> dict:
     """Valida los datos del alta pública sin crear todavía ningún tenant."""
@@ -1394,9 +1397,26 @@ def validar_alta_publica(
         )
         for nombre, codigo in conjuntos
     ]
+    codigo_org_validado: str | None = None
+    if len(validados) > 1:
+        try:
+            codigo_org_validado = validar_codigo_organizacion(codigo_organizacion or "")
+        except ValueError as exc:
+            raise SuscripcionInvalida("suscripcion.error.codigo_org_invalido") from exc
+        if codigo_org_validado in codigos_vistos:
+            raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+        if (
+            db.query(Conjunto.id)
+            .filter(func.lower(Conjunto.code) == codigo_org_validado)
+            .first()
+            is not None
+            or organizacion_por_codigo(db, codigo_org_validado) is not None
+        ):
+            raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
     return {
         "cfg": cfg,
         "organizacion": nombre_org,
+        "codigo_organizacion": codigo_org_validado,
         "conjuntos": validados,
         "pais": pais_normalizado,
         "nombres": nombre_admin,
@@ -1420,18 +1440,19 @@ def crear_suscripciones_pendientes(
     email: str,
     password: str | None = None,
     password_hash_previo: str | None = None,
+    codigo_organizacion: str | None = None,
     idioma: str = "es",
     commit: bool = True,
     permitir_prueba: bool = True,
 ) -> list[Suscripcion]:
     """Crea Organización (si falta), uno o varios Conjuntos, sus admins y suscripciones.
 
-    Si la prueba gratuita está habilitada y ``permitir_prueba`` es verdadero,
-    el primer Conjunto y su admin nacen activos con una ``PruebaSuscripcion``
-    y la elegibilidad se reserva antes de crear cualquier tenant. Los Conjuntos
-    adicionales del plan Organización nacen inactivos y pendientes. Sin prueba
-    (o con ``permitir_prueba=False`` para el alta pagada), la activación ocurre
-    únicamente al aprobarse el primer pago o por activación manual.
+    Si ``len(conjuntos) > 1`` (Plan Organización, #475), crea una sola cuenta
+    ``org_admin`` con ``Organization.code == codigo_organizacion`` en lugar de
+    duplicar cuentas ``admin`` locales. En prueba gratuita el ``org_admin`` y el
+    primer Conjunto nacen activos y los adicionales quedan pendientes/inactivos;
+    en alta pagada el ``org_admin`` nace con ``pendiente_activacion_pago=True``
+    y se activa atómicamente con el primer pago aprobado o manual del lote.
     """
     datos = validar_alta_publica(
         db,
@@ -1444,10 +1465,12 @@ def crear_suscripciones_pendientes(
         email=email,
         password=password,
         password_hash_previo=password_hash_previo,
+        codigo_organizacion=codigo_organizacion,
         idioma=idioma,
     )
     cfg = datos["cfg"]
     nombre_org = datos["organizacion"]
+    codigo_org = datos["codigo_organizacion"]
     pais_normalizado = datos["pais"]
     nombre_admin = datos["nombres"]
     apellido_admin = datos["apellidos"]
@@ -1456,6 +1479,25 @@ def crear_suscripciones_pendientes(
     validados = datos["conjuntos"]
     password_hash = datos["password_hash"]
     usar_prueba = bool(permitir_prueba and cfg.prueba_habilitada)
+    es_plan_org = len(validados) > 1
+    # Solo aplica al alta pagada: en prueba gratuita, la confirmación proviene
+    # de su propia fila en `SolicitudPrueba` (ya deduplicada al prepararla).
+    if not usar_prueba and es_plan_org and codigo_org:
+        ahora_chk = utcnow()
+        codigos_lote = {c for _, c in validados} | {codigo_org}
+        choque_sol = (
+            db.query(SolicitudPrueba.id)
+            .filter(
+                SolicitudPrueba.expira_en > ahora_chk,
+                or_(
+                    func.lower(SolicitudPrueba.codigo).in_(codigos_lote),
+                    func.lower(SolicitudPrueba.codigo_organizacion).in_(codigos_lote),
+                ),
+            )
+            .first()
+        )
+        if choque_sol is not None:
+            raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
     if usar_prueba:
         try:
             pruebas_gratuitas.reservar_elegibilidad(
@@ -1471,8 +1513,31 @@ def crear_suscripciones_pendientes(
     org = Organization(name=nombre_org)
     db.add(org)
     db.flush()
-    org.code = generar_codigo_organizacion_unico(db, org.name, org.id)
+    org.code = (
+        codigo_org
+        if es_plan_org and codigo_org
+        else generar_codigo_organizacion_unico(db, org.name, org.id)
+    )
     db.flush()
+
+    org_admin_creado: User | None = None
+    if es_plan_org:
+        org_admin_creado = User(
+            username=usuario,
+            password_hash=password_hash,
+            nombres=nombre_admin,
+            apellidos=apellido_admin,
+            role=ROLE_ORG_ADMIN,
+            conjunto_id=None,
+            organization_id=org.id,
+            email=correo,
+            idioma=datos["idioma"],
+            active=usar_prueba,
+            pendiente_activacion_pago=not usar_prueba,
+        )
+        db.add(org_admin_creado)
+        db.flush()
+
     creadas: list[Suscripcion] = []
     prueba_principal: PruebaSuscripcion | None = None
     for indice, (nombre, codigo_normalizado) in enumerate(validados):
@@ -1486,21 +1551,32 @@ def crear_suscripciones_pendientes(
         )
         db.add(nuevo_conjunto)
         db.flush()
-        admin = User(
-            username=usuario,
-            password_hash=password_hash,
-            nombres=nombre_admin,
-            apellidos=apellido_admin,
-            role="admin",
-            conjunto_id=nuevo_conjunto.id,
-            email=correo,
-            active=es_prueba,
-        )
-        db.add(admin)
-        db.flush()
+        admin_id_susc: int | None
+        if es_plan_org and org_admin_creado is not None:
+            # En prueba gratuita el org_admin ya nace activo; los conjuntos 2..N
+            # dejan admin_id=None. En alta pagada todos enlazan al org_admin para
+            # que el primer conjunto pagado (cualquiera del lote) lo active una sola vez.
+            admin_id_susc = (
+                org_admin_creado.id if (not usar_prueba or indice == 0) else None
+            )
+        else:
+            admin = User(
+                username=usuario,
+                password_hash=password_hash,
+                nombres=nombre_admin,
+                apellidos=apellido_admin,
+                role="admin",
+                conjunto_id=nuevo_conjunto.id,
+                email=correo,
+                idioma=datos["idioma"],
+                active=es_prueba,
+            )
+            db.add(admin)
+            db.flush()
+            admin_id_susc = admin.id
         suscripcion = Suscripcion(
             conjunto_id=nuevo_conjunto.id,
-            admin_id=admin.id,
+            admin_id=admin_id_susc,
             estado=ESTADO_PENDIENTE,
             proveedor=PROVEEDOR_MERCADOPAGO,
             precio_cop=cfg.precio_cop,
@@ -1605,8 +1681,29 @@ def _activar_cuenta_si_pendiente(db: Session, suscripcion: Suscripcion, primera:
     if conjunto is not None:
         conjunto.active = True
     admin = db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None
-    if admin is not None:
-        admin.active = True
+    if admin is None:
+        return
+    if admin.role == ROLE_ORG_ADMIN:
+        # Transición atómica de un solo uso (#475): solo activa el org_admin
+        # si nació esperando primer pago; nunca reactiva una cuenta revocada
+        # desde /plataforma (ni antes ni después del primer pago o prueba).
+        actualizado = (
+            db.query(User)
+            .filter(
+                User.id == admin.id,
+                User.role == ROLE_ORG_ADMIN,
+                User.active.is_(False),
+                User.pendiente_activacion_pago.is_(True),
+            )
+            .update(
+                {User.active: True, User.pendiente_activacion_pago: False},
+                synchronize_session=False,
+            )
+        )
+        if actualizado:
+            db.expire(admin)
+        return
+    admin.active = True
 
 
 def _monto_int(valor) -> int | None:

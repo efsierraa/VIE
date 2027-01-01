@@ -54,6 +54,7 @@ from app.auth import (
     clear_pre2fa,
     codigo_conjunto_log,
     create_confirmacion_compra,
+    create_org_alta_cookie,
     create_pre2fa,
     create_session,
     current_user_or_none,
@@ -66,6 +67,7 @@ from app.auth import (
     leer_conjunto,
     leer_id_plataforma,
     read_confirmacion_compra,
+    read_org_alta_cookie,
     read_pre2fa,
     read_pre2fa_cid,
     recordar_conjunto,
@@ -160,6 +162,7 @@ from app.suscripciones_csv import (
     PLANTILLA_ENCABEZADO as SUSCRIPCIONES_CSV_PLANTILLA_ENCABEZADO,
 )
 from app.tenancy import (
+    CODIGO_ORG_RE,
     CODIGO_RE,
     conjunto_activo,
     conjunto_activo_id,
@@ -227,6 +230,7 @@ templates.env.globals["es_admin_conjunto"] = es_admin_conjunto
 templates.env.globals["formatear_entero"] = i18n.formatear_entero
 templates.env.globals["formatear_cop"] = suscripciones.formatear_cop
 templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
+templates.env.globals["CODIGO_ORG_PATTERN"] = CODIGO_ORG_RE.pattern
 templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 
 class _TipoLabel(Mapping):
@@ -1718,6 +1722,7 @@ def suscribirse_page(request: Request, pago: str = "", db: Session = Depends(get
         {
             "pais": PAIS_DEFECTO,
             "organizacion": "",
+            "codigo_organizacion": "",
             "conjunto": "",
             "codigo": "",
             "plan": "conjunto",
@@ -1734,6 +1739,7 @@ def suscribirse_page(request: Request, pago: str = "", db: Session = Depends(get
 def suscribirse_post(
     request: Request,
     organizacion: str = Form(""),
+    codigo_organizacion: str = Form(""),
     conjunto: str = Form(""),
     codigo: str = Form(""),
     pais: str = Form(PAIS_DEFECTO),
@@ -1761,6 +1767,11 @@ def suscribirse_post(
     )
     formulario = {
         "organizacion": organizacion,
+        "codigo_organizacion": (
+            codigo_organizacion.strip().lower()
+            if plan_normalizado == "organizacion"
+            else ""
+        ),
         "conjunto": conjunto,
         "codigo": codigo.strip().lower(),
         "pais": pais,
@@ -1917,6 +1928,9 @@ def suscribirse_post(
                 username=username,
                 email=email,
                 password=password,
+                codigo_organizacion=(
+                    codigo_organizacion if plan_normalizado == "organizacion" else None
+                ),
                 idioma=i18n.idioma_contexto(),
             )
             solicitud, token = pruebas_gratuitas.preparar_solicitud_prueba(
@@ -1936,6 +1950,7 @@ def suscribirse_post(
                 idioma=validado["idioma"],
                 email_soporte=validado["cfg"].email_soporte,
                 limite=int(validado["cfg"].prueba_limite_usuarios),
+                codigo_organizacion=validado.get("codigo_organizacion"),
             )
         except suscripciones.SuscripcionInvalida as exc:
             db.rollback()
@@ -1982,6 +1997,10 @@ def suscribirse_post(
             username=username,
             email=email,
             password=password,
+            codigo_organizacion=(
+                codigo_organizacion if plan_normalizado == "organizacion" else None
+            ),
+            idioma=i18n.idioma_contexto(),
             permitir_prueba=not modo_pago,
         )
     except suscripciones.SuscripcionInvalida as exc:
@@ -2004,6 +2023,24 @@ def suscribirse_post(
     suscripcion = creadas[0]
     token_estado = suscripcion.checkout_token
     id_estado = suscripcion.id
+    org_alta_id = (
+        int(suscripcion.conjunto.organization_id)
+        if len(creadas) > 1 and suscripcion.conjunto is not None
+        else None
+    )
+    org_alta_code = (
+        suscripcion.conjunto.organization.code
+        if len(creadas) > 1
+        and suscripcion.conjunto is not None
+        and suscripcion.conjunto.organization is not None
+        else None
+    )
+
+    def _adjuntar_cookie_org_alta(resp: Response) -> Response:
+        if org_alta_id and org_alta_code:
+            create_org_alta_cookie(resp, org_alta_id, org_alta_code)
+        return resp
+
     if accion_normalizada == "manual":
         try:
             for creada in creadas:
@@ -2011,16 +2048,22 @@ def suscribirse_post(
         except Exception:
             db.rollback()
             log.exception("suscripcion_solicitud_manual_error id=%s", id_estado)
-            return RedirectResponse(
-                _url_estado_token(token_estado, error="manual_fallo"),
+            return _adjuntar_cookie_org_alta(
+                RedirectResponse(
+                    _url_estado_token(token_estado, error="manual_fallo"),
+                    status_code=303,
+                )
+            )
+        return _adjuntar_cookie_org_alta(
+            RedirectResponse(
+                _url_estado_suscripcion(suscripcion, manual=True),
                 status_code=303,
             )
-        return RedirectResponse(
-            _url_estado_suscripcion(suscripcion, manual=True),
-            status_code=303,
         )
     try:
-        return _iniciar_pago_suscripcion(db, suscripcion, request)
+        return _adjuntar_cookie_org_alta(
+            _iniciar_pago_suscripcion(db, suscripcion, request)
+        )
     except suscripciones.SuscripcionInvalida as exc:
         db.rollback()
         log.warning(
@@ -2028,9 +2071,11 @@ def suscribirse_post(
             id_estado,
             exc.clave,
         )
-        return RedirectResponse(
-            _url_estado_token(token_estado, error=_codigo_error_pago(exc)),
-            status_code=303,
+        return _adjuntar_cookie_org_alta(
+            RedirectResponse(
+                _url_estado_token(token_estado, error=_codigo_error_pago(exc)),
+                status_code=303,
+            )
         )
 
 
@@ -2215,7 +2260,39 @@ def _render_estado_suscripcion(
         )
     )
     resumen_vista = resumen if mostrar_detalle else _resumen_publico(resumen)
-    login_url = "/login"
+    org_alta = read_org_alta_cookie(request)
+    codigo_org_alta = ""
+    if (
+        org_alta is not None
+        and conjunto is not None
+        and conjunto.organization_id == org_alta[0]
+    ):
+        codigo_org_alta = (
+            conjunto.organization.code
+            if conjunto.organization is not None and conjunto.organization.code
+            else org_alta[1]
+        )
+    elif (
+        mostrar_detalle
+        and conjunto is not None
+        and conjunto.organization is not None
+        and conjunto.organization.code
+        and (
+            (
+                user_actual is not None
+                and user_actual.role == ROLE_ORG_ADMIN
+                and user_actual.organization_id is not None
+                and user_actual.organization_id == conjunto.organization_id
+            )
+            or (admin is not None and admin.role == ROLE_ORG_ADMIN)
+        )
+    ):
+        codigo_org_alta = conjunto.organization.code
+    login_url = (
+        f"/login?conjunto={quote(codigo_org_alta, safe='')}"
+        if codigo_org_alta
+        else "/login"
+    )
     return templates.TemplateResponse(
         request,
         "suscripcion_estado.html",
@@ -2233,6 +2310,7 @@ def _render_estado_suscripcion(
                 else None
             ),
             "admin": admin if mostrar_detalle else None,
+            "codigo_org_alta": codigo_org_alta,
             "login_url": login_url,
             "enlace_manual": suscripciones.enlace_correo_manual(
                 db, suscripcion, idioma=i18n.idioma_contexto()

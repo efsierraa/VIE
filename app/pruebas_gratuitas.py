@@ -28,7 +28,7 @@ import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import or_
+from sqlalchemy import Text, cast, func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
@@ -285,7 +285,47 @@ def preparar_solicitud_prueba(
         .filter(SolicitudPrueba.email_hash == email_hash)
         .first()
     )
-    codigo = validado["conjuntos"][0][1]
+    codigo = validado["conjuntos"][0][1].strip().lower()
+    codigo_org = (validado.get("codigo_organizacion") or "").strip().lower() or None
+    codigos_solicitados = {c.strip().lower() for _, c in validado["conjuntos"]}
+    if codigo_org:
+        codigos_solicitados.add(codigo_org)
+
+    def _hay_choque_solicitudes(excluir_id: int | None = None) -> bool:
+        consulta_choque = db.query(SolicitudPrueba.id).filter(
+            SolicitudPrueba.expira_en > momento,
+            or_(
+                func.lower(SolicitudPrueba.codigo).in_(codigos_solicitados),
+                func.lower(SolicitudPrueba.codigo_organizacion).in_(codigos_solicitados),
+            ),
+        )
+        if excluir_id is not None:
+            consulta_choque = consulta_choque.filter(SolicitudPrueba.id != excluir_id)
+        if consulta_choque.first() is not None:
+            return True
+        # Verifica también los códigos en extras de solicitudes vigentes sin cargar PII.
+        # Se proyecta texto crudo con `cast(..., Text)` para capturar `PiiDescifradoError`
+        # fila por fila en lugar de abortar el iterador de SQLAlchemy.
+        otras = db.query(cast(SolicitudPrueba.extras, Text)).filter(
+            SolicitudPrueba.expira_en > momento,
+            SolicitudPrueba.extras.isnot(None),
+        )
+        if excluir_id is not None:
+            otras = otras.filter(SolicitudPrueba.id != excluir_id)
+        for (extras_raw,) in otras.yield_per(200):
+            try:
+                extras_texto = pii.descifrar_texto(extras_raw)
+                extras_otra = json.loads(extras_texto or "[]")
+            except (pii.PiiDescifradoError, TypeError, ValueError):
+                continue
+            if isinstance(extras_otra, list):
+                for item in extras_otra:
+                    if isinstance(item, dict):
+                        cod_ext = str(item.get("codigo") or "").strip().lower()
+                        if cod_ext and cod_ext in codigos_solicitados:
+                            return True
+        return False
+
     extras_json = json.dumps(
         [
             {"conjunto": nombre, "codigo": codigo_extra}
@@ -299,6 +339,7 @@ def preparar_solicitud_prueba(
             "organizacion": validado["organizacion"],
             "conjunto": validado["conjuntos"][0][0],
             "codigo": codigo,
+            "codigo_organizacion": codigo_org,
             "pais": validado["pais"],
             "extras": extras_json,
             "nombres": validado["nombres"],
@@ -311,15 +352,7 @@ def preparar_solicitud_prueba(
         except (pii.PiiDescifradoError, SQLAlchemyError, ValueError, TypeError):
             cambio = True
         if cambio:
-            if codigo != existente.codigo and (
-                db.query(SolicitudPrueba.id)
-                .filter(
-                    SolicitudPrueba.codigo == codigo,
-                    SolicitudPrueba.id != existente.id,
-                )
-                .first()
-                is not None
-            ):
+            if _hay_choque_solicitudes(excluir_id=existente.id):
                 raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
             for campo, valor in nuevos.items():
                 setattr(existente, campo, valor)
@@ -332,12 +365,7 @@ def preparar_solicitud_prueba(
             token = _token_de_solicitud(existente, momento)
         existente.expira_en = momento + timedelta(hours=horas_verificacion_prueba())
         return existente, token
-    if (
-        db.query(SolicitudPrueba.id)
-        .filter(SolicitudPrueba.codigo == codigo)
-        .first()
-        is not None
-    ):
+    if _hay_choque_solicitudes():
         raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
     token = secrets.token_urlsafe(32)
     solicitud = SolicitudPrueba(
@@ -348,6 +376,7 @@ def preparar_solicitud_prueba(
         organizacion=validado["organizacion"],
         conjunto=validado["conjuntos"][0][0],
         codigo=codigo,
+        codigo_organizacion=codigo_org,
         pais=validado["pais"],
         extras=extras_json,
         nombres=validado["nombres"],
@@ -557,11 +586,16 @@ def confirmar_solicitud_prueba(
             codigo = str(extra.get("codigo") or "").strip()
             if nombre and codigo:
                 extra_pares.append((nombre, codigo))
+    codigo_org = (solicitud.codigo_organizacion or "").strip().lower() or None
+    es_org_admin = bool(extra_pares and codigo_org)
     resultado = {
         "estado": "confirmada",
         "organizacion": solicitud.organizacion,
         "conjunto": solicitud.conjunto,
         "codigo": solicitud.codigo,
+        "codigo_organizacion": codigo_org or "",
+        "codigo_login": codigo_org if es_org_admin else solicitud.codigo,
+        "es_org_admin": es_org_admin,
         "username": solicitud.username,
         "email": solicitud.email,
         "dias": int(cfg.prueba_dias),
@@ -579,6 +613,7 @@ def confirmar_solicitud_prueba(
             email=solicitud.email,
             password=None,
             password_hash_previo=solicitud.password_hash,
+            codigo_organizacion=codigo_org,
             idioma=solicitud.idioma,
             commit=False,
             permitir_prueba=True,

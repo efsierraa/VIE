@@ -66,6 +66,41 @@
     const plantillaExtra = document.getElementById("plan-extra-plantilla");
     const avisoPrueba = document.querySelector("[data-plan-prueba-aviso]");
     const avisoLote = formularioPlan.querySelector("[data-cantidad-aviso]");
+    const campoOrg = formularioPlan.querySelector('input[name="organizacion"]');
+    const campoCodigoOrg = formularioPlan.querySelector(
+      "[data-codigo-organizacion]",
+    );
+
+    const sugerirCodigoOrg = (nombre) => {
+      // `CODIGO_ORG_RE` exige `org-` (4) + 2..36 caracteres = 6..40 en total.
+      const slug = String(nombre || "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 36)
+        .replace(/-+$/g, "");
+      return slug.length >= 2 ? `org-${slug}` : "";
+    };
+
+    let editadoManual = Boolean(campoCodigoOrg && campoCodigoOrg.value.trim());
+
+    const sincronizarCodigoOrg = () => {
+      if (!campoOrg || !campoCodigoOrg || editadoManual) return;
+      campoCodigoOrg.value = sugerirCodigoOrg(campoOrg.value);
+    };
+
+    if (campoCodigoOrg) {
+      campoCodigoOrg.addEventListener("input", () => {
+        const valorActual = campoCodigoOrg.value.trim();
+        const sugeridoActual = campoOrg ? sugerirCodigoOrg(campoOrg.value) : "";
+        editadoManual = Boolean(valorActual) && valorActual !== sugeridoActual;
+      });
+    }
+    if (campoOrg && campoCodigoOrg) {
+      campoOrg.addEventListener("input", sincronizarCodigoOrg);
+    }
 
     const sincronizarExtra = () => {
       if (!selectorCantidad || !contenedorExtra || !plantillaExtra) return;
@@ -97,7 +132,13 @@
         );
       });
       if (avisoPrueba) avisoPrueba.hidden = !esOrganizacion;
-      if (esOrganizacion) sincronizarExtra();
+      if (esOrganizacion) {
+        if (selectorCantidad && Number(selectorCantidad.value) < 2) {
+          selectorCantidad.value = "2";
+        }
+        sincronizarExtra();
+        sincronizarCodigoOrg();
+      }
     };
 
     window.addEventListener("pageshow", actualizarPlan);

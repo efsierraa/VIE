@@ -95,6 +95,7 @@ def enviar_verificacion(
     idioma: str,
     email_soporte: str,
     limite: int = 25,
+    codigo_organizacion: str | None = None,
     adaptadores=None,
 ) -> None:
     base = base_url_publica(db, request)
@@ -115,6 +116,13 @@ def enviar_verificacion(
         email_soporte=email_soporte,
         limite=limite,
     )
+    if codigo_organizacion:
+        nota_org = i18n.traducir(
+            idioma,
+            "suscripcion.prueba.correo_verificacion_codigo_org",
+            codigo_org=codigo_organizacion,
+        )
+        texto = f"{texto}\n\n{nota_org}"
     _enviar_sync(destinatario, asunto, texto, adaptadores=adaptadores)
 
 

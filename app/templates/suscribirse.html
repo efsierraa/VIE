@@ -94,10 +94,17 @@
           </label>
         </div>
         <div class="plan-organizacion-campos" data-plan-organizacion{% if formulario.plan|default('conjunto') != 'organizacion' %} hidden{% endif %}>
+          <div class="plan-org-codigo-bloque">
+            <label for="codigo-organizacion">{{ t('suscribirse.codigo_organizacion') }}
+              <input id="codigo-organizacion" name="codigo_organizacion" required minlength="6" maxlength="40" pattern="{{ CODIGO_ORG_PATTERN }}" title="{{ t('suscribirse.codigo_organizacion_title') }}" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="codigo-organizacion-ayuda" value="{{ formulario.codigo_organizacion|default('')|e }}" placeholder="{{ t('suscribirse.codigo_organizacion_placeholder') }}" data-codigo-organizacion>
+            </label>
+            <p id="codigo-organizacion-ayuda" class="hint">{{ t('suscribirse.codigo_organizacion_ayuda') }}</p>
+          </div>
           <label>{{ t('suscribirse.cantidad_conjuntos') }}
             <input type="number" name="cantidad" min="2" max="{{ config.max_conjuntos_organizacion }}" step="1" inputmode="numeric" value="{{ formulario.cantidad|default(2)|int }}" required data-cantidad-conjuntos>
           </label>
           <p class="hint">{{ t('suscribirse.cantidad_ayuda', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }}</p>
+          <p class="hint">{{ t('suscribirse.conjuntos_codigos_ayuda') }}</p>
           <p class="alert alerta" role="status" data-cantidad-aviso hidden>{{ t('suscribirse.cantidad_lote_grande_aviso', limite=50) }}</p>
           <div data-conjuntos-extra data-conjuntos-modo="extras">
             {% for extra in formulario.extras|default([]) %}

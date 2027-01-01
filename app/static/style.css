@@ -6152,26 +6152,51 @@ button.link-como-boton:focus-visible { outline: 2px solid var(--verde); outline-
   align-items: center;
   gap: 0.45rem 0.65rem;
 }
+.copiar-inline code {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  background: var(--verde-suave);
+  color: var(--verde-oscuro);
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-weight: 600;
+}
 .copiar-control {
   display: inline-flex;
   align-items: center;
 }
-/* Objetivo táctil mínimo de 44 px para el botón de copia. */
-.copiar-boton {
+/* Objetivo táctil mínimo de 44 px y relleno de botón secundario para copia y cambio rápido. */
+button.small.copiar-boton,
+button.small.org-operar-btn {
   min-inline-size: 44px;
   min-block-size: 44px;
+  padding: 0.45rem 0.9rem;
+  margin: 0;
+  text-decoration: none;
+  background: #fff;
+  color: var(--verde-oscuro);
+  border: 1px solid var(--verde);
+  border-radius: 6px;
 }
-/* Objetivo táctil mínimo de 44 px para el cambio rápido de conjunto en /suscripcion. */
-.org-operar-btn {
-  min-inline-size: 44px;
-  min-block-size: 44px;
+button.small.copiar-boton:not(:disabled):hover,
+button.small.org-operar-btn:not(:disabled):hover {
+  background: var(--verde-suave);
+  color: var(--verde-oscuro);
+  text-decoration: none;
+}
+button.small.copiar-boton:focus-visible,
+button.small.org-operar-btn:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+  text-decoration: none;
 }
 /* Permanece en el árbol de accesibilidad (sin display:none) para anunciar el live region;
    el margen solo aparece cuando tiene texto para no reservar hueco vacío a la derecha. */
 .copiar-estado {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--primario, #1d6f42);
+  color: var(--verde-oscuro);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -6187,4 +6212,15 @@ button.link-como-boton:focus-visible { outline: 2px solid var(--verde); outline-
   .copiar-estado {
     transition: none;
   }
+}
+.plan-org-codigo-bloque {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--verde-borde);
+  border-inline-start: 4px solid var(--verde);
+  border-radius: 8px;
+  background: var(--verde-fondo-suave);
+  margin-block-end: 0.75rem;
+}
+.plan-org-codigo-bloque .hint {
+  margin-block: 0.25rem 0;
 }

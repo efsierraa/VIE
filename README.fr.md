@@ -65,11 +65,14 @@ gratuitement. L’instance officielle sur `vie-app.co` est financée par un abon
 **payant** par immeuble : prix initial de **50 000 COP/mois**, jusqu’à 10 000 comptes par
 immeuble, 5 jours de grâce après la fin de la période payée et paiement avec Mercado Pago
 Abonnements en COP. Le **forfait Organisation** permet à une organisation de plus d’un
-immeuble d’acheter plusieurs immeubles depuis `/suscribirse` ou d’en ajouter depuis
-`/suscripcion`, jusqu’à 10 par défaut (configurable dans `/plataforma`). Les organisations
-qui ont besoin de plus d’immeubles que ce plafond sont prises en charge par les ventes à
-`mariana.vazquez@vie-app.co` ; la superadministration les abonne depuis `/plataforma` avec
-un CSV (détails dans [docs/suscripciones.md](docs/suscripciones.md)). Si Mercado Pago
+immeuble d’acheter plusieurs immeubles depuis `/suscribirse` (en créant un seul compte
+multi-immeubles `org_admin` avec une seule 2FA, un code d’organisation `org-...` choisi à
+l’inscription et un sélecteur rapide pour gérer tous les immeubles actifs sans se
+déconnecter) ou d’en ajouter depuis `/suscripcion`, jusqu’à 10 par défaut (configurable dans
+`/plataforma`). Les organisations qui ont besoin de plus d’immeubles que ce plafond sont
+prises en charge par les ventes à `mariana.vazquez@vie-app.co` ; la superadministration les
+abonne depuis `/plataforma` avec un CSV (détails dans
+[docs/suscripciones.md](docs/suscripciones.md) et [docs/org-admin.md](docs/org-admin.md)). Si Mercado Pago
 échoue ou n’est pas configuré, l’achat est traité par courriel à `soporte@vie-app.co`, et
 la superadministration l’active depuis `/plataforma → Paiements manuels`. La superadministration peut aussi
 désactiver les paiements en ligne depuis `/plataforma → Suscripciones` ; le paiement manuel

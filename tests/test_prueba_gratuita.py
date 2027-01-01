@@ -316,6 +316,19 @@ def _limpiar_org(org_id: int | None) -> None:
             .all()
         ]
         if not conj_ids:
+            oa_ids = [
+                fila[0]
+                for fila in db.query(User.id)
+                .filter(User.organization_id == org_id)
+                .all()
+            ]
+            if oa_ids:
+                db.query(Invitation).filter(Invitation.user_id.in_(oa_ids)).delete(
+                    synchronize_session=False
+                )
+                db.query(User).filter(User.id.in_(oa_ids)).delete(
+                    synchronize_session=False
+                )
             db.query(Organization).filter(Organization.id == org_id).delete(
                 synchronize_session=False
             )
@@ -327,6 +340,12 @@ def _limpiar_org(org_id: int | None) -> None:
             .filter(User.conjunto_id.in_(conj_ids))
             .all()
         ]
+        user_ids.extend(
+            fila[0]
+            for fila in db.query(User.id)
+            .filter(User.organization_id == org_id)
+            .all()
+        )
         sub_ids = [
             fila[0]
             for fila in db.query(Suscripcion.id)
@@ -529,6 +548,7 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
     datos = _datos_alta(sufijo)
     codigo_main = datos["codigo"]
     codigo_extra = f"e{sufijo_extra}"
+    codigo_org = f"org-trial-{sufijo}"
     org_id = None
     try:
         client.cookies.clear()
@@ -536,6 +556,7 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
             "/suscribirse",
             data={
                 **datos,
+                "codigo_organizacion": codigo_org,
                 "plan": "organizacion",
                 "cantidad": "2",
                 "conjunto_extra": f"Extra {sufijo}",
@@ -564,6 +585,7 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
             solicitud = db.query(SolicitudPrueba).one()
             assert solicitud.email == datos["email"]
             assert solicitud.codigo == codigo_main
+            assert solicitud.codigo_organizacion == codigo_org
             assert solicitud.token_cifrado not in (
                 None,
                 "",
@@ -580,6 +602,8 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
         confirmacion = _confirmar_correo(client, correo)
         assert confirmacion.status_code == 200, confirmacion.text
         assert i18n.t("suscripcion.verificacion.confirmada_titulo") in confirmacion.text
+        assert codigo_org in confirmacion.text
+        assert f"/login?conjunto={codigo_org}" in confirmacion.text
         assert i18n.t("datos_personales.aviso_titulo") in confirmacion.text
         assert 'href="/condiciones#datos"' in confirmacion.text
         enviada = client.get("/suscribirse/verificar-correo")
@@ -595,20 +619,24 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
                 .one()
             )
             org_id = org.id
+            assert org.code == codigo_org
             main = db.query(Conjunto).filter(Conjunto.code == codigo_main).one()
             extra = db.query(Conjunto).filter(Conjunto.code == codigo_extra).one()
-            main_admin = (
+            # Plan Organización en prueba crea 1 org_admin activo y 0 admins locales
+            assert (
                 db.query(User)
-                .filter(User.conjunto_id == main.id, User.role == "admin")
+                .filter(User.conjunto_id.in_([main.id, extra.id]), User.role == "admin")
+                .count()
+                == 0
+            )
+            org_admin = (
+                db.query(User)
+                .filter(User.organization_id == org.id, User.role == "org_admin")
                 .one()
             )
-            extra_admin = (
-                db.query(User)
-                .filter(User.conjunto_id == extra.id, User.role == "admin")
-                .one()
-            )
-            assert main.active is True and main_admin.active is True
-            assert extra.active is False and extra_admin.active is False
+            assert main.active is True and org_admin.active is True
+            assert org_admin.pendiente_activacion_pago is False
+            assert extra.active is False
             main_susc = (
                 db.query(Suscripcion)
                 .filter(Suscripcion.conjunto_id == main.id)
@@ -619,6 +647,8 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
                 .filter(Suscripcion.conjunto_id == extra.id)
                 .one()
             )
+            assert main_susc.admin_id == org_admin.id
+            assert extra_susc.admin_id is None
             assert main_susc.estado == "pendiente"
             assert main_susc.periodo_fin is None
             assert main_susc.proveedor == "mercadopago"
@@ -675,7 +705,7 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
         assert publico.json() == {"estado": "prueba", "acceso": True}
 
         admin = TestClient(app)
-        login(admin, datos["username"], password=datos["password"], conjunto=codigo_main)
+        login(admin, datos["username"], password=datos["password"], conjunto=codigo_org)
         assert admin.get("/admin").status_code == 200
         assert admin.get("/suscripcion").status_code == 200
         assert admin.post(
@@ -2036,6 +2066,14 @@ def test_migracion_ensure_schema_idempotente_y_columnas():
         "creada_en",
         "purgada_en",
     } <= columnas_elegibilidad
+    columnas_solicitud = {
+        columna["name"] for columna in insp.get_columns("solicitudes_prueba")
+    }
+    assert "codigo_organizacion" in columnas_solicitud
+    columnas_users = {
+        columna["name"] for columna in insp.get_columns("users")
+    }
+    assert "pendiente_activacion_pago" in columnas_users
 
 
 def test_config_prueba_desde_entorno_y_validacion(monkeypatch):
