@@ -5087,8 +5087,6 @@ def admin_historial_page(
             start_utc, end_utc = day_window_utc(fecha_dia, zona)
             if estado == "vencida":
                 query = query.filter(
-                    Visit.status == "pendiente",
-                    Visit.entry_at.is_(None),
                     Visit.expires_at >= start_utc,
                     Visit.expires_at <= end_utc,
                 )

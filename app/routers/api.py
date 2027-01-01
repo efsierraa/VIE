@@ -3129,7 +3129,10 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
 
     Incluye finalizadas/canceladas por `created_at` y pendientes que nunca
     entraron (`entry_at IS NULL`) con el pase vencido hace más de N meses.
-    Las visitas vigentes y las que están `dentro` no se purgan.
+    Para las pendientes la antigüedad se mide desde `expires_at` (no desde
+    `created_at`) para no borrar un pase extendido antes de que venza; las
+    terminales conservan el corte por `created_at`. El límite `<=` coincide
+    con `estado_efectivo_visita`. Las vigentes y las que están `dentro` no se purgan.
     Los EditLog se conservan como evidencia de auditoría.
     Con `conjunto_id` purga solo ese conjunto; sin él, todos (arranque).
     Retorna el número de visitas eliminadas.
@@ -3148,7 +3151,8 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
             and_(
                 Visit.status == "pendiente",
                 Visit.entry_at.is_(None),
-                Visit.expires_at < corte,
+                Visit.expires_at.isnot(None),
+                Visit.expires_at <= corte,
             ),
         )
     )

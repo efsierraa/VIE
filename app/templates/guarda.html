@@ -64,7 +64,7 @@
       <td>{{ texto_destino(user, v.tower, v.apartment) or "—" }}</td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.expires_at|dt }}{% if v|extendida %} <span class="chip extendida">{{ t('guarda.extendida') }}</span>{% endif %}</td>
-      <td>{% if estado_activa in ("pendiente", "dentro") %}<span class="chip status-{{ estado_activa }}">{{ t('estado.activa') }}</span>{% else %}<span class="chip status-{{ estado_activa }}">{{ estado_label(estado_activa) }}</span>{% endif %}</td>
+      <td><span class="chip status-{{ estado_activa }}">{% if estado_activa in ("pendiente", "dentro") %}{{ t('estado.activa') }}{% else %}{{ estado_label(estado_activa) }}{% endif %}</span></td>
       <td>{% if estado_activa in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
