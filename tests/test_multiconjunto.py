@@ -711,12 +711,12 @@ def test_plataforma_guarda_y_lee_recomendacion(plataforma_recuerdo):
         assert "httponly" in minusculas
         assert "samesite=lax" in minusculas
         assert "secure" not in minusculas
-    assert f'<option value="{ctx["org_a"]}" selected>' in r.text
+    assert f'name="organization_id" value="{ctx["org_a"]}"' in r.text
 
     r = client.get("/plataforma")
     assert r.status_code == 200
     assert _cookies_plataforma(r) == []
-    assert f'<option value="{ctx["org_a"]}" selected>' in r.text
+    assert f'name="organization_id" value="{ctx["org_a"]}"' in r.text
     detalle = _detalle_org(r.text, ctx["org_a"])
     assert " open" in detalle
     assert 'data-recomendada="1"' in detalle
@@ -735,8 +735,8 @@ def test_query_gana_sobre_la_cookie(plataforma_recuerdo):
 
     r = client.get(f"/plataforma?org={ctx['org_b']}&conjunto={ctx['con_b']}")
     assert r.status_code == 200
-    assert f'<option value="{ctx["org_b"]}" selected>' in r.text
-    assert f'<option value="{ctx["org_a"]}" selected>' not in r.text
+    assert f'name="organization_id" value="{ctx["org_b"]}"' in r.text
+    assert f'name="organization_id" value="{ctx["org_a"]}"' not in r.text
     assert 'data-recomendado="1"' in _bloque_conjunto(r.text, ctx["con_b"])
     assert 'data-recomendado="1"' not in _bloque_conjunto(r.text, ctx["con_a"])
     cookie_org = next(c for c in _cookies_plataforma(r) if c.startswith("vie_plataforma_org="))

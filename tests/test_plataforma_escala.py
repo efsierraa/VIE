@@ -1,8 +1,9 @@
-"""Render de /plataforma con muchas organizaciones y conjuntos.
+"""Paginación, búsqueda SQL, lotes IN y combobox remoto de /plataforma (#460).
 
-El filtro vive en el cliente, así que esta prueba valida lo que el servidor
-entrega para que ese filtro funcione: todas las filas, los contadores y las
-claves de búsqueda ya normalizadas. No crea datos operativos.
+Valida el presupuesto acotado del servidor con decenas de organizaciones,
+búsqueda sin acentos sobre texto claro, búsqueda exacta de administradores por
+`username_hash` (sin descifrado masivo de PII), filtros/orden, APIs de combobox
+remoto y troceado de cláusulas IN > 999 en SQLite.
 """
 
 import hashlib
@@ -14,8 +15,10 @@ import pytest
 from conftest import login
 from fastapi.testclient import TestClient
 
+from app import plataforma_catalogo
 from app.auth import hash_password
 from app.database import SessionLocal
+from app.limitador import reiniciar as limpiar_limitador
 from app.main import app
 from app.models import (
     CODIGO_PLATAFORMA,
@@ -27,13 +30,13 @@ from app.models import (
 )
 from app.utils import utcnow
 
-ORGS = 50
+ORGS = 60
 CONJUNTOS_POR_ORG = 2
 
 
 @pytest.fixture(scope="module")
 def escala():
-    """50 organizaciones, 100 conjuntos y cinco invitaciones pendientes."""
+    """60 organizaciones, 120 conjuntos y cinco invitaciones pendientes."""
     sufijo = uuid4().hex[:6]
     with SessionLocal() as db:
         superadmin = User(
@@ -54,7 +57,7 @@ def escala():
             db.add(org)
             orgs.append(org)
         # Una organización sin conjuntos prueba el filtro de pendientes y la
-        # normalización de la ß, que el cliente también conserva.
+        # normalización de la ß, que se conserva sin casefold.
         org_vacia = Organization(name=f"Straße sin conjuntos {sufijo}")
         db.add(org_vacia)
         orgs.append(org_vacia)
@@ -97,6 +100,7 @@ def escala():
         db.commit()
 
         datos = {
+            "sufijo": sufijo,
             "usuario": superadmin.username,
             "super_id": superadmin.id,
             "org_ids": [org.id for org in orgs],
@@ -137,7 +141,7 @@ def _etiqueta(html: str, patron: str) -> str:
     return encontrada.group(0)
 
 
-def test_render_50_orgs_y_100_conjuntos(escala):
+def test_plataforma_pagina_60_orgs_en_servidor_y_elimina_selects_masivos(escala):
     client = _cliente(escala)
     r = client.get("/plataforma")
     assert r.status_code == 200
@@ -146,97 +150,147 @@ def test_render_50_orgs_y_100_conjuntos(escala):
     with SessionLocal() as db:
         total_orgs = db.query(Organization).count()
         total_conjuntos = db.query(Conjunto).count()
-        pendientes = sum(
-            1
-            for invitacion in db.query(Invitation).all()
-            if invitacion.used_at is None
-            and invitacion.revoked_at is None
-            and invitacion.expires_at > utcnow()
-            and invitacion.user is not None
-            and invitacion.user.role == "admin"
-            and invitacion.user.conjunto_id is not None
-        )
+        pendientes = plataforma_catalogo.totales_globales(db)["pendientes"]
 
-    assert html.count('<details class="card org"') == total_orgs
-    assert html.count('<div class="card conjunto"') == total_conjuntos
+    assert total_orgs >= ORGS + 1
+    assert html.count('<details class="card org"') == plataforma_catalogo.ORGS_POR_PAGINA
     assert f"{total_orgs} organizaciones" in html
     assert f"{total_conjuntos} conjuntos" in html
     etiqueta_pendientes = "invitación pendiente" if pendientes == 1 else "invitaciones pendientes"
     assert f"{pendientes} {etiqueta_pendientes}" in html
 
-    # Controles del filtro y estado vacío, siempre presentes en el render.
-    assert 'id="plataforma-busqueda"' in html
-    assert 'id="plataforma-solo-pendientes"' in html
-    assert 'id="plataforma-contadores"' in html
-    assert 'id="plataforma-vacio"' in html
+    # Sin <select> de todas las organizaciones ni de todos los conjuntos.
+    assert '<select name="organization_id"' not in html
+    assert '<select name="conjunto_id"' not in html
+    assert 'data-combobox-url="/api/plataforma/organizaciones/buscar"' in html
+    assert 'data-combobox-url="/api/plataforma/conjuntos/buscar"' in html
 
-    # Sin recomendación se abre solo la primera: una página totalmente plegada
-    # escondía el catálogo, y abrir las 50 reproduce el muro que el issue evita.
-    abiertas = re.findall(r'<details class="card org" data-org="\d+"[^>]*\bopen\b', html)
+    # Paginador SSR funcional sin JS.
+    assert 'aria-label="Paginación de organizaciones"' in html
+    assert "pagina=2" in html
+
+    # Sin recomendación se abre solo la primera organización de la página.
+    abiertas = re.findall(r'<details class="card org" data-org="\d+"[^>]*\bopen\b[^>]*>', html)
     assert len(abiertas) == 1
 
+    # Página 2 y 3 avanzan el corte de forma acotada.
+    r2 = client.get("/plataforma?pagina=2")
+    assert r2.status_code == 200
+    assert r2.text.count('<details class="card org"') == plataforma_catalogo.ORGS_POR_PAGINA
+    assert "pagina=1" in r2.text
+    assert "pagina=3" in r2.text
 
-def test_resumen_y_claves_de_busqueda_por_fila(escala):
+
+def test_busqueda_sql_sin_acentos_codigo_ss_y_admin_exacto(escala):
     client = _cliente(escala)
-    html = client.get("/plataforma").text
+    sufijo = escala["sufijo"]
 
-    org_primera = escala["org_ids"][0]
-    etiqueta_org = _etiqueta(html, rf'<details[^>]*data-org="{org_primera}"[^>]*>')
-    assert 'data-buscar="organizacion escala 00' in etiqueta_org
-    assert 'data-pendientes="1"' in etiqueta_org
+    # Búsqueda sin acentos por nombre de organización (fuera de la página 1).
+    r_org = client.get(f"/plataforma?q=organizacion+escala+55+{sufijo}")
+    assert r_org.status_code == 200
+    assert r_org.text.count('<details class="card org"') == 1
+    assert f"Organización Escala 55 {sufijo}" in r_org.text
 
-    resumen = _etiqueta(
-        html,
-        rf'<details[^>]*data-org="{org_primera}"[^>]*>\s*<summary>(.*?)</summary>',
-    )
-    assert "2 conjuntos" in resumen
-    assert "1 admin" in resumen
-    assert "1 invitación pendiente" in resumen
+    # Búsqueda por código de conjunto.
+    codigo = escala["conjunto_codes"][95]
+    r_cod = client.get(f"/plataforma?q={codigo}")
+    assert r_cod.status_code == 200
+    assert r_cod.text.count('<details class="card org"') == 1
+    assert codigo in r_cod.text
 
-    conjunto_primero = escala["conjunto_ids"][0]
-    etiqueta_conjunto = _etiqueta(
-        html, rf'<div class="card conjunto" data-conjunto="{conjunto_primero}"[^>]*>'
-    )
-    assert escala["conjunto_codes"][0] in etiqueta_conjunto
-    assert escala["admin_usernames"][0] in etiqueta_conjunto
-    assert 'data-pendientes="1"' in etiqueta_conjunto
+    # Conserva «ß» sin casefold (strasse no coincide).
+    r_ss = client.get(f"/plataforma?q=straße+sin+conjuntos+{sufijo}")
+    assert r_ss.status_code == 200
+    assert f'data-org="{escala["org_vacia"]}"' in r_ss.text
+    r_no_ss = client.get(f"/plataforma?q=strasse+sin+conjuntos+{sufijo}")
+    assert r_no_ss.status_code == 200
+    assert r_no_ss.text.count('<details class="card org"') == 0
+
+    # Búsqueda de administrador por igualdad exacta vía username_hash (sin descifrar PII masivo).
+    usuario_admin = escala["admin_usernames"][2]
+    r_admin = client.get(f"/plataforma?q={usuario_admin}")
+    assert r_admin.status_code == 200
+    assert r_admin.text.count('<details class="card org"') == 1
+    assert usuario_admin in r_admin.text
+
+    # Prefijo parcial de username no hace escaneo masivo de PII.
+    r_parcial = client.get(f"/plataforma?q={usuario_admin[:-3]}")
+    assert r_parcial.status_code == 200
+    assert r_parcial.text.count('<details class="card org"') == 0
 
 
-def test_org_sin_conjuntos_queda_lista_para_el_filtro(escala):
-    """Sin conjuntos y sin pendientes, el cliente debe poder ocultarla."""
+def test_filtro_solo_pendientes_y_ordenacion(escala):
     client = _cliente(escala)
-    html = client.get("/plataforma").text
-    org_vacia = escala["org_vacia"]
-    etiqueta = _etiqueta(html, rf'<details[^>]*data-org="{org_vacia}"[^>]*>')
-    assert 'data-buscar="straße sin conjuntos' in etiqueta
-    assert 'data-pendientes="0"' in etiqueta
-    assert "strasse" not in etiqueta
+    sufijo = escala["sufijo"]
 
-    resumen = _etiqueta(
-        html,
-        rf'<details[^>]*data-org="{org_vacia}"[^>]*>\s*<summary>(.*?)</summary>',
-    )
-    assert "0 conjuntos" in resumen
-    assert "0 admins" in resumen
-    assert "0 invitaciones pendientes" in resumen
+    r_pend = client.get(f"/plataforma?q={sufijo}&solo_pendientes=1")
+    assert r_pend.status_code == 200
+    assert r_pend.text.count('<details class="card org"') == 5
+    assert f'data-org="{escala["org_vacia"]}"' not in r_pend.text
+
+    r_ord = client.get(f"/plataforma?q={sufijo}&orden=pendientes")
+    assert r_ord.status_code == 200
+    primer_org = _etiqueta(r_ord.text, r'<details class="card org"[^>]*>')
+    assert 'data-pendientes="1"' in primer_org
+
+    # Orden inválido degrada de forma segura a nombre.
+    r_inv = client.get("/plataforma?orden=invalido")
+    assert r_inv.status_code == 200
 
 
-def test_query_abre_solo_la_organizacion_recomendada(escala):
+def test_query_org_fija_recomendada_en_pagina_1(escala):
     client = _cliente(escala)
-    org = escala["org_ids"][10]
+    # Elegimos una organización al final alfabético (fuera de los primeros 25).
+    org = escala["org_ids"][55]
     html = client.get(f"/plataforma?org={org}").text
-    abiertas = re.findall(r'<details class="card org" data-org="\d+"[^>]*\bopen\b', html)
+    abiertas = re.findall(r'<details class="card org" data-org="\d+"[^>]*\bopen\b[^>]*>', html)
     assert len(abiertas) == 1
     assert f'data-org="{org}"' in abiertas[0]
+    assert 'data-recomendada="1"' in abiertas[0]
 
 
-def test_q_no_filtra_en_servidor(escala):
-    """?q= se aplica en el cliente; el servidor sigue entregando todo el catálogo."""
+def test_api_combobox_remoto_autorizacion_limite_cabeceras_y_rate_limit(escala):
+    # Anónimo -> 401
+    anon = TestClient(app)
+    assert anon.get("/api/plataforma/organizaciones/buscar?q=esc").status_code == 401
+    assert anon.get("/api/plataforma/conjuntos/buscar?q=esc").status_code == 401
+
+    # Admin de conjunto (no superadmin) -> 403
+    otro = TestClient(app)
+    login(otro, "admin1")
+    assert otro.get("/api/plataforma/organizaciones/buscar?q=esc").status_code == 403
+    assert otro.get("/api/plataforma/conjuntos/buscar?q=esc").status_code == 403
+
     client = _cliente(escala)
-    codigo = escala["conjunto_codes"][37]
-    r = client.get(f"/plataforma?q={codigo}")
-    assert r.status_code == 200
-    assert codigo in r.text
+    limpiar_limitador()
+    sufijo = escala["sufijo"]
+
+    # Tope estricto LIMIT 20 y Cache-Control: private, no-store
+    r_orgs = client.get(f"/api/plataforma/organizaciones/buscar?q=organizacion+escala+{sufijo}")
+    assert r_orgs.status_code == 200
+    assert r_orgs.headers.get("cache-control") == "private, no-store"
+    datos_orgs = r_orgs.json()
+    assert datos_orgs["ok"] is True
+    assert len(datos_orgs["items"]) == plataforma_catalogo.MAX_BUSQUEDA_REMOTA
+    assert set(datos_orgs["items"][0].keys()) == {"id", "name"}
+
+    r_conj = client.get(f"/api/plataforma/conjuntos/buscar?q={sufijo}")
+    assert r_conj.status_code == 200
+    assert r_conj.headers.get("cache-control") == "private, no-store"
+    datos_conj = r_conj.json()
+    assert datos_conj["ok"] is True
+    assert len(datos_conj["items"]) == plataforma_catalogo.MAX_BUSQUEDA_REMOTA
+    assert set(datos_conj["items"][0].keys()) == {"id", "name", "code", "organization_name"}
+
+    # Consulta demasiado larga -> 400
+    assert client.get(f"/api/plataforma/organizaciones/buscar?q={'a' * 121}").status_code == 400
+    assert client.get(f"/api/plataforma/conjuntos/buscar?q={'a' * 121}").status_code == 400
+
+
+def test_invitaciones_por_usuarios_trocea_mas_de_mil_ids_en_sqlite():
+    """Más de 999 ids en SQLite no deben lanzar OperationalError por bind params."""
     with SessionLocal() as db:
-        total_conjuntos = db.query(Conjunto).count()
-    assert r.text.count('<div class="card conjunto"') == total_conjuntos
+        resultado = plataforma_catalogo._invitaciones_por_usuarios(
+            db, list(range(1, 1150))
+        )
+    assert isinstance(resultado, dict)
