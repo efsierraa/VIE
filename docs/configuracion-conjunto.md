@@ -112,9 +112,10 @@ usan términos clave: cada palabra debe coincidir en algún campo, incluidos tor
 apartamento y el destino compuesto con la etiqueta efectiva. La etiqueta configurada se
 acepta junto a la torre o el apartamento (por ejemplo `Bloque 4`, `Bloque 4 1005`, `1005`,
 `101-A`, `4-1005` o `4.1005`), exige al menos 2 caracteres y no lista a todos los residentes
-cuando se escribe sola. Tampoco lista residentes un fragmento de la etiqueta (por ejemplo
-`Blo` o `Tor`): los campos compuestos con la etiqueta solo coinciden con palabras completas
-de ella y los campos reales (nombre, usuario, torre, apartamento) conservan su coincidencia.
+cuando se escribe sola. La etiqueta o un fragmento suyo usados solos (por ejemplo `Blo` o
+`Tor`) tampoco listan residentes; si el fragmento se combina con otros términos (por ejemplo
+`Blo 4`), la búsqueda sigue funcionando y los campos reales (nombre, usuario, torre,
+apartamento) conservan su coincidencia.
 Los formatos heredados `T4 1005` y `T4.1005` se siguen aceptando. Los textos visibles
 (ayuda de búsqueda, placeholders, CSV y documentación) usan la etiqueta configurada y no
 anuncian `T4` cuando la etiqueta no es «Torre». Las etiquetas pueden ser cualquier palabra

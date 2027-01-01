@@ -15,15 +15,23 @@ MAX_TOKENS_BUSQUEDA = 10
 _PALABRA_RE = re.compile(r"[^\W_]+")
 
 
+def _es_palabra_o_fragmento_etiqueta(token: str, partes: set[str]) -> bool:
+    """True si el token es una palabra de la etiqueta o un fragmento suyo de 2+ letras."""
+    return token in partes or (
+        len(token) >= 2 and any(token in parte for parte in partes)
+    )
+
+
 def preparar_consulta(cfg: dict, q: str) -> tuple[list[str], bool]:
     """Devuelve (tokens normalizados, usar_etiqueta_en_campos).
 
     La etiqueta de torre se trata como prefijo opcional. Si la consulta tiene
-    otros términos junto a la etiqueta (por ejemplo «Bloque 4»), los campos
-    compuestos con la etiqueta se incluyen para que el término coincida. Si la
-    consulta es solo la etiqueta («Bloque», «Torre Principal») o contiene un
-    fragmento de sus palabras («Blo», «Tor»), no se incluye el campo compuesto:
-    así la etiqueta o su fragmento no listan a todos los residentes con torre.
+    otros términos junto a la etiqueta o a un fragmento suyo (por ejemplo
+    «Bloque 4» o «Blo 4 1005»), los campos compuestos con la etiqueta se
+    incluyen para que el término coincida. Si todos los términos son palabras o
+    fragmentos de la etiqueta («Bloque», «Torre Principal», «Blo», «Tor»), no se
+    incluye el campo compuesto: así la etiqueta o su fragmento solos no listan
+    a todos los residentes con torre.
     """
     palabras = [p for p in (q or "").strip().split() if p][:MAX_TOKENS_BUSQUEDA]
     tokens = [pii.normalizar_busqueda(p) for p in palabras]
@@ -37,14 +45,7 @@ def preparar_consulta(cfg: dict, q: str) -> tuple[list[str], bool]:
     }
     if not partes_etiqueta:
         return tokens, True
-    if all(token in partes_etiqueta for token in tokens):
-        return tokens, False
-    if any(
-        len(token) >= 2
-        and token not in partes_etiqueta
-        and any(token in parte for parte in partes_etiqueta)
-        for token in tokens
-    ):
+    if all(_es_palabra_o_fragmento_etiqueta(token, partes_etiqueta) for token in tokens):
         return tokens, False
     return tokens, True
 

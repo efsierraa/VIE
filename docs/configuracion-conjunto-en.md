@@ -107,10 +107,11 @@ Resident, pool, third-party package, account, history, and dispute searches use 
 every word must match some field, including tower, apartment, and the destination composed
 with the effective label. The configured label is accepted with the tower or apartment
 (for example `Bloque 4`, `Bloque 4 1005`, `1005`, `101-A`, `4-1005`, or `4.1005`), requires
-at least 2 characters, and does not list every resident when typed alone. A fragment of the
-label (for example `Blo` or `Tor`) does not list residents either: fields composed with the
-label only match complete words of it, and real fields (name, username, tower, apartment)
-keep their match. Legacy formats `T4 1005` and `T4.1005` are still accepted. Visible texts
+at least 2 characters, and does not list every resident when typed alone. The label or a
+fragment of it used alone (for example `Blo` or `Tor`) does not list residents either; when
+the fragment is combined with other terms (for example `Blo 4`), search still works and real
+fields (name, username, tower, apartment) keep their match. Legacy formats `T4 1005` and
+`T4.1005` are still accepted. Visible texts
 (search help, placeholders, CSV, and documentation) use the configured label and do not
 announce `T4` when the label is not «Torre». Labels can be any valid word, for example `A`,
 `B`, `Torre`, or `Bloque`; there is no fixed list. Separate tower and apartment filters are

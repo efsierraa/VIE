@@ -727,9 +727,13 @@ def test_busqueda_por_terminos_clave_con_etiqueta_configurada(client):
     assert resid_b in ids("101-A")
     assert resid_b not in ids("Bloque")  # la etiqueta sola no lista a todos
     assert resid_4 not in ids("Bloque")
-    for fragmento in ("Blo", "blo", "que", "Blo 4", "oque 4"):
+    for fragmento in ("Blo", "blo", "que"):
         assert resid_4 not in ids(fragmento), fragmento
         assert resid_b not in ids(fragmento), fragmento
+    assert resid_b in ids("Blo B")
+    assert resid_4 not in ids("Blo B")
+    assert resid_4 in ids("Blo 4 1005")
+    assert resid_b not in ids("Blo 4 1005")
     assert ids("B") == set()  # mínimo 2 caracteres en servidor
     r = client.get("/api/residentes", params={"q": "%"})
     assert r.status_code == 200 and r.json()["residentes"] == []
@@ -977,6 +981,8 @@ def test_busqueda_no_lista_por_fragmento_de_etiqueta(client):
 
     for fragmento in ("Tor", "tor", "To", "rre", "Torre Pr"):
         assert res_torre not in ids(fragmento), fragmento
+    assert res_torre in ids("Tor 7 701")
+    assert res_nombre in ids("Tor 8 801")
     assert res_torre in ids("Torre 7")
     assert res_torre in ids("7-701")
     assert res_torre in ids("7.701")
