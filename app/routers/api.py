@@ -23,7 +23,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload, undefer
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, plataforma_catalogo, recordatorios, suscripciones
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, limitador, marca, modo_developer, monitoreo_escala, origen, pii, plataforma_catalogo, recordatorios, suscripciones
 from app.auditoria import registrar_edicion as _registrar_edicion
 from app.busqueda_ubicacion import (
     MIN_LARGO_BUSQUEDA,
@@ -7873,3 +7873,18 @@ def descargar_json_developer(
             "Content-Disposition": f'attachment; filename="{quote(nombre_json, safe="")}"'
         },
     )
+
+
+@router.get("/plataforma/secuencias")
+def estado_secuencias_plataforma(
+    request: Request,
+    _superadmin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Salud de secuencias INT4 en PostgreSQL y estado del limitador (#467)."""
+    verificar_limite(request, "plataforma-secuencias", 60, 60)
+    registrar_intento(request, "plataforma-secuencias")
+    return {
+        "secuencias": monitoreo_escala.estado_secuencias_int4(db),
+        "limitador": limitador.estado_redis(),
+    }

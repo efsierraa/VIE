@@ -1522,6 +1522,7 @@
   "error.api.codigo_no_valido": "Invalid code",
   "error.api.autorizar_reporte": "You must authorize the publication of the report and its attachments on GitHub",
   "error.api.demasiados_intentos": "Too many attempts; wait a few minutes",
+  "error.api.limitador_no_disponible": "We could not verify your access due to a temporary issue. Please try again in a few minutes.",
   "error.api.documento_reclamante_requerido": "Enter the {documento} number of whoever claims the package",
   "error.api.csv_vacio": "The CSV is empty",
   "error.api.csv_grande": "The CSV cannot exceed 2 MB",

@@ -1287,9 +1287,13 @@ inglés en
   aviso en `/login` y sus acciones JSON responden `401` con un detalle propio.
 - Límite global por IP (token bucket configurable, `429` con `Retry-After`), límites por
   ruta para login, 2FA, invitación, escaneos, cambio de clave e integraciones, y tamaño
-  máximo de solicitud (`413`) con memoria acotada. La IP del cliente se resuelve con
-  política de proxy para Railway (`X-Real-IP` y uvicorn sin proxy headers); ver
-  [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+  máximo de solicitud (`413`) con memoria acotada o backend distribuido en Redis
+  (`VIE_REDIS_URL`, política `fail_closed` por defecto en rutas críticas). La IP del
+  cliente se resuelve con política de proxy para Railway (`X-Real-IP` y uvicorn sin proxy
+  headers); ver [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+- Monitoreo en solo lectura de secuencias `INT4` en PostgreSQL (`/api/plataforma/secuencias`
+  y mantenimiento periódico) con runbook y script opt-in de migración a `BIGINT`; ver
+  [docs/runbook-bigint.md](docs/runbook-bigint.md).
 - Cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin EXIF.
 - Invitaciones de un solo uso con token HMAC y vencimiento a 72 horas; los enlaces
   activos anteriores se siguen verificando hasta regenerarse.

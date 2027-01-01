@@ -1522,6 +1522,7 @@
   "error.api.codigo_no_valido": "Código no válido",
   "error.api.autorizar_reporte": "Debes autorizar la publicación del reporte y sus adjuntos en GitHub",
   "error.api.demasiados_intentos": "Demasiados intentos; espera unos minutos",
+  "error.api.limitador_no_disponible": "No pudimos verificar tu acceso por un problema temporal. Intenta de nuevo en unos minutos.",
   "error.api.documento_reclamante_requerido": "Digita el número de la {documento} de quien reclama el paquete",
   "error.api.csv_vacio": "El CSV está vacío",
   "error.api.csv_grande": "El CSV no puede superar 2 MB",

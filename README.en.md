@@ -706,7 +706,8 @@ Spanish version in
 - Passwords with bcrypt (minimum 8), signed sessions with expiration, authorization by community, role, and owner.
 - Mandatory TOTP 2FA for administration and platform ([guide](docs/2fa-admin-en.md)); QR codes signed with HMAC (separate salt) and single-use.
 - One session per account: completing sign-in on another device closes earlier sessions ([guide](docs/sesion-unica-en.md)); the displaced device gets a notice at `/login`, and its JSON actions respond `401` with their own message.
-- Global per-IP limit (configurable token bucket, `429` with `Retry-After`), per-route limits for login, 2FA, invitations, scans, password changes, and integrations, and a maximum request size (`413`) with bounded memory. The client IP is resolved with a proxy policy for Railway (`X-Real-IP` and uvicorn without proxy headers); see [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+- Global per-IP limit (configurable token bucket, `429` with `Retry-After`), per-route limits for login, 2FA, invitations, scans, password changes, and integrations, and a maximum request size (`413`) with bounded memory or an optional Redis backend (`VIE_REDIS_URL`, `fail_closed` by default on critical routes). The client IP is resolved with a proxy policy for Railway (`X-Real-IP` and uvicorn without proxy headers); see [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+- Read-only monitoring of PostgreSQL `INT4` sequences (`/api/plataforma/secuencias` and periodic maintenance) with an opt-in `BIGINT` migration script and runbook; see [docs/runbook-bigint.md](docs/runbook-bigint.md).
 - Security headers (CSP, HSTS...), validated photos without EXIF.
 - Single-use invitations with HMAC token and 72-hour expiration; active links created before this change are still verified until regenerated.
 - PII encrypted at rest and keyed HMAC for exact searches, with idempotent migration, key rotation, and log redaction ([policy](docs/pii-en.md)).
