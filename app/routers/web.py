@@ -3803,7 +3803,7 @@ def invitacion_aceptar(
     db: Session = Depends(get_db),
 ):
     """Define la clave de la cuenta invitada. Sin auto-login."""
-    exigir_origen(request, db, requerido=True)
+    exigir_origen(request, db)
     verificar_limite(request, "invitacion", 10, 600)
     inv = _invitacion_valida(db, token)
     if inv is None:

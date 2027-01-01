@@ -75,23 +75,23 @@ def conjunto_activo(user: User | None) -> Conjunto | None:
     """Conjunto operativo vigente del usuario (soporta `org_admin` sin mutar `user.conjunto_id`)."""
     if user is None:
         return None
-    if user.role == ROLE_ORG_ADMIN:
+    if getattr(user, "role", None) == ROLE_ORG_ADMIN:
         return getattr(user, "_conjunto_activo", None)
-    return user.conjunto
+    return getattr(user, "conjunto", None)
 
 
 def conjunto_activo_id(user: User | None) -> int | None:
     """ID del conjunto operativo vigente del usuario, o None si no tiene."""
     if user is None:
         return None
-    if user.role == ROLE_ORG_ADMIN:
+    if getattr(user, "role", None) == ROLE_ORG_ADMIN:
         return getattr(user, "_conjunto_activo_id", None)
-    return user.conjunto_id
+    return getattr(user, "conjunto_id", None)
 
 
 def es_admin_conjunto(user: User | None) -> bool:
     """True para `admin` local y para `org_admin` multi-conjunto."""
-    return bool(user is not None and user.role in ROLES_ADMIN_CONJUNTO)
+    return bool(user is not None and getattr(user, "role", None) in ROLES_ADMIN_CONJUNTO)
 
 
 def exigir_conjunto(user: User) -> int:

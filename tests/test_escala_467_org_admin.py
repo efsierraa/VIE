@@ -182,12 +182,13 @@ def test_flujo_completo_org_admin_invitacion_2fa_y_aislamiento(client, monkeypat
         assert r_inv_get.status_code == 200
         assert org_a_code in r_inv_get.text
 
-        r_inv_no_origin = client.post(
+        r_inv_cross_origin = client.post(
             inv_url,
             data={"clave": "OrgAdmin467!Pass", "repetir": "OrgAdmin467!Pass"},
+            headers={"Origin": "https://atacante.ejemplo"},
             follow_redirects=False,
         )
-        assert r_inv_no_origin.status_code == 403
+        assert r_inv_cross_origin.status_code == 403
 
         r_inv_post = client.post(
             inv_url,
