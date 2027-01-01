@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t('org.sin_conjuntos_titulo') }} — VIE{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ t('org.sin_conjuntos_titulo') }}</h1>
+  <p>{{ t('org.sin_conjuntos_desc', organizacion=(org.name if org else '')) }}</p>
+  <p class="hint">{{ t('org.sin_conjuntos_ayuda') }}</p>
+  <div class="row">
+    <a class="button" href="/cuenta">{{ t('base.mi_perfil') }}</a>
+    <a class="small" href="/soporte">{{ t('base.soporte') }}</a>
+    <a class="small" href="/logout">{{ t('base.salir') }}</a>
+  </div>
+</section>
+{% endblock %}

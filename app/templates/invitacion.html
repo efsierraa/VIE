@@ -16,7 +16,7 @@
     <p class="hint">{{ t('invitacion.ayuda_bytes') }}</p>
     <button type="submit">{{ t('invitacion.guardar_clave') }}</button>
   </form>
-  <p class="hint">{{ t('invitacion.despues', codigo=(conjunto.code|e))|html_catalogo }}{% if rol == "admin" %} {{ t('invitacion.aviso_2fa') }}{% endif %}</p>
+  <p class="hint">{{ t('invitacion.despues', codigo=(conjunto.code|e))|html_catalogo }}{% if rol in ("admin", "org_admin") %} {{ t('invitacion.aviso_2fa') }}{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

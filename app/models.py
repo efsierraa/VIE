@@ -1588,11 +1588,6 @@ class PruebaConjuntoExtra(Base):
 
     prueba = relationship("PruebaSuscripcion", back_populates="extras")
     conjunto = relationship("Conjunto")
-    organization = relationship(
-        "Organization",
-        back_populates="org_admins",
-        foreign_keys=[organization_id],
-    )
 
 
 class SolicitudPrueba(Base):

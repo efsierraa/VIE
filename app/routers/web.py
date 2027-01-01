@@ -6202,3 +6202,110 @@ def _hoja_paquetes(
                 conteo_verif.get(p.id, "") if ultima else "",
             ]
         )
+
+
+# --- Administración multi-conjunto (org_admin, #467) --------------------------
+
+_RUTAS_SEGURO_CAMBIO_CONJUNTO = frozenset(
+    {
+        "/admin",
+        "/admin/disputas",
+        "/admin/cuentas",
+        "/admin/historial",
+        "/admin/asistente",
+        "/admin/paquetes/csv",
+        "/admin/soporte",
+        "/suscripcion",
+        "/cuenta",
+    }
+)
+
+
+@router.get("/org/sin-conjuntos", response_class=HTMLResponse)
+def org_sin_conjuntos_page(
+    request: Request,
+    user: User = Depends(
+        require_page(
+            ROLE_ORG_ADMIN, permitir_vencida=True, permitir_sin_conjunto=True
+        )
+    ),
+    db: Session = Depends(get_db),
+):
+    """Vista explicativa cuando la organización del `org_admin` tiene 0 conjuntos activos."""
+    if conjunto_activo_id(user) is not None:
+        return RedirectResponse("/admin", status_code=303)
+    return templates.TemplateResponse(
+        request,
+        "org_sin_conjuntos.html",
+        {
+            "user": user,
+            "org": getattr(user, "organization", None),
+            "tabs": [],
+            "ocultar_asistente": True,
+        },
+    )
+
+
+@router.post("/org/cambiar-conjunto")
+def org_cambiar_conjunto(
+    request: Request,
+    conjunto_id: int = Form(...),
+    siguiente: str = Form("/admin"),
+    db: Session = Depends(get_db),
+):
+    """Cambia el conjunto activo en la cookie firmada de un `org_admin` (#467).
+
+    Valida CSRF (`exigir_origen` requerido), rate limit y pertenencia estricta
+    (`conjunto.organization_id == user.organization_id` y `conjunto.active`).
+    Preserva `sid`/`sesion_hash` para no disparar falsos avisos de sesión única.
+    """
+    from fastapi.responses import JSONResponse
+
+    exigir_origen(request, db, requerido=True)
+    user = current_user_or_none(request, db)
+    if user is None:
+        raise HTTPException(401, "error.api.no_autenticado")
+    if user.role != ROLE_ORG_ADMIN:
+        raise HTTPException(403, "No autorizado")
+    verificar_limite(request, f"cambiar-conjunto:{user.id}", 60, 600)
+    registrar_intento(request, f"cambiar-conjunto:{user.id}")
+
+    objetivo = (
+        db.query(Conjunto)
+        .filter(
+            Conjunto.id == int(conjunto_id),
+            Conjunto.organization_id == user.organization_id,
+            Conjunto.active.is_(True),
+        )
+        .first()
+    )
+    if objetivo is None:
+        raise HTTPException(404, "Conjunto no encontrado")
+
+    ruta_limpia = (siguiente or "").strip().split("?", 1)[0].rstrip("/") or "/admin"
+    destino = ruta_limpia if ruta_limpia in _RUTAS_SEGURO_CAMBIO_CONJUNTO else "/admin"
+    pide_json = "application/json" in (request.headers.get("accept") or "").lower()
+    if pide_json:
+        response: Response = JSONResponse(
+            {
+                "ok": True,
+                "redirect": destino,
+                "conjunto": {
+                    "id": objetivo.id,
+                    "name": objetivo.name,
+                    "code": objetivo.code,
+                },
+            }
+        )
+    else:
+        response = RedirectResponse(destino, status_code=303)
+
+    if not actualizar_conjunto_sesion(response, request, user, objetivo.id):
+        raise HTTPException(401, "error.api.no_autenticado")
+    log.info(
+        "org_admin_cambio_conjunto usuario=%s org=%s conjunto=%s",
+        user.username,
+        user.organization_id,
+        objetivo.code,
+    )
+    return response

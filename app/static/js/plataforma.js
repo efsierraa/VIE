@@ -515,6 +515,29 @@ document.addEventListener("submit", async (evento) => {
       return;
     }
 
+    if (form.dataset.accion === "org-admin") {
+      const orgId = idObligatorio(form.dataset.orgId);
+      if (!orgId) return;
+      const cuerpoOrgAdmin = {
+        nombres: datos.nombres,
+        apellidos: datos.apellidos,
+        username: datos.username,
+        celular: datos.celular || "",
+        email: datos.email || "",
+      };
+      const respuesta = await pedir(
+        `/api/plataforma/organizaciones/${orgId}/org-admins`,
+        "POST",
+        cuerpoOrgAdmin,
+      );
+      if (!respuesta) return;
+      entregarRespuestaInvitacion(
+        respuesta,
+        window.t("js.admin.pendiente_sin_enlace"),
+      );
+      return;
+    }
+
     if (form.dataset.accion === "developer-credenciales") {
       const campoUsuario = form.querySelector("input[name=username]");
       const campoCodigo = form.querySelector("input[name=conjunto_codigo]");
@@ -729,6 +752,41 @@ document.addEventListener("click", async (evento) => {
           habilitado: habilitar,
         },
         "#modo-developer",
+      );
+      return;
+    }
+
+    if (boton.dataset.accion === "invitar-org-admin") {
+      const orgId = idObligatorio(boton.dataset.orgId);
+      const userId = idObligatorio(boton.dataset.id);
+      if (!orgId || !userId) return;
+      const respuesta = await pedir(
+        `/api/plataforma/organizaciones/${orgId}/org-admins/${userId}/invitar`,
+        "POST",
+      );
+      if (!respuesta) return;
+      entregarRespuestaInvitacion(
+        respuesta,
+        window.t("js.admin.pendiente_sin_enlace"),
+      );
+      return;
+    }
+
+    if (boton.dataset.accion === "toggle-org-admin") {
+      const orgId = idObligatorio(boton.dataset.orgId);
+      const userId = idObligatorio(boton.dataset.id);
+      if (!orgId || !userId) return;
+      const activar = boton.dataset.activoDestino === "1";
+      if (
+        !activar &&
+        !confirm(window.t("js.plataforma.confirmar_desactivar_admin"))
+      )
+        return;
+      await guardar(
+        `/api/plataforma/organizaciones/${orgId}/org-admins/${userId}/toggle`,
+        "POST",
+        undefined,
+        "#org-admins-organizacion",
       );
       return;
     }

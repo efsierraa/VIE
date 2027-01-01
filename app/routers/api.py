@@ -8201,7 +8201,7 @@ async def crear_org_admin_plataforma(
 
     nuevo, tok = await run_in_threadpool(_crear_en_hilo)
     envio = await invitaciones.enviar_invitacion(
-        db, nuevo, tok, base_peticion=_base_peticion(request)
+        db, nuevo, tok, base_peticion=str(request.base_url)
     )
     log.info(
         "plataforma_org_admin_creado org=%s usuario=%s por=%s",
@@ -8249,7 +8249,7 @@ async def reenviar_invitacion_org_admin(
         raise HTTPException(400, str(exc)) from exc
     db.commit()
     envio = await invitaciones.enviar_invitacion(
-        db, objetivo, tok, base_peticion=_base_peticion(request)
+        db, objetivo, tok, base_peticion=str(request.base_url)
     )
     log.info(
         "plataforma_org_admin_reinvitado org=%s usuario=%s por=%s",

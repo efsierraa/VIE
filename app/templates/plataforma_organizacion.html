@@ -28,6 +28,9 @@
     <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ org.name }}"></label>
     <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
   </form>
+  {% if org.code %}
+  <p class="hint">{{ t('plataforma.codigo_organizacion') }} <code>{{ org.code }}</code></p>
+  {% endif %}
   <div class="row org-acciones-extra">
     <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ org.id }}" data-org-nombre="{{ org.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=org.name)|e }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
     <a class="small" href="/plataforma?org={{ org.id }}#suscripciones-csv">{{ t('plataforma.ir_csv_org') }}</a>
@@ -55,6 +58,60 @@
     nivel_titulo="h3"
   ) }}
 </details>
+
+<section class="card" id="org-admins-organizacion" aria-labelledby="org-admins-titulo">
+  <h2 id="org-admins-titulo">{{ t('plataforma.org_admins_titulo') }}</h2>
+  <p class="hint">{{ t('plataforma.org_admins_ayuda', codigo=(org.code or '')) }}</p>
+  {% if org_admins %}
+  <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.org_admins_titulo') }}">
+    <table class="tabla-cartas">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('comun.usuario') }}</th>
+          <th scope="col">{{ t('comun.nombre') }}</th>
+          <th scope="col">{{ t('plataforma.cuenta') }}</th>
+          <th scope="col">{{ t('comun.acciones') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in org_admins %}
+        <tr data-org-admin-id="{{ item.u.id }}">
+          <td data-etiqueta="{{ t('comun.usuario') }}">{{ item.u.username }}</td>
+          <td data-etiqueta="{{ t('comun.nombre') }}">{{ item.u.nombre_completo }}</td>
+          <td data-etiqueta="{{ t('plataforma.cuenta') }}">
+            {% if item.u.active %}<span class="chip estado-activo">{{ t('estado.activa') }}</span>{% else %}<span class="chip estado-inactivo">{{ t('estado.inactiva') }}</span>{% endif %}
+            {% if item.invitacion_pendiente %}<span class="chip pendiente">{{ t('estado.pendiente') }}</span>{% endif %}
+          </td>
+          <td data-etiqueta="{{ t('comun.acciones') }}">
+            <div class="acciones-fila">
+              {% if not item.u.active %}
+              <button type="button" class="small" data-accion="invitar-org-admin" data-org-id="{{ org.id }}" data-id="{{ item.u.id }}">{{ t('cuentas.reenviar_invitacion') if item.invitacion_pendiente else t('plataforma.nueva_invitacion') }}</button>
+              {% endif %}
+              <button type="button" class="small {{ 'danger' if item.u.active else '' }}" data-accion="toggle-org-admin" data-org-id="{{ org.id }}" data-id="{{ item.u.id }}" data-activo-destino="{{ '0' if item.u.active else '1' }}">
+                {{ t('comun.desactivar') if item.u.active else t('comun.activar') }}
+              </button>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('plataforma.org_admins_vacio') }}</p>
+  {% endif %}
+  <details class="conjunto-detalle-form">
+    <summary>{{ t('plataforma.crear_org_admin_titulo') }}</summary>
+    <form class="form inline form-conjunto" data-accion="org-admin" data-org-id="{{ org.id }}">
+      <label>{{ t('comun.nombres') }} <input name="nombres" required minlength="2" maxlength="120"></label>
+      <label>{{ t('comun.apellidos') }} <input name="apellidos" required minlength="2" maxlength="120"></label>
+      <label>{{ t('comun.usuario') }} <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="{{ t('plataforma.admin_usuario_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_admin_usuario') }}"></label>
+      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel"></label>
+      <label>{{ t('comun.correo') }} <input name="email" type="email" autocomplete="email" placeholder="{{ t('plataforma.ej_correo') }}"></label>
+      <button type="submit">{{ t('plataforma.crear_org_admin') }}</button>
+    </form>
+  </details>
+</section>
 
 <section class="card" id="nuevo-conjunto" aria-labelledby="nuevo-conjunto-titulo">
   <h2 id="nuevo-conjunto-titulo">{{ t('plataforma.nuevo_conjunto') }}</h2>
