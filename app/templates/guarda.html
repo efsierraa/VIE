@@ -58,14 +58,13 @@
     <thead><tr><th scope="col">{{ t('comun.visitante') }}</th><th scope="col">{{ t('guarda.destino') }}</th><th scope="col">{{ t('guarda.entrada') }}</th><th scope="col">{{ t('guarda.vence') }}</th><th scope="col">{{ t('guarda.estado') }}</th><th scope="col"><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for v in activas %}
-    {% set estado_activa = estado_efectivo_visita(v.status, v.expires_at) %}
     <tr>
       <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo, perfil) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
       <td>{{ texto_destino(user, v.tower, v.apartment) or "—" }}</td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.expires_at|dt }}{% if v|extendida %} <span class="chip extendida">{{ t('guarda.extendida') }}</span>{% endif %}</td>
-      <td><span class="chip status-{{ estado_activa }}">{% if estado_activa in ("pendiente", "dentro") %}{{ t('estado.activa') }}{% else %}{{ estado_label(estado_activa) }}{% endif %}</span></td>
-      <td>{% if estado_activa in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
+      <td><span class="chip status-dentro">{{ t('estado.activa') }}</span></td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

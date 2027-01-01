@@ -146,10 +146,16 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
     .filter({ hasText: "Visita Vencida E2E" });
   await expect(fila).toBeVisible();
   await expect(fila).toContainText(/vencida|expired|expirée/);
-  await expect(fila.getByRole("button", { name: "Ver código" })).toHaveCount(0);
-  await expect(fila.getByRole("button", { name: "Cancelar" })).toHaveCount(0);
   await expect(
-    fila.getByRole("link", { name: /Descargar imagen del pase/ }),
+    fila.getByRole("button", { name: /Ver código|View code|Voir le code/ }),
+  ).toHaveCount(0);
+  await expect(
+    fila.getByRole("button", { name: /Cancelar|Cancel|Annuler/ }),
+  ).toHaveCount(0);
+  await expect(
+    fila.getByRole("link", {
+      name: /Descargar imagen|Download image|Baixar imagem|Télécharger l’image/i,
+    }),
   ).toHaveCount(0);
 
   const vigente = screen
@@ -157,14 +163,16 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
     .filter({ hasText: "Visita Vigente E2E" });
   await expect(vigente).toBeVisible();
   await expect(vigente).toContainText(/pendiente|pending|en attente/);
-  await expect(vigente.getByRole("button", { name: "Ver código" })).toHaveCount(
-    1,
-  );
-  await expect(vigente.getByRole("button", { name: "Cancelar" })).toHaveCount(
-    1,
-  );
   await expect(
-    vigente.getByRole("link", { name: /Descargar imagen del pase/ }),
+    vigente.getByRole("button", { name: /Ver código|View code|Voir le code/ }),
+  ).toHaveCount(1);
+  await expect(
+    vigente.getByRole("button", { name: /Cancelar|Cancel|Annuler/ }),
+  ).toHaveCount(1);
+  await expect(
+    vigente.getByRole("link", {
+      name: /Descargar imagen|Download image|Baixar imagem|Télécharger l’image/i,
+    }),
   ).toHaveCount(1);
 });
 

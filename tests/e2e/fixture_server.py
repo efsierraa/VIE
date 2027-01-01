@@ -11,6 +11,7 @@ import sys
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 os.chdir(ROOT)
@@ -112,8 +113,8 @@ def preparar_datos() -> None:
         db.add(
             Visit(
                 conjunto_id=conjunto.id,
-                uuid="00000000-0000-4000-8000-000000000463",
-                short_code="VENC01",
+                uuid=str(uuid4()),
+                short_code="VENCAA",
                 visitor_name="Visita Vencida E2E",
                 visitor_nombres="Visita",
                 visitor_apellidos="Vencida",
@@ -130,8 +131,8 @@ def preparar_datos() -> None:
         db.add(
             Visit(
                 conjunto_id=conjunto.id,
-                uuid="00000000-0000-4000-8000-000000000464",
-                short_code="VIGE01",
+                uuid=str(uuid4()),
+                short_code="VGAAAA",
                 visitor_name="Visita Vigente E2E",
                 visitor_nombres="Visita",
                 visitor_apellidos="Vigente",
