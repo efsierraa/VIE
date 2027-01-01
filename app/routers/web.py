@@ -5293,7 +5293,9 @@ def admin_asistente_page(
         total = usuarios.get("total", 0)
         por_pagina = max(1, usuarios.get("por_pagina", 15))
         pagina = usuarios.get("pagina", 1)
-        total_paginas = _total_paginas(total, por_pagina)
+        total_paginas = min(
+            _total_paginas(total, por_pagina), asistente_presupuesto.MAX_PAGINA
+        )
         filtros_u = dict(filtros_asistente)
         if eventos is not None and eventos.get("pagina", 1) > 1:
             filtros_u["pagina_e"] = eventos.get("pagina")
@@ -5312,7 +5314,9 @@ def admin_asistente_page(
         total = eventos.get("total", 0)
         por_pagina = max(1, eventos.get("por_pagina", 20))
         pagina = eventos.get("pagina", 1)
-        total_paginas = _total_paginas(total, por_pagina)
+        total_paginas = min(
+            _total_paginas(total, por_pagina), asistente_presupuesto.MAX_PAGINA
+        )
         filtros_e = dict(filtros_asistente)
         if usuarios is not None and usuarios.get("pagina", 1) > 1:
             filtros_e["pagina_u"] = usuarios.get("pagina")

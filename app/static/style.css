@@ -1152,10 +1152,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 #eventos,
 #cuentas,
 #capturas,
-#plan-organizacion,
-#suscripciones-tabla,
-#pagos-manuales-historial-pagos,
-#pagos-manuales-historial-solicitudes {
+#plan-organizacion {
   scroll-margin-top: 1rem;
 }
 .paginador-salto {
@@ -1868,6 +1865,7 @@ details.card summary:focus-visible,
 #catalogo-organizaciones,
 #pagos-manuales,
 #suscripciones-csv,
+#suscripciones-tabla,
 #suscripciones-config,
 #estadisticas-web,
 #integraciones,
@@ -1877,6 +1875,8 @@ details.card summary:focus-visible,
 #nuevo-conjunto,
 #conjuntos-organizacion,
 #marca-organizacion-detalle,
+#pagos-manuales-historial-pagos,
+#pagos-manuales-historial-solicitudes,
 .conjunto {
   scroll-margin-top: 4.5rem;
 }

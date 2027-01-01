@@ -7,7 +7,7 @@
 {% if p.anterior or p.siguiente or (total_pags and total_pags > 1) %}
 <nav class="paginador" aria-label="{{ aria_label|e }}">
   {% if mostrar_total and p.total_items is defined and p.total_items is not none %}
-  <span class="paginador-total">{% if p.total_items == 1 %}{{ t('comun.total_resultados_uno', n=p.total_items)|e }}{% else %}{{ t('comun.total_resultados_otros', n=p.total_items)|e }}{% endif %}</span>
+  <span class="paginador-total" role="status">{% if p.total_items == 1 %}{{ t('comun.total_resultados_uno', n=p.total_items)|e }}{% else %}{{ t('comun.total_resultados_otros', n=p.total_items)|e }}{% endif %}</span>
   {% endif %}
   <div class="paginador-controles">
     {% if p.anterior %}
