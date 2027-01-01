@@ -4,7 +4,7 @@
 
 **Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
 
-Le compte d’administration appartient à un immeuble et se connecte par `/login` avec le code de l’immeuble et son nom d’utilisateur. L’authentification à deux facteurs TOTP est obligatoire : sans code à 6 chiffres, impossible d’entrer dans `/admin`.
+Le compte d’administration appartient à un immeuble et se connecte par `/login` avec le code de l’immeuble et son nom d’utilisateur. Si votre organisation gère plusieurs immeubles, le rôle **administrateur d’organisation (`org_admin`)** existe également : il se connecte par `/login` avec le code de son organisation (`org-<slug>-<id>`), utilise un seul deuxième facteur TOTP et bascule entre les immeubles actifs de son organisation depuis le sélecteur de l’en-tête sans fermer sa session ni accéder à `/plataforma`. Si vous changez d’immeuble dans un autre onglet, l’application vous avertit avant d’enregistrer une modification depuis un onglet obsolète; si l’organisation n’a aucun immeuble actif, vous conservez l’accès à `/cuenta` et `/soporte`. Détails techniques dans [`docs/org-admin.md`](https://github.com/mapacho314/VIE/blob/main/docs/org-admin.md). L’authentification à deux facteurs TOTP est obligatoire : sans code à 6 chiffres, impossible d’entrer dans `/admin`.
 
 ![Tableau de bord /admin avec litiges ouverts, indicateurs du jour, accès à l’assistant et carte des colis par CSV.](admin-inicio-fr.webp)
 

@@ -1,0 +1,73 @@
+# Administrador de organización (`org_admin`)
+
+El rol `org_admin` permite que una persona de una empresa de seguridad, inmobiliaria o administración multi-sitio opere varios **conjuntos** pertenecientes a una misma **organización** con una sola cuenta y un solo segundo factor TOTP, sin tener acceso a `/plataforma` ni a conjuntos de otras organizaciones.
+
+## Problema que resuelve y alcance
+
+Antes de `org_admin` (#467), administrar 100 o 500 conjuntos dentro de la misma organización exigía mantener 100 o 500 cuentas `admin` separadas con 2FA independiente.
+
+- **Qué puede hacer un `org_admin`:** operar cualquier conjunto **activo** de su propia organización en `/admin`, `/admin/cuentas`, `/admin/historial`, `/admin/paquetes/csv`, `/suscripcion`, `/cuenta`, `/soporte` y las APIs administrativas asociadas, cambiando de conjunto activo desde la cabecera sin cerrar sesión ni repetir el 2FA.
+- **Qué no puede hacer:** acceder a `/plataforma` ni a `/api/plataforma/*` (`403`), ver o cambiar a conjuntos de otra organización (`404`), desactivar su propio 2FA obligatorio (`400`) ni operar conjuntos inactivos.
+
+## Modelo de datos e identidad
+
+- `Organization.code` (`VARCHAR(64)`, único sin distinguir mayúsculas): código de acceso exclusivo de la organización con formato `org-<slug>-<id>` (generado al crear la organización y completado en arranque para organizaciones existentes). Ningún conjunto puede usar el mismo código que una organización.
+- `User.organization_id` (`INTEGER`, FK a `organizations.id` con `ON DELETE CASCADE`): solo se asigna cuando `User.role == "org_admin"`. Para `org_admin`, `User.conjunto_id` permanece siempre `NULL`.
+- Índices únicos parciales separados:
+  - `uq_users_superadmin_username_hash`: `username_hash` único para `superadmin` (`conjunto_id IS NULL AND organization_id IS NULL`).
+  - `uq_users_org_admin_username_hash`: `(organization_id, username_hash)` único para `org_admin` (`organization_id IS NOT NULL AND conjunto_id IS NULL`).
+  - Así un `org_admin` nunca colisiona con cuentas `admin`, `guarda` o `residente` locales dentro de los conjuntos ni con `superadmin`.
+
+## Flujo de autenticación, sesión y contexto activo
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor OA as org_admin
+  participant W as Web (/login, /org/cambiar-conjunto)
+  participant A as Auth & Tenancy
+  participant DB as Base de datos
+
+  OA->>W: POST /login (código=org.code, usuario, clave)
+  W->>DB: Busca Organization.code + User(role=org_admin, organization_id)
+  W-->>OA: 303 /login/2fa-setup o /login/2fa (etiqueta usuario@org.code)
+  OA->>W: Código TOTP (6 dígitos)
+  W->>A: Firma cookie de sesión con {uid, v, sid, cid=primer_conjunto_activo}
+  OA->>W: GET /admin
+  A->>DB: Valida que cid pertenezca a user.organization_id y active=True
+  A->>A: Fija user._conjunto_activo_id en memoria (NO muta user.conjunto_id)
+  OA->>W: POST /org/cambiar-conjunto (conjunto_id=B, Origin verificado)
+  W->>A: Re-firma cookie con cid=B preservando sid (sesión única vigente)
+  OA->>W: Mutación desde pestaña vieja (X-Vie-Conjunto-Id=A)
+  A-->>OA: 409 Conflict (X-Vie-Error: conjunto_cambiado)
+```
+
+### Reglas de seguridad clave
+
+1. **Nunca mutar `User.conjunto_id`:** el conjunto activo del `org_admin` vive únicamente en los atributos en memoria `_conjunto_activo_id` y `_conjunto_activo`, accesibles mediante `app.tenancy.conjunto_activo(user)`, `conjunto_activo_id(user)` y `exigir_conjunto(user)`. `User.conjunto_id` en la base de datos permanece `NULL` en todo momento.
+2. **Validación en cada petición:** `current_user_or_none` firma el `cid` dentro de la cookie de sesión y valida en la base de datos que ese conjunto siga perteneciendo a `user.organization_id` y esté `active=True`.
+3. **Protección multi-pestaña (`409 Conflict`):** `app/static/js/org_switcher.js` intercepta las peticiones `POST`, `PUT`, `PATCH` y `DELETE` del mismo origen y adjunta la cabecera `X-Vie-Conjunto-Id` con el conjunto cargado al abrir la pestaña. Si otra pestaña cambió de conjunto activo, el servidor rechaza la mutación con `409 Conflict` y `X-Vie-Error: conjunto_cambiado`, y la interfaz muestra un aviso con botón de recarga para impedir escribir en el edificio equivocado.
+4. **Sesión única preservada:** `POST /org/cambiar-conjunto` valida CSRF (`Origin`/`Referer`) y re-firma la cookie conservando el mismo `sid`, sin revocar la sesión actual ni romper el límite de sesión única.
+5. **Auditoría en el conjunto activo:** toda operación administrativa del `org_admin` registra `EditLog` y eventos con el `conjunto_id` activo devuelto por `exigir_conjunto(user)`.
+
+## Estados límite
+
+| Estado | Comportamiento |
+|---|---|
+| **Conjunto activo con suscripción vencida** | `/admin` redirige a `/suscripcion`, pero el selector de conjunto (`/api/org/conjuntos/buscar` y `POST /org/cambiar-conjunto`) sigue habilitado (`permitir_vencida=True`) para que el `org_admin` nunca quede atrapado y pueda cambiar a otro conjunto vigente. |
+| **Conjunto activo desactivado en caliente** | En la siguiente petición, la app reasigna automáticamente al primer conjunto activo restante de la organización y muestra un aviso en la parte superior. |
+| **0 conjuntos activos en la organización** | Las pantallas operativas (`/admin*`) redirigen a `/org/sin-conjuntos` y las APIs operativas responden `403`. El `org_admin` conserva acceso a `/cuenta`, `/soporte` y `/api/me/*` para gestionar su perfil y contactar soporte. |
+
+## Alta y gestión desde `/plataforma`
+
+Solo la superadministración (`/plataforma/organizaciones/{id}`) puede crear, reenviar invitación y activar o desactivar cuentas `org_admin` de una organización:
+
+- `POST /api/plataforma/organizaciones/{org_id}/org-admins`
+- `POST /api/plataforma/organizaciones/{org_id}/org-admins/{user_id}/invitar`
+- `POST /api/plataforma/organizaciones/{org_id}/org-admins/{user_id}/toggle`
+
+La cuenta nace pendiente con invitación de un solo uso (`/invitacion/<token>`) válida por 72 horas. Al activar su contraseña, el usuario inicia sesión con el código de su organización (`org.code`) y activa su 2FA obligatorio con etiqueta `<usuario>@<org.code>`.
+
+## Selector accesible en la cabecera
+
+En `app/templates/base.html`, los usuarios `org_admin` ven un botón compacto con el conjunto activo que abre un diálogo nativo `<dialog id="dialogo-cambiar-conjunto" closedby="closerequest">` con búsqueda remota (`GET /api/org/conjuntos/buscar`, tope 20 resultados + indicador `has_more`), teclado completo (`ArrowDown`, `ArrowUp`, `Enter`, `Escape`) y controles táctiles de al menos 44 px en móvil.

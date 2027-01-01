@@ -659,6 +659,7 @@
   "acerca.historia_2": "Over time it stopped being a notebook with a QR code and became a tool for <strong>security companies</strong>: one organization, several buildings, their accounts and their history. The company manages the operation and staff accounts; the administration and board of each building keep oversight of its data.",
   "acerca.quien_titulo": "Who does what",
   "acerca.quien_empresa": "🏢 <strong>Security company</strong>: manages the accounts of its staff and operates the gate of the buildings it is responsible for.",
+  "acerca.quien_org_admin": "🗂️ <strong>Organization administration</strong>: manages multiple buildings within the same organization using one account, mandatory 2FA, and a quick building switcher, without access to /plataforma or other organizations.",
   "acerca.quien_admin": "🏘️ <strong>Administration and board</strong>: oversee the operation and history of the building; the data belongs to the building, not to a vendor.",
   "acerca.quien_guarda": "🛡️ <strong>Guard</strong>: records entries and delivers packages with QR, code or identity document (available types depend on the building's country). No notebooks or confirmation calls.",
   "acerca.quien_residente": "🏠 <strong>Resident</strong>: generates and shares visit passes via WhatsApp or email; receives and confirms their packages.",

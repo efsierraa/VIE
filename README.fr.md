@@ -703,6 +703,7 @@ flowchart TD
 | **Tour / Bloc / Bâtiment** | Le nom visible du champ `tower` à l’intérieur de l’immeuble. Chaque immeuble décide s’il utilise des tours et comment appeler le champ; stocké dans `conjuntos.usa_torre`, `etiqueta_torre` et `etiqueta_apartamento`. Ce n’est pas le site ni une frontière de données. |
 | **Guérite** | L’opération d’accès d’un immeuble : le garde valide les entrées, livre les colis et sert les résidents. Chaque immeuble a sa propre guérite et ses propres comptes. |
 | **Entreprise de sécurité** | Un type d’organisation : celle qui fournit le personnel de sécurité. Ce n’est pas une entité ni un rôle du modèle; les comptes de garde appartiennent à l’immeuble, pas à l’entreprise. |
+| **Administrateur d’organisation (`org_admin`)** | Compte à portée d’organisation créé par invitation dans `/plataforma/organizaciones/{id}`. Il se connecte avec le code de son organisation (`org-<slug>-<id>`), utilise une seule 2FA obligatoire et bascule entre les immeubles actifs de son organisation depuis le sélecteur d’en-tête, sans accès à `/plataforma` ni aux autres organisations. Voir [`docs/org-admin.md`](docs/org-admin.md). |
 | **Installation** | Le déploiement de VIE sur un serveur qui sert une ou plusieurs organisations. Les interrupteurs maîtres « de plateforme » s’appliquent à toute l’installation. |
 | **Plateforme** | La superadministration de l’installation : crée les organisations, les immeubles et les administrateurs, et ne voit pas les données opérationnelles. On y accède avec le code réservé `plataforma`. |
 

@@ -734,6 +734,7 @@ flowchart TD
 | **Torre / Bloco / Edifício** | O nome visível do campo `tower` dentro do condomínio. Cada condomínio decide se usa torre e como ela se chama; fica salvo em `conjuntos.usa_torre`, `etiqueta_torre` e `etiqueta_apartamento`. Não é o local nem uma fronteira de dados. |
 | **Portaria** | A operação de acesso de um condomínio: o vigilante valida entradas, entrega pacotes e atende moradores. Cada condomínio tem a sua e suas próprias contas. |
 | **Empresa de segurança** | Um tipo de organização: a que fornece o pessoal de vigilância. Não é uma entidade nem um papel do modelo; as contas de vigilante pertencem ao condomínio, não à empresa. |
+| **Administrador da organização (`org_admin`)** | Conta de escopo de organização criada por convite em `/plataforma/organizaciones/{id}`. Entra com o código da sua organização (`org-<slug>-<id>`), usa um único 2FA obrigatório e alterna entre os condomínios ativos da organização pelo seletor no cabeçalho, sem acesso a `/plataforma` nem a outras organizações. Ver [`docs/org-admin.md`](docs/org-admin.md). |
 | **Instalação** | A implantação do VIE que roda em um servidor e atende uma ou várias organizações. Os interruptores mestres «para toda a plataforma» valem para a instalação inteira. |
 | **Plataforma** | A superadministração da instalação: cria organizações, condomínios e administradores, e não vê os dados operacionais. Entra-se com o código reservado `plataforma`. |
 

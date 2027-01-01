@@ -51,13 +51,23 @@ import uvicorn
 from app.auth import hash_password
 from app.database import Base, SessionLocal, engine
 from app.main import app
-from app.models import ROLE_SUPERADMIN, Conjunto, Organization, Suscripcion, User, Visit
+from app.models import (
+    ROLE_ORG_ADMIN,
+    ROLE_SUPERADMIN,
+    Conjunto,
+    Organization,
+    Suscripcion,
+    User,
+    Visit,
+    generar_codigo_organizacion,
+)
 from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
 PASSWORD_GUARDA = os.environ.get("VIE_E2E_GUARDA_PASSWORD") or PASSWORD
 PASSWORD_RESIDENTE = os.environ.get("VIE_E2E_RESIDENTE_PASSWORD") or PASSWORD
 PASSWORD_SUPERADMIN = os.environ.get("VIE_E2E_SUPERADMIN_PASSWORD") or PASSWORD
+PASSWORD_ORG_ADMIN = os.environ.get("VIE_E2E_ORG_ADMIN_PASSWORD") or PASSWORD
 
 
 def preparar_datos() -> None:
@@ -66,6 +76,7 @@ def preparar_datos() -> None:
         org = Organization(name="Organización E2E")
         db.add(org)
         db.flush()
+        org.code = generar_codigo_organizacion(org.name, org.id)
         conjunto = Conjunto(
             organization_id=org.id,
             name="Conjunto E2E",
@@ -76,7 +87,24 @@ def preparar_datos() -> None:
             etiqueta_torre="Bloque",
             etiqueta_apartamento="Departamento",
         )
-        db.add(conjunto)
+        conjunto_dos = Conjunto(
+            organization_id=org.id,
+            name="Conjunto E2E Dos",
+            code="e2e-dos",
+            pais="CO",
+            active=True,
+        )
+        db.add_all([conjunto, conjunto_dos])
+        for idx_c in range(3, 27):
+            db.add(
+                Conjunto(
+                    organization_id=org.id,
+                    name=f"Conjunto E2E Extra {idx_c:02d}",
+                    code=f"e2e-extra-{idx_c:02d}",
+                    pais="CO",
+                    active=True,
+                )
+            )
         db.flush()
         admin = User(
             username="e2e_admin",
@@ -117,9 +145,38 @@ def preparar_datos() -> None:
             conjunto_id=None,
             active=True,
         )
-        db.add_all([admin, guarda, residente, superadmin])
+        org_admin = User(
+            username="e2e_org_admin",
+            password_hash=hash_password(PASSWORD_ORG_ADMIN),
+            nombres="Gerencia",
+            apellidos="Org E2E",
+            role=ROLE_ORG_ADMIN,
+            conjunto_id=None,
+            organization_id=org.id,
+            active=True,
+        )
+        db.add_all([admin, guarda, residente, superadmin, org_admin])
         for idx in range(1, 31):
-            db.add(Organization(name=f"Organización Escala {idx:02d}"))
+            extra_org = Organization(name=f"Organización Escala {idx:02d}")
+            db.add(extra_org)
+            db.flush()
+            extra_org.code = generar_codigo_organizacion(extra_org.name, extra_org.id)
+        org_vacia = Organization(name="Organización Sin Conjuntos")
+        db.add(org_vacia)
+        db.flush()
+        org_vacia.code = generar_codigo_organizacion(org_vacia.name, org_vacia.id)
+        db.add(
+            User(
+                username="e2e_org_vacio",
+                password_hash=hash_password(PASSWORD_ORG_ADMIN),
+                nombres="Gerencia",
+                apellidos="Sin Conjuntos",
+                role=ROLE_ORG_ADMIN,
+                conjunto_id=None,
+                organization_id=org_vacia.id,
+                active=True,
+            )
+        )
         db.flush()
         ahora = utcnow()
         # La visita vencida se guarda como pendiente con expires_at pasado:

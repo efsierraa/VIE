@@ -4,7 +4,7 @@
 
 **Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
 
-A conta de administração pertence a um condomínio e entra por `/login` com o código do condomínio e seu usuário. O segundo fator TOTP é obrigatório: sem o código de 6 dígitos não se entra em `/admin`.
+A conta de administração pertence a um condomínio e entra por `/login` com o código do condomínio e seu usuário. Se sua organização gerencia vários condomínios, também existe o papel **administrador da organização (`org_admin`)**: entra por `/login` com o código da organização (`org-<slug>-<id>`), usa um único segundo fator TOTP e alterna entre os condomínios ativos da organização pelo seletor no cabeçalho sem sair da sessão nem acessar `/plataforma`. Se você trocar de condomínio em outra aba, o aplicativo avisa antes de salvar alterações em uma aba desatualizada; se a organização não tiver condomínios ativos, você ainda pode acessar `/cuenta` e `/soporte`. Detalhes técnicos em [`docs/org-admin.md`](https://github.com/mapacho314/VIE/blob/main/docs/org-admin.md). O segundo fator TOTP é obrigatório: sem o código de 6 dígitos não se entra em `/admin`.
 
 ![Painel /admin com disputas abertas, métricas do dia, acesso ao assistente e cartão de encomendas por CSV.](admin-inicio-pt.webp)
 

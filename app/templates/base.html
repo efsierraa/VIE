@@ -51,8 +51,8 @@
     {% if user.role == "superadmin" %}
     <span class="chip role-superadmin" title="{{ t('base.superadministracion') }}">{{ t('nav.plataforma') }}</span>
     {% elif user.role == "org_admin" %}
-    <button type="button" id="org-switcher-abrir" class="chip conjunto org-switcher-btn" aria-haspopup="dialog" aria-controls="dialogo-cambiar-conjunto" aria-label="{{ t('org.switcher_abrir_aria') }}" title="{{ t('org.switcher_abrir_aria') }}">
-      <span class="org-switcher-texto">{{ user.organization.name if user.organization else "—" }} · {{ conj_actual.name if conj_actual else t('org.switcher_sin_activos') }}</span>
+    <button type="button" id="org-switcher-abrir" class="chip conjunto org-switcher-btn" aria-haspopup="dialog" aria-controls="dialogo-cambiar-conjunto" aria-label="{{ t('org.switcher_abrir_aria') }}" title="{{ user.organization.name if user.organization else '—' }} · {{ conj_actual.name if conj_actual else t('org.switcher_sin_activos') }}">
+      <span class="org-switcher-texto">{{ conj_actual.name if conj_actual else (user.organization.name if user.organization else t('org.switcher_sin_activos')) }}</span>
       <span class="org-switcher-flecha" aria-hidden="true">▾</span>
     </button>
     {% elif conj_actual %}

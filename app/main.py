@@ -1200,9 +1200,9 @@ def _filas_sin_conjunto() -> int:
                 " + (SELECT COUNT(*) FROM packages WHERE conjunto_id IS NULL)"
                 " + (SELECT COUNT(*) FROM pool_access WHERE conjunto_id IS NULL)"
                 " + (SELECT COUNT(*) FROM edit_logs WHERE conjunto_id IS NULL)"
-                " + (SELECT COUNT(*) FROM users WHERE conjunto_id IS NULL AND role <> :rol)"
+                " + (SELECT COUNT(*) FROM users WHERE conjunto_id IS NULL AND role NOT IN (:rol_super, :rol_org))"
             ),
-            {"rol": ROLE_SUPERADMIN},
+            {"rol_super": ROLE_SUPERADMIN, "rol_org": ROLE_ORG_ADMIN},
         ).scalar()
 
 
@@ -1228,7 +1228,11 @@ def _migrar_multiconjunto() -> None:
                 ("packages", "conjunto_id IS NULL", {}),
                 ("pool_access", "conjunto_id IS NULL", {}),
                 ("edit_logs", "conjunto_id IS NULL", {}),
-                ("users", "conjunto_id IS NULL AND role <> :rol", {"rol": ROLE_SUPERADMIN}),
+                (
+                    "users",
+                    "conjunto_id IS NULL AND role NOT IN (:rol_super, :rol_org)",
+                    {"rol_super": ROLE_SUPERADMIN, "rol_org": ROLE_ORG_ADMIN},
+                ),
             ):
                 conn.execute(
                     text(f"UPDATE {tabla} SET conjunto_id = :c WHERE {condicion}"),
@@ -1300,11 +1304,13 @@ def _migrar_multiconjunto() -> None:
             "unicidad por conjunto. Revisa permisos y vuelve a arrancar."
         )
 
-    # Superadmins (conjunto_id NULL) no colisionan en el índice compuesto.
+    # Superadmins (conjunto_id NULL y role='superadmin') no colisionan con
+    # cuentas de conjunto ni con org_admin de distintas organizaciones.
     with engine.begin() as conn:
         repetidos = conn.execute(
             text(
-                "SELECT username_hash FROM users WHERE conjunto_id IS NULL "
+                "SELECT username_hash FROM users "
+                "WHERE role = 'superadmin' AND conjunto_id IS NULL "
                 "GROUP BY username_hash HAVING COUNT(*) > 1"
             )
         ).all()
@@ -1316,7 +1322,7 @@ def _migrar_multiconjunto() -> None:
             )
         conn.exec_driver_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_superadmin_username_hash "
-            "ON users (username_hash) WHERE conjunto_id IS NULL"
+            "ON users (username_hash) WHERE role = 'superadmin' AND conjunto_id IS NULL"
         )
 
     # `pendientes` se recalcula en cada arranque: un INSERT manual con conjunto
