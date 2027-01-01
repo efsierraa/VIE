@@ -27,7 +27,7 @@
 <p class="hint">{{ t('plataforma.ayuda') }}</p>
 
 <nav class="plataforma-saltos" aria-label="{{ t('plataforma.saltos_aria') }}">
-  <a class="small" href="#catalogo-organizaciones">{{ t('plataforma.catalogo_titulo') }}</a>
+  <a class="small salto-principal" href="#catalogo-organizaciones">{{ t('plataforma.catalogo_titulo') }}</a>
   <a class="small" href="#pagos-manuales">{{ t('plataforma.pagos_manuales_titulo') }}</a>
   <a class="small" href="#suscripciones-csv">{{ t('plataforma.suscripciones_csv_titulo') }}</a>
   <a class="small" href="#suscripciones-config">{{ t('plataforma.suscripciones_titulo') }}</a>
@@ -130,9 +130,11 @@
             <td data-etiqueta="{{ t('plataforma.col_pendientes') }}">
               <span class="chip {{ 'pendiente' if item.n_pendientes else '' }}">{{ item.n_pendientes }} {{ t('plataforma.invitacion_singular') if item.n_pendientes == 1 else t('plataforma.invitacion_plural') }}</span>
             </td>
-            <td data-etiqueta="{{ t('comun.acciones') }}" class="acciones-fila">
-              <a class="small" href="/plataforma/organizaciones/{{ item.o.id }}" aria-label="{{ t('plataforma.administrar_org_aria', organizacion=item.o.name)|e }}">{{ t('plataforma.administrar_org') }}</a>
-              <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ item.o.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=item.o.name)|e }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
+            <td data-etiqueta="{{ t('comun.acciones') }}">
+              <div class="acciones-fila">
+                <a class="small" href="/plataforma/organizaciones/{{ item.o.id }}" aria-label="{{ t('plataforma.administrar_org_aria', organizacion=item.o.name)|e }}">{{ t('plataforma.administrar_org') }}</a>
+                <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ item.o.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=item.o.name)|e }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
+              </div>
             </td>
           </tr>
         {% endfor %}

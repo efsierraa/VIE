@@ -6,6 +6,8 @@ const e2ePassword = process.env.VIE_E2E_ADMIN_PASSWORD ?? "clave-e2e-123";
 const e2eGuardaPassword = process.env.VIE_E2E_GUARDA_PASSWORD ?? e2ePassword;
 const e2eResidentePassword =
   process.env.VIE_E2E_RESIDENTE_PASSWORD ?? e2ePassword;
+const e2eSuperadminPassword =
+  process.env.VIE_E2E_SUPERADMIN_PASSWORD ?? e2ePassword;
 
 export default {
   projectId: "vie",
@@ -27,6 +29,7 @@ export default {
             VIE_E2E_ADMIN_PASSWORD: e2ePassword,
             VIE_E2E_GUARDA_PASSWORD: e2eGuardaPassword,
             VIE_E2E_RESIDENTE_PASSWORD: e2eResidentePassword,
+            VIE_E2E_SUPERADMIN_PASSWORD: e2eSuperadminPassword,
           },
           startupTimeout: 30_000,
           log: ".e2e/logs/app.log",
@@ -46,6 +49,10 @@ export default {
     residente: {
       username: "e2e_residente",
       password: e2eResidentePassword,
+    },
+    superadmin: {
+      username: "e2e_superadmin",
+      password: e2eSuperadminPassword,
     },
   },
   workers: 1,

@@ -51,12 +51,13 @@ import uvicorn
 from app.auth import hash_password
 from app.database import Base, SessionLocal, engine
 from app.main import app
-from app.models import Conjunto, Organization, Suscripcion, User, Visit
+from app.models import ROLE_SUPERADMIN, Conjunto, Organization, Suscripcion, User, Visit
 from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
 PASSWORD_GUARDA = os.environ.get("VIE_E2E_GUARDA_PASSWORD") or PASSWORD
 PASSWORD_RESIDENTE = os.environ.get("VIE_E2E_RESIDENTE_PASSWORD") or PASSWORD
+PASSWORD_SUPERADMIN = os.environ.get("VIE_E2E_SUPERADMIN_PASSWORD") or PASSWORD
 
 
 def preparar_datos() -> None:
@@ -107,7 +108,18 @@ def preparar_datos() -> None:
             apartment="1005",
             active=True,
         )
-        db.add_all([admin, guarda, residente])
+        superadmin = User(
+            username="e2e_superadmin",
+            password_hash=hash_password(PASSWORD_SUPERADMIN),
+            nombres="Súper",
+            apellidos="Plataforma",
+            role=ROLE_SUPERADMIN,
+            conjunto_id=None,
+            active=True,
+        )
+        db.add_all([admin, guarda, residente, superadmin])
+        for idx in range(1, 31):
+            db.add(Organization(name=f"Organización Escala {idx:02d}"))
         db.flush()
         ahora = utcnow()
         # La visita vencida se guarda como pendiente con expires_at pasado:
