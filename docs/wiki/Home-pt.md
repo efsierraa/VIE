@@ -18,6 +18,7 @@ Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consu
 |---|---|---|
 | **Guarda** | Registra entradas e saídas de visitas, entrega encomendas e atende disputas na portaria. | [Guarda](guarda-pt) |
 | **Administração e conselho** | Administra contas, supervisiona o histórico, controla edições, reemite passes e gerencia o suporte. | [Administração](administracion-pt) |
+| **Administração multi-condomínio** | Opera vários condomínios de uma mesma organização com uma única conta (`org_admin`), um só 2FA e um seletor no cabeçalho. | [Multi-condomínio](multi-conjunto-pt) |
 | **Morador** | Cria passes de visita, compartilha o código com seu visitante e confirma ou disputa suas encomendas. | [Morador](residente-pt) |
 | **Empresa de segurança e plataforma** | Opera vários condomínios: organizações, condomínios, contas e configuração de mensagens. | [Empresa de segurança](empresa-de-seguridad-pt) |
 

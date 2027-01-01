@@ -21,6 +21,7 @@ REQUIRED_PAGES = {
     "_Sidebar.md",
     "guarda.md",
     "administracion.md",
+    "multi-conjunto.md",
     "residente.md",
     "empresa-de-seguridad.md",
     "visitas.md",
@@ -36,6 +37,7 @@ PAGINAS_USUARIO = {
     "Home",
     "guarda",
     "administracion",
+    "multi-conjunto",
     "residente",
     "empresa-de-seguridad",
     "visitas",
@@ -250,6 +252,7 @@ def test_home_indexa_roles_y_modulos():
     for destino in (
         "guarda",
         "administracion",
+        "multi-conjunto",
         "residente",
         "empresa-de-seguridad",
         "visitas",

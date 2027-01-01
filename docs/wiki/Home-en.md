@@ -18,6 +18,7 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 |---|---|---|
 | **Guard** | Records visit entries and exits, delivers packages, and handles disputes at the gate. | [Guard](guarda-en) |
 | **Administration and board** | Manages accounts, supervises history, controls edits, reissues passes, and handles support. | [Administration](administracion-en) |
+| **Multi-community administration** | Operates several communities in the same organization with a single account (`org_admin`), one 2FA, and a header selector. | [Multi-community](multi-conjunto-en) |
 | **Resident** | Creates visit passes, shares the code with the visitor, and confirms or disputes packages. | [Resident](residente-en) |
 | **Security company and platform** | Operates multiple communities: organizations, communities, accounts, and messaging settings. | [Security company](empresa-de-seguridad-en) |
 
