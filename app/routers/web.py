@@ -4129,17 +4129,13 @@ def residente_page(
             )
             .all()
         ):
-            if clave_s3:
-                try:
-                    descifrada = almacenamiento.leer_foto_paquete(
-                        type("_P", (), {"photo_storage_key": clave_s3, "photo": foto_bd})()
-                    )
-                    if descifrada:
-                        fotos_en_porteria[pid] = descifrada
-                except Exception:
-                    log.warning("foto_paquete_storage_ilegible id=%s", pid)
-            elif isinstance(foto_bd, (bytes, bytearray)) and foto_bd:
-                fotos_en_porteria[pid] = bytes(foto_bd)
+            try:
+                descifrada = almacenamiento.leer_foto_paquete_por_clave(clave_s3, foto_bd)
+            except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError):
+                log.warning("foto_paquete_storage_ilegible id=%s", pid)
+                descifrada = None
+            if descifrada:
+                fotos_en_porteria[pid] = descifrada
     paquetes = []
     ultimas_verificaciones, _ = obtener_ultimas_verificaciones(
         db, list(pkgs), user.conjunto_id

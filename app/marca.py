@@ -416,7 +416,13 @@ def obtener_logo_bytes(
     fila = consulta.first()
     if fila is None:
         return None
-    return almacenamiento.leer_logo(fila[0], fila[1])
+    try:
+        return almacenamiento.leer_logo(fila[0], fila[1])
+    except almacenamiento.AlmacenamientoError:
+        log.warning("logo_lectura_storage_fallida key_presente=%s", bool(fila[0]))
+        if isinstance(fila[1], (bytes, bytearray)) and fila[1]:
+            return bytes(fila[1])
+        return None
 
 
 def actualizar_marca_conjunto(

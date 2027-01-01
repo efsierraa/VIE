@@ -29,6 +29,7 @@ import hmac
 import logging
 import os
 import re
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
 from urllib.parse import quote, urlparse
@@ -184,10 +185,20 @@ def clave_foto_paquete(conjunto_id: int, pkg_uuid: str, env=None) -> str:
     return _con_prefijo(f"pkg/{int(conjunto_id)}/{pkg_uuid}.enc", env)
 
 
-def clave_foto_documento(conjunto_id: int, entity_type: str, entity_uuid: str, env=None) -> str:
+def clave_foto_documento(
+    conjunto_id: int,
+    entity_type: str,
+    entity_uuid: str,
+    env=None,
+    *,
+    version: str | None = None,
+) -> str:
     if entity_type not in ("visita", "paquete"):
         raise AlmacenamientoError("Tipo de entidad inválido para foto de documento")
-    return _con_prefijo(f"doc/{int(conjunto_id)}/{entity_type}/{entity_uuid}.enc", env)
+    sufijo = version if version is not None else secrets.token_hex(4)
+    return _con_prefijo(
+        f"doc/{int(conjunto_id)}/{entity_type}/{entity_uuid}-{sufijo}.enc", env
+    )
 
 
 def clave_logo(
@@ -437,22 +448,31 @@ def guardar_foto_paquete(
     return None, clave
 
 
+def leer_foto_paquete_por_clave(
+    clave_s3: str | None, foto_bd: bytes | None, *, env=None
+) -> bytes | None:
+    """Lectura dual de foto de paquete a partir de `(photo_storage_key, photo)`."""
+    if clave_s3:
+        cifrada = descargar_objeto(clave_s3, env=env)
+        if cifrada:
+            verificar_cifrado_pii_obligatorio(cifrada, tipo="pkg")
+            return pii.descifrar_bytes(cifrada)
+    if isinstance(foto_bd, (bytes, bytearray)) and foto_bd:
+        return bytes(foto_bd)
+    return None
+
+
 def leer_foto_paquete(pkg, *, env=None) -> bytes | None:
     """Lectura dual de foto de paquete: `photo_storage_key` → fallback `pkg.photo`.
 
     Comprueba también en lectura que el objeto remoto comience por `enc:v1:`
     para impedir servir PII en claro por un error de configuración del bucket.
     """
-    clave = getattr(pkg, "photo_storage_key", None)
-    if clave:
-        cifrada = descargar_objeto(clave, env=env)
-        if cifrada:
-            verificar_cifrado_pii_obligatorio(cifrada, tipo="pkg")
-            return pii.descifrar_bytes(cifrada)
-    foto = getattr(pkg, "photo", None)
-    if isinstance(foto, (bytes, bytearray)) and foto:
-        return bytes(foto)
-    return None
+    return leer_foto_paquete_por_clave(
+        getattr(pkg, "photo_storage_key", None),
+        getattr(pkg, "photo", None),
+        env=env,
+    )
 
 
 def guardar_foto_documento(
@@ -477,10 +497,17 @@ def guardar_foto_documento(
 
 
 def leer_foto_documento_cifrada(fila, *, env=None) -> bytes | None:
-    """Lectura dual del blob Fernet de documento: `storage_key` → fallback `fila.image`."""
+    """Lectura dual del blob Fernet de documento: `storage_key` → fallback `fila.image`.
+
+    Valida también en lectura que el objeto remoto sea un token Fernet cifrado
+    (nunca una imagen en claro) y cae a `fila.image` si S3 devuelve 404.
+    """
     clave = getattr(fila, "storage_key", None)
     if clave:
-        return descargar_objeto(clave, env=env)
+        cifrada = descargar_objeto(clave, env=env)
+        if cifrada:
+            verificar_cifrado_pii_obligatorio(cifrada, tipo="doc")
+            return cifrada
     img = getattr(fila, "image", None)
     if isinstance(img, (bytes, bytearray)) and img:
         return bytes(img)
@@ -577,26 +604,34 @@ def procesar_cola_borrado_storage(db: Session, *, limite: int = 200, env=None) -
         return 0
     borrados = 0
     for item in pendientes:
+        try:
+            validar_storage_key(item.storage_key)
+        except AlmacenamientoError:
+            _log.warning("storage_delete_clave_invalida_descartada id=%s", item.id)
+            db.delete(item)
+            db.commit()
+            continue
         error = None
         try:
             borrar_objeto(item.storage_key, env=env)
-        except Exception as exc:
+        except (AlmacenamientoError, httpx.HTTPError) as exc:
             error = exc
         if error is None:
             db.delete(item)
+            db.commit()
             borrados += 1
             continue
         item.intentos = int(item.intentos or 0) + 1
         item.ultimo_error = f"{type(error).__name__}: {str(error)}"[:200]
         espera_seg = min(24 * 3600, 60 * (2 ** min(item.intentos, 12)))
         item.proximo_intento_at = ahora + timedelta(seconds=espera_seg)
+        db.commit()
         _log.warning(
             "storage_delete_reintento id=%s intentos=%s tipo=%s",
             item.id,
             item.intentos,
             type(error).__name__,
         )
-    db.commit()
     if borrados:
         _log.info("storage_objetos_purgados=%s", borrados)
     return borrados

@@ -98,8 +98,8 @@ def enriquecer_item(item: dict, ahora: datetime | None = None) -> dict:
         else texto_edad(horas)
     )
     tiene_foto = (
-        bool(item["tiene_foto"])
-        if "tiene_foto" in item
+        bool(item["foto_disponible"])
+        if "foto_disponible" in item
         else bool(getattr(pkg, "photo_storage_key", None) or pkg.photo is not None)
     )
     return {

@@ -62,7 +62,12 @@ def migrar_lote_storage(
     env=None,
 ) -> dict[str, int]:
     """Migra hasta `lote` filas por tipo hacia S3/R2 con verificación PII."""
-    migrados = {"packages": 0, "document_evidence_photos": 0, "marca_logos": 0}
+    migrados = {
+        "packages": 0,
+        "document_evidence_photos": 0,
+        "marca_logos": 0,
+        "errores": 0,
+    }
 
     # 1. Package.photo (se cifra con pii.cifrar_bytes antes de subir).
     q_pkgs = (
@@ -76,17 +81,21 @@ def migrar_lote_storage(
     for pkg in pkgs:
         if not pkg.photo:
             continue
-        cifrada = pii.cifrar_bytes(bytes(pkg.photo))
-        almacenamiento.verificar_cifrado_pii_obligatorio(cifrada, tipo="pkg")
-        clave = almacenamiento.clave_foto_paquete(pkg.conjunto_id, pkg.uuid, env)
-        almacenamiento.subir_objeto(
-            clave, cifrada, content_type="application/octet-stream", env=env
-        )
-        pkg.photo_storage_key = clave
-        if limpiar_bd:
-            pkg.photo = None
-        db.commit()
-        migrados["packages"] += 1
+        try:
+            cifrada = pii.cifrar_bytes(bytes(pkg.photo))
+            almacenamiento.verificar_cifrado_pii_obligatorio(cifrada, tipo="pkg")
+            clave = almacenamiento.clave_foto_paquete(pkg.conjunto_id, pkg.uuid, env)
+            almacenamiento.subir_objeto(
+                clave, cifrada, content_type="application/octet-stream", env=env
+            )
+            pkg.photo_storage_key = clave
+            if limpiar_bd:
+                pkg.photo = None
+            db.commit()
+            migrados["packages"] += 1
+        except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError):
+            db.rollback()
+            migrados["errores"] += 1
 
     # 2. DocumentEvidencePhoto.image (ya viene cifrada con Fernet en BD).
     q_docs = (
@@ -103,19 +112,23 @@ def migrar_lote_storage(
     for doc in docs:
         if not doc.image:
             continue
-        datos = bytes(doc.image)
-        almacenamiento.verificar_cifrado_pii_obligatorio(datos, tipo="doc")
-        clave = almacenamiento.clave_foto_documento(
-            doc.conjunto_id, doc.entity_type, doc.entity_uuid, env
-        )
-        almacenamiento.subir_objeto(
-            clave, datos, content_type="application/octet-stream", env=env
-        )
-        doc.storage_key = clave
-        if limpiar_bd:
-            doc.image = b""
-        db.commit()
-        migrados["document_evidence_photos"] += 1
+        try:
+            datos = bytes(doc.image)
+            almacenamiento.verificar_cifrado_pii_obligatorio(datos, tipo="doc")
+            clave = almacenamiento.clave_foto_documento(
+                doc.conjunto_id, doc.entity_type, doc.entity_uuid, env
+            )
+            almacenamiento.subir_objeto(
+                clave, datos, content_type="application/octet-stream", env=env
+            )
+            doc.storage_key = clave
+            if limpiar_bd:
+                doc.image = b""
+            db.commit()
+            migrados["document_evidence_photos"] += 1
+        except almacenamiento.AlmacenamientoError:
+            db.rollback()
+            migrados["errores"] += 1
 
     # 3. MarcaLogo.imagen (PNG no-PII, cacheable por hash inmutable).
     q_logos = (
@@ -136,24 +149,28 @@ def migrar_lote_storage(
             or (logo.organization_id is None) == (logo.conjunto_id is None)
         ):
             continue
-        clave = almacenamiento.clave_logo(
-            organization_id=logo.organization_id,
-            conjunto_id=logo.conjunto_id,
-            sha256=sha,
-            env=env,
-        )
-        almacenamiento.subir_objeto(
-            clave,
-            bytes(logo.imagen),
-            content_type="image/png",
-            cache_control="public, max-age=31536000, immutable",
-            env=env,
-        )
-        logo.storage_key = clave
-        if limpiar_bd:
-            logo.imagen = b""
-        db.commit()
-        migrados["marca_logos"] += 1
+        try:
+            clave = almacenamiento.clave_logo(
+                organization_id=logo.organization_id,
+                conjunto_id=logo.conjunto_id,
+                sha256=sha,
+                env=env,
+            )
+            almacenamiento.subir_objeto(
+                clave,
+                bytes(logo.imagen),
+                content_type="image/png",
+                cache_control="public, max-age=31536000, immutable",
+                env=env,
+            )
+            logo.storage_key = clave
+            if limpiar_bd:
+                logo.imagen = b""
+            db.commit()
+            migrados["marca_logos"] += 1
+        except almacenamiento.AlmacenamientoError:
+            db.rollback()
+            migrados["errores"] += 1
 
     return migrados
 
@@ -178,6 +195,12 @@ def _parsear_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=100,
         help="Máximo de registros por tipo en cada corrida (por defecto 100).",
     )
+    parser.add_argument(
+        "--conjunto-id",
+        type=int,
+        default=None,
+        help="Limita la inspección y migración a un conjunto específico.",
+    )
     return parser.parse_args(argv)
 
 
@@ -196,7 +219,13 @@ def main(argv: list[str] | None = None) -> int:
         if not args.aplicar:
             print(
                 json.dumps(
-                    {"modo": "dry-run", "pendientes": resumir_pendientes(db)},
+                    {
+                        "modo": "dry-run",
+                        "conjunto_id": args.conjunto_id,
+                        "pendientes": resumir_pendientes(
+                            db, conjunto_id=args.conjunto_id
+                        ),
+                    },
                     indent=2,
                     ensure_ascii=False,
                 )
@@ -211,9 +240,12 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         migrados = migrar_lote_storage(
-            db, lote=args.lote, limpiar_bd=args.limpiar_bd
+            db,
+            lote=args.lote,
+            limpiar_bd=args.limpiar_bd,
+            conjunto_id=args.conjunto_id,
         )
-        restantes = resumir_pendientes(db)
+        restantes = resumir_pendientes(db, conjunto_id=args.conjunto_id)
         print(
             json.dumps(
                 {

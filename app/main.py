@@ -1530,9 +1530,18 @@ def _rotar_fotos_paquete_s3(motor, clave_tabla: str = "id") -> int:
         if not filas_s3:
             break
         for fila_id, clave_s3 in filas_s3:
-            raw_s3 = almacenamiento.descargar_objeto(clave_s3)
+            try:
+                raw_s3 = almacenamiento.descargar_objeto(clave_s3)
+            except almacenamiento.AlmacenamientoError as exc:
+                _vie_log.warning(
+                    "pii_foto_s3_descarga_error id=%s tipo=%s",
+                    fila_id,
+                    type(exc).__name__,
+                )
+                continue
             if not raw_s3:
                 continue
+            almacenamiento.verificar_cifrado_pii_obligatorio(raw_s3, tipo="pkg")
             try:
                 nuevo_s3 = pii.recifrar_bytes(raw_s3)
             except pii.PiiDescifradoError as error:
@@ -1544,11 +1553,19 @@ def _rotar_fotos_paquete_s3(motor, clave_tabla: str = "id") -> int:
                 almacenamiento.verificar_cifrado_pii_obligatorio(
                     bytes(nuevo_s3), tipo="pkg"
                 )
-                almacenamiento.subir_objeto(
-                    clave_s3,
-                    bytes(nuevo_s3),
-                    content_type="application/octet-stream",
-                )
+                try:
+                    almacenamiento.subir_objeto(
+                        clave_s3,
+                        bytes(nuevo_s3),
+                        content_type="application/octet-stream",
+                    )
+                except almacenamiento.AlmacenamientoError as exc:
+                    _vie_log.warning(
+                        "pii_foto_s3_subida_error id=%s tipo=%s",
+                        fila_id,
+                        type(exc).__name__,
+                    )
+                    continue
                 rotadas += 1
         ultimo_s3_id = filas_s3[-1][0]
     return rotadas

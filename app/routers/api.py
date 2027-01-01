@@ -3016,7 +3016,11 @@ def package_dict(
         "photo_delete_after": p.photo_delete_after.isoformat() if p.photo_delete_after else None,
     }
     if include_photo:
-        foto_bytes = almacenamiento.leer_foto_paquete(p)
+        try:
+            foto_bytes = almacenamiento.leer_foto_paquete(p)
+        except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError):
+            log.warning("foto_paquete_storage_ilegible id=%s", p.id)
+            foto_bytes = None
         if foto_bytes:
             d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(foto_bytes).decode()
     if incluir_email_tercero and not para_residente:
@@ -4849,17 +4853,13 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
             )
             .all()
         ):
-            if clave_s3:
-                try:
-                    descifrada = almacenamiento.leer_foto_paquete(
-                        type("_P", (), {"photo_storage_key": clave_s3, "photo": foto_bd})()
-                    )
-                    if descifrada:
-                        fotos_en_porteria[pid] = descifrada
-                except Exception:
-                    log.warning("foto_paquete_storage_ilegible id=%s", pid)
-            elif isinstance(foto_bd, (bytes, bytearray)) and foto_bd:
-                fotos_en_porteria[pid] = bytes(foto_bd)
+            try:
+                descifrada = almacenamiento.leer_foto_paquete_por_clave(clave_s3, foto_bd)
+            except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError):
+                log.warning("foto_paquete_storage_ilegible id=%s", pid)
+                descifrada = None
+            if descifrada:
+                fotos_en_porteria[pid] = descifrada
     out = []
     pendientes = 0
     for p in pkgs:

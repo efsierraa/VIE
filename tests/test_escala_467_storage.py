@@ -216,13 +216,16 @@ def test_ciclo_s3_paquete_documento_y_cola_borrado_con_reintento(s3_falso):
         )
         db.add(pkg)
 
-        # 2. Guardar foto de documento en S3: cifrada Fernet
+        # 2. Guardar foto de documento en S3: cifrada Fernet con clave versionada
         fernet_doc = evidencia_foto.cifrar_foto_documento(jpeg)
         img_bd, clave_doc = almacenamiento.guardar_foto_documento(
             conj.id, "paquete", "uuid-pkg-s3-1", fernet_doc
         )
         assert img_bd == b""
-        assert clave_doc == f"doc/{conj.id}/paquete/uuid-pkg-s3-1.enc"
+        assert clave_doc is not None and clave_doc.startswith(
+            f"doc/{conj.id}/paquete/uuid-pkg-s3-1-"
+        )
+        assert clave_doc.endswith(".enc")
         assert s3_falso.objetos[clave_doc].startswith(b"gAAAAA")
 
         doc = DocumentEvidencePhoto(
@@ -242,7 +245,7 @@ def test_ciclo_s3_paquete_documento_y_cola_borrado_con_reintento(s3_falso):
             # Presencia de foto y disputa funcionan con photo=None y photo_storage_key poblado.
             presentes = fotos_paquete_presentes(db, [pkg], conj.id)
             assert pkg.id in presentes
-            enriquecido = disputas.enriquecer_item({"p": pkg, "tiene_foto": True})
+            enriquecido = disputas.enriquecer_item({"p": pkg, "foto_disponible": True})
             assert enriquecido["foto_expirada"] is False
 
             # Lectura dual descifra correctamente ambos binarios.

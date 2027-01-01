@@ -200,16 +200,9 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         )
         .all()
     ]
-    claves_logo = [
-        f[0]
-        for f in db.query(MarcaLogo.storage_key)
-        .filter(
-            MarcaLogo.conjunto_id == conjunto_id,
-            MarcaLogo.storage_key.isnot(None),
-        )
-        .all()
-    ]
-    almacenamiento.encolar_borrado_storage(db, [*claves_doc, *claves_pkg, *claves_logo])
+    # El logo de marca se conserva en la retención (solo se desvincula creado_por_id
+    # más abajo); por eso solo se encolan fotos de documento y de paquetes purgados.
+    almacenamiento.encolar_borrado_storage(db, [*claves_doc, *claves_pkg])
 
     conteo["fotos_documento"] = (
         db.query(DocumentEvidencePhoto)
