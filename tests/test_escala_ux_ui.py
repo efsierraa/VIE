@@ -61,6 +61,23 @@ def test_plataforma_renderiza_paginadores_busquedas_y_combobox_has_more():
             assert 'id="dialogo-enlaces-organizacion-paginador"' in texto
             assert "Usuario, nombre o apellido exacto; rol o conjunto" in texto
 
+            # Verifica que filtros y páginas > 1 abren los <details> y preservan el texto buscado.
+            r_pag = client.get(
+                "/plataforma?susc_q=demo466&sol_q=pend466&hist_pagos_pagina=2&hist_sol_pagina=2"
+            )
+            assert r_pag.status_code == 200
+            assert 'value="demo466"' in r_pag.text
+            assert 'value="pend466"' in r_pag.text
+            assert 'id="suscripciones-config" open' in r_pag.text
+            assert (
+                'id="pagos-manuales-historial-pagos" class="pagos-manuales-historial" open'
+                in r_pag.text
+            )
+            assert (
+                'id="pagos-manuales-historial-solicitudes" class="pagos-manuales-historial" open'
+                in r_pag.text
+            )
+
             # Vista detalle de organización colapsa editar conjunto y crear admin.
             r_org = client.get(f"/plataforma/organizaciones/{org_ids[0]}")
             assert r_org.status_code == 200

@@ -29,7 +29,7 @@
     {% endif %}
     {% endfor %}
     <label class="paginador-salto-label">{{ t('comun.ir_a_pagina') }}
-      <input type="number" name="{{ p.clave }}" min="1" max="{{ total_pags }}" step="1" inputmode="numeric" value="{{ p.pagina }}" aria-label="{{ t('comun.ir_a_pagina') }}">
+      <input type="number" name="{{ p.clave|e }}" min="1" max="{{ total_pags }}" step="1" inputmode="numeric" value="{{ p.pagina|e }}" aria-label="{{ t('comun.ir_a_pagina') }}">
     </label>
     <button type="submit" class="small">{{ t('comun.ir') }}</button>
   </form>

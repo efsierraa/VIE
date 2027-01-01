@@ -96,6 +96,7 @@
       }
       entrada.setAttribute("aria-expanded", "false");
       entrada.setAttribute("aria-activedescendant", "");
+      entrada.removeAttribute("aria-busy");
       indiceActivo = -1;
     }
 

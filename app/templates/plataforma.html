@@ -833,13 +833,13 @@
   <p id="pagos-manuales-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
 
   <h3>{{ t('plataforma.pagos_manuales_pendientes_tabla_aria') }}</h3>
-  {% set sol_q_val = solicitudes_q|default('') %}
+  {% set sol_q_val = f_sol_q|default('') %}
   <form method="get" action="/plataforma#pagos-manuales" class="form inline filters" id="pagos-manuales-filtros-form">
     {% if f_q %}<input type="hidden" name="q" value="{{ f_q }}">{% endif %}
     {% if f_solo_pendientes %}<input type="hidden" name="solo_pendientes" value="1">{% endif %}
     {% if f_orden and f_orden != 'nombre' %}<input type="hidden" name="orden" value="{{ f_orden }}">{% endif %}
     {% if filtro_suscripcion %}<input type="hidden" name="suscripcion_estado" value="{{ filtro_suscripcion }}">{% endif %}
-    {% if suscripciones_q|default('') %}<input type="hidden" name="susc_q" value="{{ suscripciones_q }}">{% endif %}
+    {% if f_susc_q|default('') %}<input type="hidden" name="susc_q" value="{{ f_susc_q }}">{% endif %}
     <label>{{ t('comun.buscar') }}
       <input type="search" name="sol_q" value="{{ sol_q_val }}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.pagos_manuales_buscar_placeholder') }}">
     </label>
@@ -899,7 +899,7 @@
   {% endif %}
   {% if pager_solicitudes is defined %}{{ paginador_bloque(pager_solicitudes, t('plataforma.pagos_manuales_paginacion_aria'), 'pagos-manuales') }}{% endif %}
 
-  <details id="pagos-manuales-historial-pagos" class="pagos-manuales-historial"{% if historial_pagos_pagina is defined and historial_pagos_pagina > 1 %} open{% endif %}>
+  <details id="pagos-manuales-historial-pagos" class="pagos-manuales-historial"{% if pager_hist_pagos is defined and pager_hist_pagos.pagina > 1 %} open{% endif %}>
     <summary>{{ t('plataforma.pagos_manuales_historial_pagos_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_pagos_manuales|length, total=historial_pagos_manuales_total) if historial_pagos_manuales_truncado else historial_pagos_manuales_total }}</span></summary>
     {% if historial_pagos_manuales %}
     <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_pagos_titulo')|e }}">
@@ -946,7 +946,7 @@
     {% if pager_hist_pagos is defined %}{{ paginador_bloque(pager_hist_pagos, t('plataforma.pagos_manuales_hist_pagos_paginacion_aria'), 'pagos-manuales-historial-pagos') }}{% endif %}
   </details>
 
-  <details id="pagos-manuales-historial-solicitudes" class="pagos-manuales-historial"{% if historial_solicitudes_pagina is defined and historial_solicitudes_pagina > 1 %} open{% endif %}>
+  <details id="pagos-manuales-historial-solicitudes" class="pagos-manuales-historial"{% if pager_hist_sol is defined and pager_hist_sol.pagina > 1 %} open{% endif %}>
     <summary>{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_solicitudes_manuales|length, total=historial_solicitudes_manuales_total) if historial_solicitudes_manuales_truncado else historial_solicitudes_manuales_total }}</span></summary>
     {% if historial_solicitudes_manuales %}
     <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo')|e }}">
@@ -1141,8 +1141,8 @@
 </section>
 
 {% include "_dialogo_enlaces_org.html" %}
-{% set susc_q_val = suscripciones_q|default('') %}
-{% set susc_abierto = filtro_suscripcion or filtro_suscripcion_invalido or susc_q_val or (suscripciones_pagina is defined and suscripciones_pagina > 1) %}
+{% set susc_q_val = f_susc_q|default('') %}
+{% set susc_abierto = filtro_suscripcion or filtro_suscripcion_invalido or susc_q_val or (pager_suscripciones is defined and pager_suscripciones.pagina > 1) %}
 <details class="card" id="suscripciones-config"{% if susc_abierto %} open{% endif %}>
   <summary>
     <span class="integracion-linea">
@@ -1212,7 +1212,7 @@
     {% if f_q %}<input type="hidden" name="q" value="{{ f_q }}">{% endif %}
     {% if f_solo_pendientes %}<input type="hidden" name="solo_pendientes" value="1">{% endif %}
     {% if f_orden and f_orden != 'nombre' %}<input type="hidden" name="orden" value="{{ f_orden }}">{% endif %}
-    {% if solicitudes_q|default('') %}<input type="hidden" name="sol_q" value="{{ solicitudes_q }}">{% endif %}
+    {% if f_sol_q|default('') %}<input type="hidden" name="sol_q" value="{{ f_sol_q }}">{% endif %}
     <label>{{ t('comun.buscar') }}
       <input type="search" name="susc_q" value="{{ susc_q_val }}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.suscripciones_buscar_placeholder') }}">
     </label>
