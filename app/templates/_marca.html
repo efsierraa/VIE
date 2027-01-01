@@ -1,7 +1,8 @@
 {% macro tarjeta_marca(id, endpoint, estado, es_organizacion, titulo, intro, nombre_org, nombre_conj="", nivel_titulo="h2") %}
-{% set subnivel = "h4" if nivel_titulo == "h3" else "h3" %}
+{% set nivel_seguro = nivel_titulo if nivel_titulo in ('h2', 'h3') else 'h2' %}
+{% set subnivel = "h4" if nivel_seguro == "h3" else "h3" %}
 <section class="card marca-card" id="{{ id }}" data-marca-card>
-  <{{ nivel_titulo }}>{{ titulo }}</{{ nivel_titulo }}>
+  <{{ nivel_seguro }}>{{ titulo }}</{{ nivel_seguro }}>
   <p class="hint">{{ intro }}</p>
   <p class="hint" id="{{ id }}-estado">
     {% if estado.tema_origen == 'conjunto' %}

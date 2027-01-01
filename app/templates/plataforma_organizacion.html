@@ -171,17 +171,19 @@
           <td data-etiqueta="{{ t('plataforma.invitacion') }}">
             {% if a.pendiente %}<span class="chip pendiente">{{ t('estado.pendiente') }}</span>{% elif a.vencida %}<span class="chip">{{ t('plataforma.invitacion_vencida') }}</span>{% elif a.revocada | default(false) %}<span class="chip estado-inactivo">{{ t('plataforma.invitacion_revocada') }}</span>{% else %}—{% endif %}
           </td>
-          <td data-etiqueta="{{ t('comun.acciones') }}" class="acciones-fila">
-            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}" aria-label="{{ (t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion')) ~ ' — ' ~ a.u.username }}">{{ t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion') }}</button>
-            <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo-destino="{{ '0' if a.u.active else '1' }}" aria-label="{{ (t('comun.desactivar') if a.u.active else t('comun.activar')) ~ ' — ' ~ a.u.username }}">
-              {{ t('comun.desactivar') if a.u.active else t('comun.activar') }}
-            </button>
-            {% if a.u.developer_mode %}
-            <span class="chip estado-activo">{{ t('plataforma.developer_chip') }}</span>
-            {% endif %}
-            <button type="button" class="small {{ 'danger' if a.u.developer_mode else '' }}" data-accion="developer-toggle" data-id="{{ a.u.id }}" data-habilitado-destino="{{ '0' if a.u.developer_mode else '1' }}" aria-label="{{ (t('plataforma.developer_revocar') if a.u.developer_mode else t('plataforma.developer_habilitar_cuenta')) ~ ' — ' ~ a.u.username }}">
-              {{ t('plataforma.developer_revocar') if a.u.developer_mode else t('plataforma.developer_habilitar_cuenta') }}
-            </button>
+          <td data-etiqueta="{{ t('comun.acciones') }}">
+            <div class="acciones-fila">
+              <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}" aria-label="{{ (t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion')) ~ ' — ' ~ a.u.username }}">{{ t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion') }}</button>
+              <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo-destino="{{ '0' if a.u.active else '1' }}" aria-label="{{ (t('comun.desactivar') if a.u.active else t('comun.activar')) ~ ' — ' ~ a.u.username }}">
+                {{ t('comun.desactivar') if a.u.active else t('comun.activar') }}
+              </button>
+              {% if a.u.developer_mode %}
+              <span class="chip estado-activo">{{ t('plataforma.developer_chip') }}</span>
+              {% endif %}
+              <button type="button" class="small {{ 'danger' if a.u.developer_mode else '' }}" data-accion="developer-toggle" data-id="{{ a.u.id }}" data-habilitado-destino="{{ '0' if a.u.developer_mode else '1' }}" aria-label="{{ (t('plataforma.developer_revocar') if a.u.developer_mode else t('plataforma.developer_habilitar_cuenta')) ~ ' — ' ~ a.u.username }}">
+                {{ t('plataforma.developer_revocar') if a.u.developer_mode else t('plataforma.developer_habilitar_cuenta') }}
+              </button>
+            </div>
           </td>
         </tr>
         {% endfor %}

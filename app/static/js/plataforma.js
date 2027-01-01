@@ -215,19 +215,23 @@ function resaltarCoincidenciasPagina() {
   });
 }
 
-document.addEventListener("click", (ev) => {
-  const enlace =
-    ev.target instanceof Element
-      ? ev.target.closest('.plataforma-saltos a[href^="#"]')
-      : null;
-  if (!enlace) return;
-  const destinoId = (enlace.getAttribute("href") || "").slice(1);
+function abrirDetalleAncla(hash) {
+  const destinoId = String(hash || "").replace(/^#/, "");
   if (!destinoId) return;
   const destino = document.getElementById(destinoId);
   if (destino instanceof HTMLDetailsElement) {
     destino.open = true;
   }
+}
+
+document.addEventListener("click", (ev) => {
+  const enlace =
+    ev.target instanceof Element ? ev.target.closest('a[href^="#"]') : null;
+  if (!enlace) return;
+  abrirDetalleAncla(enlace.getAttribute("href"));
 });
+
+abrirDetalleAncla(window.location.hash);
 
 if (formFiltrosPlataforma) {
   const enviarFiltros = () => {
@@ -304,7 +308,7 @@ document.addEventListener("submit", async (evento) => {
         null,
         (respuesta) =>
           respuesta.organization
-            ? `/plataforma/organizaciones/${encodeURIComponent(String(respuesta.organization.id))}`
+            ? `/plataforma/organizaciones/${encodeURIComponent(String(respuesta.organization.id))}#nuevo-conjunto`
             : "",
       );
       return;

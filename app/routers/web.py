@@ -3268,18 +3268,22 @@ def plataforma_organizacion_page(
     org = resumen["o"]
 
     conjunto_consulta = _id_consulta(conjunto)
-    conjunto_valido_query = None
+    conjunto_verificado = None
+    conjunto_recomendado_obj = None
     if conjunto_consulta is not None:
         con_obj = db.get(Conjunto, conjunto_consulta)
         if con_obj is not None and con_obj.organization_id == org.id:
-            conjunto_valido_query = con_obj.id
-    conjunto_recomendado = conjunto_valido_query
-    if conjunto_recomendado is None:
+            conjunto_verificado = con_obj.id
+            conjunto_recomendado_obj = con_obj
+    if conjunto_recomendado_obj is None:
         con_cookie = leer_id_plataforma(request, PLATAFORMA_CONJUNTO_COOKIE)
         if con_cookie is not None:
             con_cookie_obj = db.get(Conjunto, con_cookie)
             if con_cookie_obj is not None and con_cookie_obj.organization_id == org.id:
-                conjunto_recomendado = con_cookie_obj.id
+                conjunto_recomendado_obj = con_cookie_obj
+    conjunto_recomendado = (
+        conjunto_recomendado_obj.id if conjunto_recomendado_obj is not None else None
+    )
 
     solo_pendientes_activo = plataforma_catalogo.es_verdadero_query(solo_pendientes)
     pagina_num = _pagina(pagina)
@@ -3290,7 +3294,8 @@ def plataforma_organizacion_page(
         solo_pendientes=solo_pendientes_activo,
         pagina=pagina_num,
         por_pagina=plataforma_catalogo.CONJUNTOS_POR_PAGINA,
-        conjunto_recomendado_id=conjunto_recomendado,
+        conjunto_recomendado_obj=conjunto_recomendado_obj,
+        total_sin_filtro=resumen["n_conjuntos"],
         ahora=ahora,
         perfil_traducido_fn=perfil_traducido_seguro,
         texto_busqueda_fn=_texto_busqueda,
@@ -3302,6 +3307,9 @@ def plataforma_organizacion_page(
         conjuntos_pag["hay_siguiente"],
         ruta_detalle,
         {
+            "conjunto": (
+                str(conjunto_verificado) if conjunto_verificado is not None else ""
+            ),
             "q": conjuntos_pag["q"],
             "solo_pendientes": "1" if conjuntos_pag["solo_pendientes"] else "",
         },
@@ -3328,7 +3336,7 @@ def plataforma_organizacion_page(
         },
     )
     # Recordar la organización (y conjunto si pertenece) al visitar el detalle.
-    recordar_plataforma(response, org.id, conjunto_valido_query)
+    recordar_plataforma(response, org.id, conjunto_verificado)
     return response
 
 
