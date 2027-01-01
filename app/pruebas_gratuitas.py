@@ -36,6 +36,7 @@ from app import almacenamiento, mercadopago, pii
 from app.contactos import ContactoInvalido, normalizar_email
 from app.github_issues import directorio_adjuntos
 from app.models import (
+    ROLE_ORG_ADMIN,
     AsistenteAuditoria,
     AsistenteConfigConjunto,
     AsistentePrecioConjunto,
@@ -1431,6 +1432,7 @@ def _purgar_una_prueba(
             for fila in db.query(User.id)
             .filter(
                 User.organization_id == organizacion_id,
+                User.role == ROLE_ORG_ADMIN,
                 User.conjunto_id.is_(None),
             )
             .all()
@@ -1440,6 +1442,15 @@ def _purgar_una_prueba(
                 db.query(MarcaLogo).filter(
                     MarcaLogo.creado_por_id.in_(lote)
                 ).update({MarcaLogo.creado_por_id: None}, synchronize_session=False)
+                db.query(AuditoriaMarcaOrganizacion).filter(
+                    AuditoriaMarcaOrganizacion.actor_id.in_(lote)
+                ).update(
+                    {
+                        AuditoriaMarcaOrganizacion.actor_id: None,
+                        AuditoriaMarcaOrganizacion.actor_username: "",
+                    },
+                    synchronize_session=False,
+                )
                 db.query(DocumentEvidencePhoto).filter(
                     DocumentEvidencePhoto.created_by_id.in_(lote)
                 ).update(
@@ -1519,6 +1530,15 @@ def _purgar_una_prueba(
                     db.query(DeveloperAccessAudit)
                     .filter(DeveloperAccessAudit.target_user_id.in_(lote))
                     .delete(synchronize_session=False)
+                )
+                db.query(DeveloperAccessAudit).filter(
+                    DeveloperAccessAudit.target_user_id.in_(lote)
+                ).update(
+                    {
+                        DeveloperAccessAudit.target_user_id: None,
+                        DeveloperAccessAudit.target_username: "",
+                    },
+                    synchronize_session=False,
                 )
                 db.query(DeveloperAccessAudit).filter(
                     DeveloperAccessAudit.actor_id.in_(lote)

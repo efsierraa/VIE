@@ -6155,13 +6155,19 @@ button.link-como-boton:focus-visible { outline: 2px solid var(--verde); outline-
 .copiar-control {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
 }
-.copiar-boton,
+/* Objetivo táctil mínimo de 44 px para el botón de copia. */
+.copiar-boton {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+/* Objetivo táctil mínimo de 44 px para el cambio rápido de conjunto en /suscripcion. */
 .org-operar-btn {
   min-inline-size: 44px;
   min-block-size: 44px;
 }
+/* Permanece en el árbol de accesibilidad (sin display:none) para anunciar el live region;
+   el margen solo aparece cuando tiene texto para no reservar hueco vacío a la derecha. */
 .copiar-estado {
   font-size: 0.85rem;
   font-weight: 600;
@@ -6170,6 +6176,7 @@ button.link-como-boton:focus-visible { outline: 2px solid var(--verde); outline-
   transition: opacity 0.15s ease;
 }
 .copiar-estado:not(:empty) {
+  margin-inline-start: 0.4rem;
   opacity: 1;
 }
 .copiar-boton[data-failed] + .copiar-estado {

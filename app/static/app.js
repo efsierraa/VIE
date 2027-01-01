@@ -1874,10 +1874,11 @@ if (selectorIdioma) {
 
 // Botón accesible de copia (Invoker Commands `--copy` con respaldo de clic).
 (() => {
-  const temporizadoresCopia = new WeakMap();
+  const estadoCopiaPorBoton = new WeakMap();
   let ultimoMensajeCopia = "";
 
   function copiaRespaldo(texto) {
+    if (typeof document.execCommand !== "function") return false;
     const focoPrevio = document.activeElement;
     const campo = Object.assign(document.createElement("textarea"), {
       value: texto,
@@ -1888,7 +1889,9 @@ if (selectorIdioma) {
     document.body.append(campo);
     campo.select();
     try {
-      return document.execCommand("copy");
+      return Boolean(document.execCommand("copy"));
+    } catch {
+      return false;
     } finally {
       campo.remove();
       if (focoPrevio && typeof focoPrevio.focus === "function") {
@@ -1897,9 +1900,22 @@ if (selectorIdioma) {
     }
   }
 
+  function resolverEstadoCopia(boton) {
+    const hermano = boton.nextElementSibling;
+    if (hermano instanceof Element && hermano.matches(".copiar-estado")) {
+      return hermano;
+    }
+    const contenedor = boton.closest(".copiar-control");
+    return contenedor ? contenedor.querySelector(".copiar-estado") : null;
+  }
+
   function anunciarCopia(boton, ok) {
-    const estado = boton.nextElementSibling;
-    clearTimeout(temporizadoresCopia.get(boton));
+    const estado = resolverEstadoCopia(boton);
+    const previo = estadoCopiaPorBoton.get(boton);
+    if (previo) {
+      clearTimeout(previo.timer);
+      if (previo.raf) cancelAnimationFrame(previo.raf);
+    }
     boton.removeAttribute("data-copied");
     boton.removeAttribute("data-failed");
     let mensaje = window.tSeguro(ok ? "comun.copiado" : "comun.copiar_error");
@@ -1910,55 +1926,53 @@ if (selectorIdioma) {
     if (estado) estado.textContent = "";
     void boton.offsetWidth;
     boton.setAttribute(ok ? "data-copied" : "data-failed", "");
+    let raf = 0;
     if (estado) {
-      requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
         estado.textContent = mensaje;
       });
     }
-    temporizadoresCopia.set(
-      boton,
-      setTimeout(() => {
-        boton.removeAttribute("data-copied");
-        boton.removeAttribute("data-failed");
-        if (estado) estado.textContent = "";
-      }, 2200),
-    );
+    const timer = setTimeout(() => {
+      boton.removeAttribute("data-copied");
+      boton.removeAttribute("data-failed");
+      if (estado) estado.textContent = "";
+      estadoCopiaPorBoton.delete(boton);
+    }, 2200);
+    estadoCopiaPorBoton.set(boton, { timer, raf });
   }
 
   async function ejecutarCopia(boton, destino) {
-    if (!boton || !destino) return;
+    if (!(boton instanceof Element) || !(destino instanceof Element)) return;
     const texto = destino.matches("input, textarea")
       ? String(destino.value || "").trim()
       : String(destino.innerText || destino.textContent || "").trim();
     if (!texto) return;
-    try {
-      if (
-        navigator.clipboard &&
-        typeof navigator.clipboard.writeText === "function"
-      ) {
-        await navigator.clipboard.writeText(texto);
-      } else if (!copiaRespaldo(texto)) {
-        throw new Error("copy_failed");
-      }
-      anunciarCopia(boton, true);
-    } catch {
+    // Detecta Clipboard API antes de cualquier await para que el respaldo
+    // síncrono `execCommand` solo corra dentro del gesto del usuario.
+    if (
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === "function"
+    ) {
       try {
-        if (copiaRespaldo(texto)) {
-          anunciarCopia(boton, true);
-          return;
-        }
+        await navigator.clipboard.writeText(texto);
+        anunciarCopia(boton, true);
       } catch {
-        // Sin respaldo disponible: notificar fallo visible y accesible.
+        anunciarCopia(boton, false);
       }
-      anunciarCopia(boton, false);
+      return;
     }
+    anunciarCopia(boton, copiaRespaldo(texto));
   }
 
   if ("CommandEvent" in window) {
     document.addEventListener(
       "command",
       (evento) => {
-        if (evento.command === "--copy") {
+        if (
+          evento.command === "--copy" &&
+          evento.source instanceof Element &&
+          evento.target instanceof Element
+        ) {
           void ejecutarCopia(evento.source, evento.target);
         }
       },
