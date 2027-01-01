@@ -5203,9 +5203,11 @@ def _respuesta_busqueda_plataforma(
     clave = f"{clave_limite}:{admin_id}"
     verificar_limite(request, clave, 240, 60)
     registrar_intento(request, clave)
-    items = buscar_fn(consulta, limite=plataforma_catalogo.MAX_BUSQUEDA_REMOTA)
+    items, has_more = buscar_fn(
+        consulta, limite=plataforma_catalogo.MAX_BUSQUEDA_REMOTA
+    )
     return JSONResponse(
-        {"ok": True, "items": items},
+        {"ok": True, "items": items, "has_more": bool(has_more)},
         headers={"Cache-Control": "private, no-store"},
     )
 
@@ -5217,13 +5219,13 @@ def buscar_organizaciones_plataforma(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Búsqueda acotada (LIMIT 20) de organizaciones para combobox remoto (#460)."""
+    """Búsqueda acotada (LIMIT 20 + has_more) de organizaciones para combobox remoto (#460/#466)."""
     return _respuesta_busqueda_plataforma(
         request,
         admin.id,
         "plataforma-buscar-orgs",
         q,
-        lambda texto, limite: plataforma_catalogo.buscar_organizaciones_remoto(
+        lambda texto, limite: plataforma_catalogo.buscar_organizaciones_remoto_pagina(
             db, texto, limite=limite
         ),
     )
@@ -5236,13 +5238,13 @@ def buscar_conjuntos_plataforma(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Búsqueda acotada (LIMIT 20) de conjuntos para combobox remoto (#460)."""
+    """Búsqueda acotada (LIMIT 20 + has_more) de conjuntos para combobox remoto (#460/#466)."""
     return _respuesta_busqueda_plataforma(
         request,
         admin.id,
         "plataforma-buscar-conjuntos",
         q,
-        lambda texto, limite: plataforma_catalogo.buscar_conjuntos_remoto(
+        lambda texto, limite: plataforma_catalogo.buscar_conjuntos_remoto_pagina(
             db, texto, limite=limite
         ),
     )

@@ -542,8 +542,8 @@ def test_filtro_trunca_con_total_real(cliente_superadmin, crear_lote_vencidas):
     ).text
     bloque = _bloque_suscripciones(html_lib.unescape(html))
     assert f"{total} suscripciones coinciden." in bloque
-    assert f"Se muestran 100 de {total} suscripciones con este filtro." in bloque
-    assert bloque.count("chip-suscripcion-vencida") == 100
+    assert f"Se muestran 25 de {total} suscripciones con este filtro." in bloque
+    assert bloque.count("chip-suscripcion-vencida") == 25
 
 
 def test_filtro_requiere_superadmin(client):

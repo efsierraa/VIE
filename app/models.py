@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, or_, text
 from sqlalchemy.orm import deferred, relationship
@@ -94,6 +95,18 @@ MINUTOS_GRACIA_EDICION = 60  # el guarda puede editar lo suyo durante 1 hora
 HORAS_VISITA_MANUAL = 1  # el pase del ingreso manual vale 1 hora; más tiempo = registro del residente
 
 
+def normalizar_busqueda_institucional(texto: str | None) -> str:
+    """Normaliza nombres/códigos institucionales (no PII) para búsqueda indexada (#466)."""
+    limpio = " ".join((texto or "").split())
+    if not limpio:
+        return ""
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFKD", limpio)
+        if not unicodedata.combining(c)
+    ).lower()
+
+
 class Organization(Base):
     """Operador de uno o varios conjuntos residenciales (una empresa de seguridad, p. ej.).
 
@@ -104,6 +117,8 @@ class Organization(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(String(120), unique=True, nullable=False)
+    # Nombre normalizado (minúsculas sin tildes, no PII) para búsqueda indexada.
+    name_norm = Column(String(200), nullable=True, index=True)
     # Marca base de la organización: aplica a todos sus Conjuntos (pasados,
     # presentes y futuros) mientras el Conjunto no tenga override propio.
     # NULL es la marca VIE por defecto; los slugs válidos se validan en la API.
@@ -127,12 +142,17 @@ class Conjunto(Base):
     de cada torre dentro del conjunto, no el tenant."""
 
     __tablename__ = "conjuntos"
-    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_conjuntos_org_name"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "name", name="uq_conjuntos_org_name"),
+        Index("ix_conjuntos_org_name_norm_id", "organization_id", "name_norm", "id"),
+    )
 
     id = Column(Integer, primary_key=True)
     organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
     name = Column(String(120), nullable=False)
+    name_norm = Column(String(200), nullable=True, index=True)
     code = Column(String(40), nullable=False)
+    code_norm = Column(String(80), nullable=True, index=True)
     # Código ISO 3166-1 alfa-2 del país donde opera el conjunto. Las reglas
     # dependientes del territorio (celular, documentos, zona horaria) se leen
     # de app/paises.py con este código; los conjuntos existentes quedan en CO.
@@ -205,6 +225,21 @@ class Conjunto(Base):
 # toca la tabla; lo asegura `_ensure_schema`, que retira el índice anterior y
 # crea el funcional en una sola transacción.
 Index("uq_conjuntos_code_lower", func.lower(Conjunto.code), unique=True)
+
+
+def _sincronizar_org_norm(_mapper, _connection, target: Organization) -> None:
+    target.name_norm = normalizar_busqueda_institucional(target.name)
+
+
+def _sincronizar_conjunto_norm(_mapper, _connection, target: Conjunto) -> None:
+    target.name_norm = normalizar_busqueda_institucional(target.name)
+    target.code_norm = normalizar_busqueda_institucional(target.code)
+
+
+event.listen(Organization, "before_insert", _sincronizar_org_norm)
+event.listen(Organization, "before_update", _sincronizar_org_norm)
+event.listen(Conjunto, "before_insert", _sincronizar_conjunto_norm)
+event.listen(Conjunto, "before_update", _sincronizar_conjunto_norm)
 
 
 class MarcaLogo(Base):

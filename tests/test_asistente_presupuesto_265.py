@@ -747,8 +747,9 @@ def test_usuarios_filtros_paginacion_y_patch_politica(client, superadmin):
     sufijo = uuid4().hex[:6]
     usuario_a = f"u265a{sufijo}"
     usuario_b = f"u265b{sufijo}"
-    crear_cuenta_activa(usuario_a, role="guarda", nombres="Alfa", apellidos="Uno")
-    crear_cuenta_activa(usuario_b, role="residente", nombres="Beta", apellidos="Dos")
+    apellido_comun = f"Grupo{sufijo}"
+    crear_cuenta_activa(usuario_a, role="guarda", nombres="Alfa", apellidos=apellido_comun)
+    crear_cuenta_activa(usuario_b, role="residente", nombres="Beta", apellidos=apellido_comun)
     _evento(
         username=usuario_a,
         rol="guarda",
@@ -770,7 +771,7 @@ def test_usuarios_filtros_paginacion_y_patch_politica(client, superadmin):
 
     r = superadmin.get(
         f"/api/plataforma/asistente/usuarios?desde=2026-04-01&hasta=2026-04-30"
-        f"&buscar={sufijo}&pagina=1&por_pagina=1"
+        f"&buscar={apellido_comun}&pagina=1&por_pagina=1"
     )
     assert r.status_code == 200, r.text
     cuerpo = r.json()
@@ -782,7 +783,7 @@ def test_usuarios_filtros_paginacion_y_patch_politica(client, superadmin):
     assert cuerpo["usuarios"][0]["username"] == usuario_a
     r2 = superadmin.get(
         f"/api/plataforma/asistente/usuarios?desde=2026-04-01&hasta=2026-04-30"
-        f"&buscar={sufijo}&pagina=2&por_pagina=1"
+        f"&buscar={apellido_comun}&pagina=2&por_pagina=1"
     )
     assert r2.json()["usuarios"][0]["username"] == usuario_b
     entrada_b = r2.json()["usuarios"][0]

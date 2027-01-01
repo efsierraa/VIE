@@ -18,6 +18,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 import logging
+import math
 import os
 import re
 import secrets
@@ -29,7 +30,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, urlencode
 from uuid import uuid4
 
-from sqlalchemy import func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -48,6 +49,7 @@ from app.models import (
     Suscripcion,
     SuscripcionConfig,
     User,
+    normalizar_busqueda_institucional,
     UsuarioInvalido,
     validar_usuario,
 )
@@ -541,6 +543,170 @@ def estado_efectivo(suscripcion: Suscripcion | None, ahora: datetime | None = No
     )
 
 
+def _estado_efectivo_sql(momento: datetime):
+    """Expresión SQL equivalente a `_estado_efectivo_hechos` (#466)."""
+    prueba_abierta = and_(
+        PruebaSuscripcion.inicio_en.isnot(None),
+        PruebaSuscripcion.fin_en.isnot(None),
+        PruebaSuscripcion.convertida_en.is_(None),
+        PruebaSuscripcion.purgada_en.is_(None),
+    )
+    return case(
+        (
+            and_(
+                Suscripcion.estado == ESTADO_PENDIENTE,
+                prueba_abierta,
+                PruebaSuscripcion.inicio_en <= momento,
+                PruebaSuscripcion.fin_en > momento,
+            ),
+            "prueba",
+        ),
+        (
+            and_(
+                Suscripcion.estado == ESTADO_PENDIENTE,
+                prueba_abierta,
+                PruebaSuscripcion.fin_en <= momento,
+            ),
+            "prueba_vencida",
+        ),
+        (Suscripcion.estado == ESTADO_PENDIENTE, "pendiente"),
+        (
+            and_(
+                Suscripcion.periodo_fin.isnot(None),
+                Suscripcion.periodo_fin > momento,
+                or_(
+                    Suscripcion.estado == ESTADO_CANCELADA,
+                    Suscripcion.cancelar_al_final.is_(True),
+                ),
+            ),
+            "cancelada_al_final",
+        ),
+        (
+            and_(
+                Suscripcion.periodo_fin.isnot(None),
+                Suscripcion.periodo_fin > momento,
+            ),
+            "activa",
+        ),
+        (
+            and_(
+                Suscripcion.estado == ESTADO_ACTIVA,
+                Suscripcion.gracia_hasta.isnot(None),
+                Suscripcion.gracia_hasta > momento,
+            ),
+            "gracia",
+        ),
+        (Suscripcion.estado == ESTADO_CANCELADA, "cancelada"),
+        else_="vencida",
+    )
+
+
+def _condicion_filtro_estado_sql(
+    clave: str, momento: datetime, dias_aviso: int
+):
+    """Predicado SQL equivalente a `coincide_filtro_plataforma` (#466)."""
+    estado_expr = _estado_efectivo_sql(momento)
+    if clave == "activas":
+        return estado_expr.in_(("activa", "cancelada_al_final"))
+    if clave == "prueba_por_vencer":
+        limite_aviso = momento + timedelta(days=int(dias_aviso))
+        return and_(
+            estado_expr == "prueba",
+            PruebaSuscripcion.fin_en.isnot(None),
+            PruebaSuscripcion.fin_en <= limite_aviso,
+        )
+    if clave == "exenta":
+        return Suscripcion.id.is_(None)
+    return estado_expr == clave
+
+
+def _escapar_like_sql(texto: str) -> str:
+    return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _condicion_busqueda_catalogo_sql(q: str | None):
+    q_norm = normalizar_busqueda_institucional(q)
+    if not q_norm:
+        return None
+    tokens = [t for t in q_norm.split(" ") if t][:12]
+    if not tokens:
+        return None
+    return and_(
+        *(
+            or_(
+                Conjunto.name_norm.like(f"%{_escapar_like_sql(t)}%", escape="\\"),
+                Conjunto.code_norm.like(f"%{_escapar_like_sql(t)}%", escape="\\"),
+                Organization.name_norm.like(f"%{_escapar_like_sql(t)}%", escape="\\"),
+            )
+            for t in tokens
+        )
+    )
+
+
+def listar_suscripciones_plataforma_paginadas(
+    db: Session,
+    *,
+    filtro: str | None = None,
+    q: str | None = None,
+    pagina: int = 1,
+    por_pagina: int = 25,
+    ahora: datetime | None = None,
+    dias_aviso: int | None = None,
+) -> tuple[list[Suscripcion], int, int]:
+    """Consulta paginada en SQL puro de suscripciones para /plataforma (#466)."""
+    momento = _momento_utc(ahora)
+    pagina_segura = max(1, int(pagina or 1))
+    tamano = max(1, min(100, int(por_pagina or 25)))
+    clave = normalizar_filtro_suscripcion(filtro)
+    if dias_aviso is None:
+        dias_aviso = int(config_lectura(db).prueba_dias_aviso)
+    else:
+        dias_aviso = int(dias_aviso)
+
+    consulta = (
+        db.query(Suscripcion.id)
+        .outerjoin(
+            PruebaSuscripcion,
+            PruebaSuscripcion.suscripcion_id == Suscripcion.id,
+        )
+    )
+    cond_q = _condicion_busqueda_catalogo_sql(q)
+    if cond_q is not None:
+        consulta = (
+            consulta.join(Conjunto, Conjunto.id == Suscripcion.conjunto_id)
+            .join(Organization, Organization.id == Conjunto.organization_id)
+            .filter(cond_q)
+        )
+    if clave is not None:
+        consulta = consulta.filter(
+            _condicion_filtro_estado_sql(clave, momento, dias_aviso)
+        )
+    total = int(consulta.with_entities(func.count(Suscripcion.id)).scalar() or 0)
+    total_paginas = max(1, math.ceil(total / tamano)) if total else 1
+    ids_pagina = [
+        int(fila[0])
+        for fila in consulta.order_by(Suscripcion.id.desc())
+        .offset((pagina_segura - 1) * tamano)
+        .limit(tamano)
+        .all()
+    ]
+    if not ids_pagina:
+        return [], total, total_paginas
+    filas = (
+        db.query(Suscripcion)
+        .options(
+            joinedload(Suscripcion.conjunto).joinedload(Conjunto.organization),
+            joinedload(Suscripcion.admin),
+            joinedload(Suscripcion.prueba),
+        )
+        .filter(Suscripcion.id.in_(ids_pagina))
+        .all()
+    )
+    por_id = {fila.id: fila for fila in filas}
+    ordenadas = [por_id[fid] for fid in ids_pagina if fid in por_id]
+    return ordenadas, total, total_paginas
+
+
 def filtrar_suscripciones_plataforma(
     db: Session,
     filtro: str | None,
@@ -549,14 +715,7 @@ def filtrar_suscripciones_plataforma(
     limite: int = 100,
     dias_aviso: int | None = None,
 ) -> tuple[list[int], int, bool]:
-    """IDs coincidentes (hasta ``limite``), total y si hay más, para /plataforma.
-
-    Aplica el filtro antes de recortar y usa las mismas reglas y el mismo corte
-    UTC que ``resumen_usuarios``, para que la tabla no contradiga al bloque.
-    Recorre las suscripciones para reutilizar ese clasificador; el catálogo
-    previsto es de ~200 conjuntos, así que el coste crece con el total. Si el
-    catálogo crece, habrá que filtrar/paginar en SQL o derivar el estado.
-    """
+    """IDs coincidentes (hasta ``limite``), total y si hay más, en SQL puro (#466)."""
     clave = normalizar_filtro_suscripcion(filtro)
     if clave is None:
         return [], 0, False
@@ -566,56 +725,23 @@ def filtrar_suscripciones_plataforma(
         dias_aviso = int(config_lectura(db).prueba_dias_aviso)
     else:
         dias_aviso = int(dias_aviso)
-    filas = (
-        db.query(
-            Suscripcion.id,
-            Suscripcion.estado,
-            Suscripcion.periodo_fin,
-            Suscripcion.cancelar_al_final,
-            Suscripcion.gracia_hasta,
-            PruebaSuscripcion.inicio_en,
-            PruebaSuscripcion.fin_en,
-            PruebaSuscripcion.convertida_en,
-            PruebaSuscripcion.purgada_en,
-        )
+    consulta = (
+        db.query(Suscripcion.id)
         .outerjoin(
             PruebaSuscripcion,
             PruebaSuscripcion.suscripcion_id == Suscripcion.id,
         )
-        .order_by(Suscripcion.id.desc())
-        .yield_per(500)
+        .filter(_condicion_filtro_estado_sql(clave, momento, dias_aviso))
     )
-    ids: list[int] = []
-    total = 0
-    for (
-        suscripcion_id,
-        estado_raw,
-        periodo_fin,
-        cancelar_al_final,
-        gracia_hasta,
-        inicio_en,
-        fin_en,
-        convertida_en,
-        purgada_en,
-    ) in filas:
-        estado = _estado_efectivo_hechos(
-            estado=estado_raw,
-            periodo_fin=periodo_fin,
-            cancelar_al_final=bool(cancelar_al_final),
-            gracia_hasta=gracia_hasta,
-            inicio_en=inicio_en,
-            fin_en=fin_en,
-            convertida_en=convertida_en,
-            purgada_en=purgada_en,
-            ahora=momento,
-        )
-        if not coincide_filtro_plataforma(
-            clave, estado, fin_en, ahora=momento, dias_aviso=dias_aviso
-        ):
-            continue
-        total += 1
-        if len(ids) < limite:
-            ids.append(suscripcion_id)
+    total = int(consulta.with_entities(func.count(Suscripcion.id)).scalar() or 0)
+    ids = (
+        [
+            int(fila[0])
+            for fila in consulta.order_by(Suscripcion.id.desc()).limit(limite).all()
+        ]
+        if limite > 0
+        else []
+    )
     return ids, total, total > limite
 
 
@@ -630,92 +756,54 @@ def en_prueba(suscripcion, ahora: datetime | None = None) -> bool:
 
 
 def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
-    """Foto agregada de suscripciones, pruebas y usuarios (UTC).
-
-    No devuelve nombres, correos ni identificadores. Las definiciones replican
-    `estado_efectivo` con un único corte UTC:
-    - Suscripciones: ``suscripciones_activas`` (`activa` o
-      `cancelada_al_final`), ``en_gracia``, ``suscripciones_vencidas``,
-      ``suscripciones_canceladas``, ``suscripciones_pendientes`` y
-      ``exentas`` (conjuntos sin Suscripcion).
-    - Pruebas: ``pruebas_activas`` (ventana vigente, no convertida ni
-      purgada), ``pruebas_por_vencer`` (dentro de `prueba_dias_aviso` días) y
-      ``pruebas_vencidas``.
-    - Usuarios: ``usuarios_registrados`` (todos con `conjunto_id` no nulo),
-      ``usuarios_habilitados`` (`active=True`) y ``usuarios_inactivos``;
-      excluyen al superadmin y no miden sesiones.
-    """
+    """Foto agregada de suscripciones, pruebas y usuarios en SQL puro (UTC, #466)."""
     momento = _momento_utc(ahora)
     cfg = config_lectura(db)
     dias_aviso = int(cfg.prueba_dias_aviso)
-    filas = (
+    estado_expr = _estado_efectivo_sql(momento)
+    limite_aviso = momento + timedelta(days=dias_aviso)
+
+    fila = (
         db.query(
-            Suscripcion.estado,
-            Suscripcion.periodo_fin,
-            Suscripcion.cancelar_al_final,
-            Suscripcion.gracia_hasta,
-            PruebaSuscripcion.inicio_en,
-            PruebaSuscripcion.fin_en,
-            PruebaSuscripcion.convertida_en,
-            PruebaSuscripcion.purgada_en,
+            func.coalesce(
+                func.sum(case((estado_expr.in_(("activa", "cancelada_al_final")), 1), else_=0)),
+                0,
+            ),
+            func.coalesce(func.sum(case((estado_expr == "gracia", 1), else_=0)), 0),
+            func.coalesce(func.sum(case((estado_expr == "vencida", 1), else_=0)), 0),
+            func.coalesce(func.sum(case((estado_expr == "cancelada", 1), else_=0)), 0),
+            func.coalesce(func.sum(case((estado_expr == "pendiente", 1), else_=0)), 0),
+            func.coalesce(func.sum(case((estado_expr == "prueba", 1), else_=0)), 0),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                estado_expr == "prueba",
+                                PruebaSuscripcion.fin_en.isnot(None),
+                                PruebaSuscripcion.fin_en <= limite_aviso,
+                            ),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(case((estado_expr == "prueba_vencida", 1), else_=0)), 0
+            ),
         )
+        .select_from(Suscripcion)
         .outerjoin(
             PruebaSuscripcion,
             PruebaSuscripcion.suscripcion_id == Suscripcion.id,
         )
-        .all()
+        .one()
     )
-    activas = 0
-    en_gracia = 0
-    vencidas = 0
-    canceladas = 0
-    pendientes = 0
-    pruebas = 0
-    por_vencer = 0
-    pruebas_vencidas = 0
-    for (
-        estado_raw,
-        periodo_fin,
-        cancelar_al_final,
-        gracia_hasta,
-        inicio_en,
-        fin_en,
-        convertida_en,
-        purgada_en,
-    ) in filas:
-        estado = _estado_efectivo_hechos(
-            estado=estado_raw,
-            periodo_fin=periodo_fin,
-            cancelar_al_final=bool(cancelar_al_final),
-            gracia_hasta=gracia_hasta,
-            inicio_en=inicio_en,
-            fin_en=fin_en,
-            convertida_en=convertida_en,
-            purgada_en=purgada_en,
-            ahora=momento,
-        )
-        if estado == "prueba":
-            pruebas += 1
-            if coincide_filtro_plataforma(
-                "prueba_por_vencer",
-                estado,
-                fin_en,
-                ahora=momento,
-                dias_aviso=dias_aviso,
-            ):
-                por_vencer += 1
-        elif estado == "prueba_vencida":
-            pruebas_vencidas += 1
-        elif estado == "pendiente":
-            pendientes += 1
-        elif estado in ("activa", "cancelada_al_final"):
-            activas += 1
-        elif estado == "gracia":
-            en_gracia += 1
-        elif estado == "vencida":
-            vencidas += 1
-        elif estado == "cancelada":
-            canceladas += 1
+    activas, en_gracia, vencidas, canceladas, pendientes, pruebas, por_vencer, pruebas_vencidas = (
+        int(v or 0) for v in fila
+    )
     exentas = int(
         db.query(func.count(Conjunto.id))
         .outerjoin(Suscripcion, Suscripcion.conjunto_id == Conjunto.id)
@@ -723,18 +811,16 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
         .scalar()
         or 0
     )
-    registrados = int(
-        db.query(func.count(User.id))
+    registrados, habilitados = (
+        db.query(
+            func.count(User.id),
+            func.coalesce(func.sum(case((User.active.is_(True), 1), else_=0)), 0),
+        )
         .filter(User.conjunto_id.isnot(None))
-        .scalar()
-        or 0
+        .one()
     )
-    habilitados = int(
-        db.query(func.count(User.id))
-        .filter(User.active.is_(True), User.conjunto_id.isnot(None))
-        .scalar()
-        or 0
-    )
+    registrados = int(registrados or 0)
+    habilitados = int(habilitados or 0)
     inactivos = max(0, registrados - habilitados)
     return {
         "corte_utc": momento.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -888,33 +974,120 @@ def resumen_suscripcion(
     }
 
 
+CONJUNTOS_ORG_POR_PAGINA = 25
+
+
 def resumen_organizacion(
     db: Session,
     conjunto: Conjunto | None,
     *,
     config: SuscripcionConfig | None = None,
+    q: str | None = None,
+    estado: str | None = None,
+    pagina: int = 1,
+    por_pagina: int | None = None,
+    ahora: datetime | None = None,
 ) -> dict:
-    """Datos del plan Organización: conjuntos actuales de la organización y tope."""
-    maximo = int((config or config_lectura(db)).max_conjuntos_organizacion)
+    """Datos del plan Organización: conjuntos de la organización (paginable en SQL).
+
+    Aislamiento estricto: `organization_id` se deriva únicamente de
+    `conjunto.organization_id`. Cuando `por_pagina` es None y no hay filtros
+    activos, devuelve todos (retrocompatible); en `/suscripcion` se usa
+    `por_pagina=CONJUNTOS_ORG_POR_PAGINA` (25) para escalar a 500+ conjuntos.
+    """
+    cfg = config or config_lectura(db)
+    maximo = int(cfg.max_conjuntos_organizacion)
     correo_ventas = email_ventas()
     if conjunto is None or not conjunto.organization_id:
         return {
             "organizacion": None,
             "conjuntos": 0,
+            "total_filtrados": 0,
+            "pagina": 1,
+            "total_paginas": 1,
+            "hay_anterior": False,
+            "hay_siguiente": False,
+            "q": "",
+            "estado": "",
             "max_conjuntos": maximo,
             "puede_agregar": False,
             "disponibles": 0,
             "email_ventas": correo_ventas,
             "lista": [],
         }
-    filas = (
+
+    momento = _momento_utc(ahora)
+    q_limpio = " ".join((q or "").split())[:120]
+    q_norm = normalizar_busqueda_institucional(q_limpio)
+    estado_limpio = (estado or "").strip().lower()
+    if estado_limpio not in ESTADOS_VISIBLES:
+        estado_limpio = ""
+    pagina_segura = max(1, int(pagina or 1))
+    total = int(
+        db.query(func.count(Conjunto.id))
+        .filter(Conjunto.organization_id == conjunto.organization_id)
+        .scalar()
+        or 0
+    )
+
+    consulta = (
         db.query(Conjunto)
         .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
         .filter(Conjunto.organization_id == conjunto.organization_id)
-        .order_by(Conjunto.id)
-        .all()
     )
-    total = len(filas)
+    if q_norm:
+        tokens = [t for t in q_norm.split(" ") if t][:12]
+        consulta = consulta.filter(
+            and_(
+                *(
+                    or_(
+                        Conjunto.name_norm.like(
+                            f"%{_escapar_like_sql(t)}%", escape="\\"
+                        ),
+                        Conjunto.code_norm.like(
+                            f"%{_escapar_like_sql(t)}%", escape="\\"
+                        ),
+                    )
+                    for t in tokens
+                )
+            )
+        )
+    if estado_limpio:
+        consulta = consulta.outerjoin(
+            Suscripcion, Suscripcion.conjunto_id == Conjunto.id
+        ).outerjoin(
+            PruebaSuscripcion, PruebaSuscripcion.suscripcion_id == Suscripcion.id
+        )
+        if estado_limpio == "exenta":
+            consulta = consulta.filter(Suscripcion.id.is_(None))
+        else:
+            consulta = consulta.filter(
+                Suscripcion.id.isnot(None),
+                _estado_efectivo_sql(momento) == estado_limpio,
+            )
+
+    hay_filtro = bool(q_norm or estado_limpio)
+    total_filtrados = (
+        int(consulta.with_entities(func.count(Conjunto.id)).scalar() or 0)
+        if hay_filtro
+        else total
+    )
+    consulta = consulta.order_by(Conjunto.name_norm, Conjunto.id)
+    if por_pagina is not None:
+        tamano = max(1, min(100, int(por_pagina)))
+        total_paginas = max(1, math.ceil(total_filtrados / tamano)) if total_filtrados else 1
+        filas = (
+            consulta.offset((pagina_segura - 1) * tamano).limit(tamano + 1).all()
+        )
+        hay_anterior = pagina_segura > 1
+        hay_siguiente = len(filas) > tamano
+        filas = filas[:tamano]
+    else:
+        total_paginas = 1
+        hay_anterior = False
+        hay_siguiente = False
+        filas = consulta.all()
+
     lista = []
     for fila in filas:
         suscripcion = getattr(fila, "suscripcion", None)
@@ -923,13 +1096,21 @@ def resumen_organizacion(
                 "nombre": fila.name,
                 "codigo": fila.code,
                 "actual": fila.id == conjunto.id,
-                "estado": estado_efectivo(suscripcion),
+                "estado": estado_efectivo(suscripcion, momento),
                 "token": suscripcion.checkout_token if suscripcion is not None else "",
             }
         )
     return {
         "organizacion": conjunto.organization,
         "conjuntos": total,
+        "total_filtrados": total_filtrados,
+        "pagina": pagina_segura,
+        "total_paginas": total_paginas,
+        "hay_anterior": hay_anterior,
+        "hay_siguiente": hay_siguiente,
+        "q": q_limpio,
+        "estado": estado_limpio,
+        "hay_filtro": hay_filtro,
         "max_conjuntos": maximo,
         "puede_agregar": total < maximo,
         "disponibles": max(0, maximo - total),
