@@ -151,6 +151,19 @@ def test_validacion_storage_y_cdn_csp(monkeypatch):
             {"VIE_STORAGE_CDN_URL": "https://cdn.vie.co; script-src 'unsafe-inline'"}
         )
 
+    with pytest.raises(RuntimeError, match="VIE_S3_ENDPOINT"):
+        almacenamiento.validar_configuracion_storage(
+            {
+                "VIE_STORAGE_BACKEND": "s3",
+                "VIE_S3_ENDPOINT": "https://user:pass@r2.ejemplo.test",
+                "VIE_S3_BUCKET": "vie",
+                "VIE_S3_ACCESS_KEY_ID": "a",
+                "VIE_S3_SECRET_ACCESS_KEY": "b",
+            }
+        )
+
+    assert migrar_blobs_storage.main(["--limpiar-bd"]) == 2
+
     with pytest.raises(almacenamiento.AlmacenamientoError):
         almacenamiento.validar_storage_key("../pkg/1/evil.enc")
 
