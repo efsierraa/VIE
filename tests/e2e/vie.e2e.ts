@@ -422,4 +422,10 @@ test("un org_admin entra con código de organización y cambia de conjunto desde
   await expect(
     screen.getByRole("button", /Cambiar conjunto activo/i),
   ).toContainText("Conjunto E2E Dos");
+
+  // Confirmar persistencia real de la cookie firmada `cid` tras recargar /admin.
+  await browser.goto("/admin");
+  await expect(
+    screen.getByRole("button", /Cambiar conjunto activo/i),
+  ).toContainText("Conjunto E2E Dos");
 });

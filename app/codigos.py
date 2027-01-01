@@ -18,7 +18,7 @@ import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
 from app import i18n
-from app.models import ROLE_SUPERADMIN, Conjunto, User
+from app.models import ROLE_ORG_ADMIN, ROLE_SUPERADMIN, Conjunto, User
 from app.paises import perfil_seguro, zona_horaria_de, zona_horaria_efectiva
 
 FORMATOS_CODIGO = ("qr", "barras")
@@ -56,8 +56,8 @@ def formato_efectivo(usuario: User | Conjunto) -> str:
     """
     if isinstance(usuario, Conjunto):
         conjunto = usuario
-    elif getattr(usuario, "_conjunto_activo", None) is not None:
-        conjunto = getattr(usuario, "_conjunto_activo")
+    elif getattr(usuario, "role", None) == ROLE_ORG_ADMIN:
+        conjunto = getattr(usuario, "_conjunto_activo", None)
     elif hasattr(usuario, "conjunto"):
         conjunto = usuario.conjunto
         if conjunto is None and getattr(usuario, "role", None) != ROLE_SUPERADMIN:

@@ -786,7 +786,7 @@ document.addEventListener("click", async (evento) => {
         `/api/plataforma/organizaciones/${orgId}/org-admins/${userId}/toggle`,
         "POST",
         undefined,
-        "#org-admins-organizacion",
+        "tr" + selectorAtributo("data-org-admin-id", userId),
       );
       return;
     }

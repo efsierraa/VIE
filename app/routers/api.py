@@ -5426,7 +5426,17 @@ def crear_organizacion(
     db.add(org)
     try:
         db.flush()
-        org.code = generar_codigo_organizacion(org.name, org.id)
+        codigo_org = generar_codigo_organizacion(org.name, org.id)
+        if conjunto_por_codigo(db, codigo_org) is not None:
+            codigo_org = f"org-{org.id}"
+            suf = 1
+            while (
+                conjunto_por_codigo(db, codigo_org) is not None
+                or organizacion_por_codigo(db, codigo_org) is not None
+            ):
+                codigo_org = f"org-{org.id}-{suf}"
+                suf += 1
+        org.code = codigo_org
         db.commit()
     except IntegrityError:
         db.rollback()

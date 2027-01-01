@@ -6206,19 +6206,17 @@ def _hoja_paquetes(
 
 # --- Administración multi-conjunto (org_admin, #467) --------------------------
 
-_RUTAS_SEGURO_CAMBIO_CONJUNTO = frozenset(
-    {
-        "/admin",
-        "/admin/disputas",
-        "/admin/cuentas",
-        "/admin/historial",
-        "/admin/asistente",
-        "/admin/paquetes/csv",
-        "/admin/soporte",
-        "/suscripcion",
-        "/cuenta",
-    }
-)
+_RUTAS_SEGURO_CAMBIO_CONJUNTO: dict[str, str] = {
+    "/admin": "/admin",
+    "/admin/disputas": "/admin/disputas",
+    "/admin/cuentas": "/admin/cuentas",
+    "/admin/historial": "/admin/historial",
+    "/admin/asistente": "/admin/asistente",
+    "/admin/paquetes/csv": "/admin/paquetes/csv",
+    "/admin/soporte": "/admin/soporte",
+    "/suscripcion": "/suscripcion",
+    "/cuenta": "/cuenta",
+}
 
 
 @router.get("/org/sin-conjuntos", response_class=HTMLResponse)
@@ -6283,7 +6281,7 @@ def org_cambiar_conjunto(
         raise HTTPException(404, "Conjunto no encontrado")
 
     ruta_limpia = (siguiente or "").strip().split("?", 1)[0].rstrip("/") or "/admin"
-    destino = ruta_limpia if ruta_limpia in _RUTAS_SEGURO_CAMBIO_CONJUNTO else "/admin"
+    destino = _RUTAS_SEGURO_CAMBIO_CONJUNTO.get(ruta_limpia, "/admin")
     pide_json = "application/json" in (request.headers.get("accept") or "").lower()
     if pide_json:
         response: Response = JSONResponse(

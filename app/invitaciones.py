@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import secrets
 from datetime import timedelta
+from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
@@ -161,13 +162,12 @@ async def enviar_invitacion(
         if org is None:
             conjunto = None
         else:
-            from types import SimpleNamespace
-
             conjunto = SimpleNamespace(
                 name=org.name,
                 code=org.code or f"org-{org.id}",
                 pais=None,
                 active=True,
+                organization=org,
             )
     else:
         conjunto = user.conjunto or db.get(Conjunto, user.conjunto_id)

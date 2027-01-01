@@ -252,6 +252,10 @@
     e.preventDefault();
     cerrarDialogo();
   });
+  dialogo.addEventListener("close", () => {
+    entrada.setAttribute("aria-expanded", "false");
+    entrada.setAttribute("aria-activedescendant", "");
+  });
 
   entrada.addEventListener("input", () => {
     if (temporizador) clearTimeout(temporizador);
