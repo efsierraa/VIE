@@ -744,6 +744,7 @@ flowchart TD
 | **Torre / Bloque / Edificio** | El nombre visible del campo `tower` dentro del conjunto. Cada conjunto decide si usa torre y cómo se llama; se guarda en `conjuntos.usa_torre`, `etiqueta_torre` y `etiqueta_apartamento`. No es el sitio ni una frontera de datos. |
 | **Portería** | La operación de acceso de un conjunto: el guarda valida ingresos, entrega paquetes y atiende residentes. Cada conjunto tiene la suya y sus propias cuentas. |
 | **Empresa de seguridad** | Un tipo de organización: la que aporta el personal de vigilancia. No es una entidad ni un rol del modelo; las cuentas de guarda pertenecen al conjunto, no a la empresa. |
+| **Administrador de organización (`org_admin`)** | Cuenta de alcance de organización creada desde `/plataforma/organizaciones/{id}` por invitación. Entra con el código de su organización (`org-<slug>-<id>`), usa un solo 2FA obligatorio y cambia entre los conjuntos activos de su organización desde el selector de la cabecera, sin acceso a `/plataforma` ni a otras organizaciones. Ver [`docs/org-admin.md`](docs/org-admin.md). |
 | **Instalación** | El despliegue de VIE que corre en un servidor y sirve a una o varias organizaciones. Los interruptores maestros «para toda la plataforma» aplican a la instalación completa. |
 | **Plataforma** | La superadministración de la instalación: crea organizaciones, conjuntos y administradores, y no ve los datos operativos. Se entra con el código reservado `plataforma`. |
 

@@ -30,7 +30,8 @@
 {% endif %}
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined and user else (conjunto if conjunto is defined and conjunto.usa_torre is defined else none)) %}
-<body data-tema="{{ marca_vie.tema|e }}" data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}" data-rutas-developer="/developer /developer/">
+{% set conj_actual = conjunto_activo(user) if user is defined and user else none %}
+<body data-tema="{{ marca_vie.tema|e }}" data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}" data-rutas-developer="/developer /developer/"{% if user is defined and user and user.role == 'org_admin' %} data-conjunto-activo="{{ conjunto_activo_id(user) or '' }}"{% endif %}>
 {# El menú flotante acompaña a la cuenta con sesión y acceso vigente; sin
    acceso, las secciones y /api/asistente/* responden 402, así que no se
    publican enlaces muertos. /soporte (el FAB tapaba el formulario, #148) y los
@@ -49,11 +50,16 @@
     {% if user %}
     {% if user.role == "superadmin" %}
     <span class="chip role-superadmin" title="{{ t('base.superadministracion') }}">{{ t('nav.plataforma') }}</span>
-    {% elif user.conjunto %}
-    <span class="chip conjunto" title="{{ t('base.conjunto') }}">{{ user.conjunto.organization.name if user.conjunto.organization else "—" }} · {{ user.conjunto.name }}</span>
+    {% elif user.role == "org_admin" %}
+    <button type="button" id="org-switcher-abrir" class="chip conjunto org-switcher-btn" aria-haspopup="dialog" aria-controls="dialogo-cambiar-conjunto" aria-label="{{ t('org.switcher_abrir_aria') }}" title="{{ user.organization.name if user.organization else '—' }} · {{ conj_actual.name if conj_actual else t('org.switcher_sin_activos') }}">
+      <span class="org-switcher-texto">{{ conj_actual.name if conj_actual else (user.organization.name if user.organization else t('org.switcher_sin_activos')) }}</span>
+      <span class="org-switcher-flecha" aria-hidden="true">▾</span>
+    </button>
+    {% elif conj_actual %}
+    <span class="chip conjunto" title="{{ t('base.conjunto') }}">{{ conj_actual.organization.name if conj_actual.organization else "—" }} · {{ conj_actual.name }}</span>
     {% endif %}
     <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="{{ t('base.ir_inicio') }}">{{ user.nombre_completo }} · {{ rol_label(user.role) }}</a>
-    {% if user.role == 'admin' %}<a class="link" href="/suscripcion">{{ t('base.suscripcion') }}</a>{% endif %}
+    {% if es_admin_conjunto(user) and conj_actual %}<a class="link" href="/suscripcion">{{ t('base.suscripcion') }}</a>{% endif %}
     {% if user.developer_mode %}<a class="link" href="/developer">{{ t('base.developer') }}</a>{% endif %}
     <a class="link" href="/cuenta">{{ t('base.mi_perfil') }}</a>
     <a class="link" href="/logout">{{ t('base.salir') }}</a>
@@ -82,7 +88,16 @@
   </nav>
 </header>
 <main id="contenido-principal" tabindex="-1" class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
-{% if prueba_aviso is defined and prueba_aviso and prueba_aviso.dias_restantes is not none and prueba_aviso.fecha_fin and user is defined and user and user.role == 'admin' and not ruta_actual.startswith(('/suscripcion', '/suscribirse', '/plataforma')) %}
+{% if user is defined and user and user.role == 'org_admin' %}
+{% if request is defined and request.state is defined and request.state.conjunto_reasignado is defined and request.state.conjunto_reasignado and conj_actual %}
+<p class="alert alerta" role="status">{{ t('org.conjunto_reasignado', conjunto=conj_actual.name) }}</p>
+{% endif %}
+<div id="org-conflicto-pestana" class="alert error org-conflicto-barra" role="alert" hidden>
+  <span>{{ t('org.conflicto_pestana') }}</span>
+  <button type="button" id="org-conflicto-recargar" class="small">{{ t('org.conflicto_recargar') }}</button>
+</div>
+{% endif %}
+{% if prueba_aviso is defined and prueba_aviso and prueba_aviso.dias_restantes is not none and prueba_aviso.fecha_fin and user is defined and user and es_admin_conjunto(user) and not ruta_actual.startswith(('/suscripcion', '/suscribirse', '/plataforma')) %}
 <p class="alert {{ 'error' if (prueba_aviso.vencida|default(false) or prueba_aviso.por_vencer|default(false)) else 'alerta' }} banda-prueba" role="status">
   {% if prueba_aviso.vencida|default(false) %}
   {{ t('suscripcion.prueba_vencida_titulo') }}
@@ -186,8 +201,26 @@
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
 <script src="{{ estatico('/static/js/foto_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
 <script src="{{ estatico('/static/js/configuracion_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+{% if user is defined and user and user.role == 'org_admin' %}
+<dialog id="dialogo-cambiar-conjunto" class="dialogo-org-switcher" closedby="closerequest" aria-labelledby="org-switcher-titulo">
+  <div class="dialogo-org-switcher-cabecera">
+    <h2 id="org-switcher-titulo">{{ t('org.switcher_titulo') }}</h2>
+    <button type="button" id="org-switcher-cerrar" class="cerrar-tarjeta" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  </div>
+  <div class="dialogo-org-switcher-cuerpo">
+    <label for="org-switcher-entrada" class="org-switcher-etiqueta">{{ t('org.switcher_buscar_label') }}</label>
+    <input type="search" id="org-switcher-entrada" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="org-switcher-lista" aria-activedescendant="" autocomplete="off" spellcheck="false" placeholder="{{ t('org.switcher_buscar_placeholder')|e }}">
+    <p id="org-switcher-estado" class="hint org-switcher-estado" role="status" aria-live="polite"></p>
+    <ul id="org-switcher-lista" role="listbox" class="org-switcher-lista" aria-label="{{ t('org.switcher_titulo') }}"></ul>
+    <p id="org-switcher-mas" class="hint" hidden></p>
+  </div>
+</dialog>
+{% endif %}
 {% if carga_handoff %}
 <script src="{{ estatico('/static/js/asistente_handoff.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
+{% endif %}
+{% if user is defined and user and user.role == 'org_admin' %}
+<script src="{{ estatico('/static/js/org_switcher.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 {% endif %}
 {% block scripts %}{% endblock %}
 </body>

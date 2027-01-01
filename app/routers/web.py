@@ -30,9 +30,11 @@ from app import (
     estadisticas_web,
     i18n,
     integraciones,
+    limitador,
     marca,
     mercadopago,
     modo_developer,
+    monitoreo_escala,
     pii,
     plataforma_catalogo,
     prueba_correo,
@@ -47,6 +49,7 @@ from app.auth import (
     SESSION_COOKIE,
     LoginRequired,
     PageForbidden,
+    actualizar_conjunto_sesion,
     clear_confirmacion_compra,
     clear_pre2fa,
     codigo_conjunto_log,
@@ -64,6 +67,7 @@ from app.auth import (
     leer_id_plataforma,
     read_confirmacion_compra,
     read_pre2fa,
+    read_pre2fa_cid,
     recordar_conjunto,
     recordar_plataforma,
     require_page,
@@ -103,8 +107,10 @@ from app.models import (
     MINUTOS_GRACIA_EDICION,
     PACKAGE_STATUS,
     ROLE_ADMIN,
+    ROLE_ORG_ADMIN,
     ROLE_SUPERADMIN,
     ROLES,
+    ROLES_2FA_OBLIGATORIO,
     USUARIO_RE,
     VISITOR_ROLES,
     Conjunto,
@@ -124,6 +130,7 @@ from app.models import (
     estado_efectivo_visita,
     etiqueta_rol_visitante,
     filtro_estado_visita,
+    generar_codigo_organizacion,
 )
 from app.routers.api import (
     asegurar_codigos_paquetes,
@@ -154,9 +161,13 @@ from app.suscripciones_csv import (
 )
 from app.tenancy import (
     CODIGO_RE,
+    conjunto_activo,
+    conjunto_activo_id,
     conjunto_por_codigo,
+    es_admin_conjunto,
     exigir_conjunto,
     normalizar_codigo,
+    organizacion_por_codigo,
 )
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
@@ -171,15 +182,8 @@ def _aplicar_zona_efectiva(perfil: PerfilPais, conjunto) -> PerfilPais:
 
 
 def _perfil_de_usuario(user) -> PerfilPais:
-    """Perfil del conjunto del usuario para plantillas y filtros de fecha.
-
-    Sin usuario, sin conjunto o con un país histórico deshabilitado degrada
-    explícitamente a Colombia (`perfil_seguro`). La zona horaria es la efectiva
-    del conjunto (#258): override IANA válido si existe, o la del país.
-    Siempre devuelve un `PerfilPais` completo, por lo que las plantillas pueden
-    leer sus atributos sin guardas adicionales.
-    """
-    conjunto = getattr(user, "conjunto", None) if user is not None else None
+    """Perfil del conjunto del usuario para plantillas y filtros de fecha."""
+    conjunto = conjunto_activo(user) if user is not None else None
     perfil = perfil_traducido_seguro(getattr(conjunto, "pais", None))
     return _aplicar_zona_efectiva(perfil, conjunto)
 
@@ -209,12 +213,16 @@ def _slug_wiki_paquetes(idioma: str) -> str:
 
 HOME = {
     "admin": "/admin",
+    ROLE_ORG_ADMIN: "/admin",
     "guarda": "/guarda/paquetes",
     "residente": "/residente",
     "piscina": "/piscina",
     ROLE_SUPERADMIN: "/plataforma",
 }
 templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de su rol
+templates.env.globals["conjunto_activo"] = conjunto_activo
+templates.env.globals["conjunto_activo_id"] = conjunto_activo_id
+templates.env.globals["es_admin_conjunto"] = es_admin_conjunto
 templates.env.globals["formatear_entero"] = i18n.formatear_entero
 templates.env.globals["formatear_cop"] = suscripciones.formatear_cop
 templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
@@ -320,6 +328,16 @@ NAVEGACION = {
         ("suscripcion", "/suscripcion", "nav.suscripcion"),
         ("soporte-admin", "/admin/soporte", "nav.soporte_admin"),
     ],
+    ROLE_ORG_ADMIN: [
+        ("inicio", "/admin", "nav.inicio"),
+        ("disputas", "/admin/disputas", "nav.disputas"),
+        ("asistente", "/admin/asistente", "nav.asistente"),
+        ("cuentas", "/admin/cuentas", "nav.cuentas"),
+        ("paquetes-csv", "/admin/paquetes/csv", "nav.paquetes_csv"),
+        ("historial", "/admin/historial", "nav.historial"),
+        ("suscripcion", "/suscripcion", "nav.suscripcion"),
+        ("soporte-admin", "/admin/soporte", "nav.soporte_admin"),
+    ],
     ROLE_SUPERADMIN: [
         ("plataforma", "/plataforma", "nav.plataforma"),
         ("estadisticas-web", "/plataforma#estadisticas-web", "nav.estadisticas_web"),
@@ -361,13 +379,16 @@ def _nav_con_disputas(
     """Navegación del usuario; para admin incluye el total global de disputas abiertas."""
     if user is None:
         return []
+    cid = conjunto_activo_id(user)
+    if user.role == ROLE_ORG_ADMIN and cid is None:
+        return []
     contadores = None
-    if user.role == ROLE_ADMIN and user.conjunto_id:
+    if es_admin_conjunto(user) and cid:
         if abiertas is None:
             abiertas = (
                 db.query(Package)
                 .filter(
-                    Package.conjunto_id == user.conjunto_id,
+                    Package.conjunto_id == cid,
                     Package.status == "disputa",
                     Package.resuelta_at.is_(None),
                 )
@@ -424,7 +445,7 @@ def marca_actual(context):
     user = context.get("user")
     conjunto = context.get("conjunto")
     if conjunto is None and user is not None:
-        conjunto = getattr(user, "conjunto", None)
+        conjunto = conjunto_activo(user)
     return marca.marca_publica(conjunto)
 
 
@@ -432,12 +453,15 @@ templates.env.globals["marca_actual"] = marca_actual
 
 
 def _usuario_con_acceso(user: User | None) -> bool:
-    """La cuenta tiene acceso vigente al conjunto o es superadministración."""
+    """La cuenta tiene acceso vigente al conjunto activo o es superadministración."""
     if user is None:
         return False
     if user.role == ROLE_SUPERADMIN:
         return True
-    return suscripciones.acceso_permitido(getattr(user, "conjunto", None))
+    activo = conjunto_activo(user)
+    if activo is None:
+        return False
+    return suscripciones.acceso_permitido(activo)
 
 
 templates.env.globals["usuario_con_acceso"] = _usuario_con_acceso
@@ -731,7 +755,7 @@ def _query_base_disputas(
     zona,
 ):
     """Consulta base acotada al conjunto y a la ventana de fechas de entrega."""
-    query = db.query(Package).filter(Package.conjunto_id == user.conjunto_id)
+    query = db.query(Package).filter(Package.conjunto_id == exigir_conjunto(user))
     fecha_desde = _fecha_valor(desde)
     fecha_hasta = _fecha_valor(hasta)
     if fecha_desde:
@@ -900,7 +924,7 @@ def _disputas_candidatos(
             residentes = _usuarios_por_ids(
                 db,
                 {p.resident_id for p in candidatos},
-                user.conjunto_id,
+                exigir_conjunto(user),
                 solo_residentes=False,
             )
 
@@ -1068,20 +1092,37 @@ def home(request: Request, db: Session = Depends(get_db)):
     return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
 
 
-def _crear_sesion_o_revertir(response, user: User, db: Session) -> None:
-    """Crea la sesión y confirma el hash con los cambios de autenticación ya preparados.
+def _primer_conjunto_activo_org(db: Session, organization_id: int | None) -> Conjunto | None:
+    if not organization_id:
+        return None
+    return (
+        db.query(Conjunto)
+        .filter(
+            Conjunto.organization_id == organization_id,
+            Conjunto.active.is_(True),
+        )
+        .order_by(Conjunto.id.asc())
+        .first()
+    )
 
-    El commit incluye a propósito el respaldo 2FA consumido en `/login/2fa`.
-    Ante cualquier fallo revierte y re-lanza; la respuesta con la cookie no se
-    entrega porque la excepción la descarta el manejador de errores.
-    `sesion_reemplazada` registra que la cuenta ya tenía un hash de sesión
-    previo al completar este login; no implica que otro dispositivo lo estuviera
-    usando en ese instante."""
+
+def _crear_sesion_o_revertir(
+    response,
+    user: User,
+    db: Session,
+    *,
+    cid_inicial: int | None = None,
+) -> None:
+    """Crea la sesión y confirma el hash con los cambios de autenticación ya preparados."""
     habia_sesion_previa = user.sesion_hash is not None
     username = user.username
+    cid_efectivo = cid_inicial
+    if user.role == ROLE_ORG_ADMIN and cid_efectivo is None:
+        primero = _primer_conjunto_activo_org(db, user.organization_id)
+        cid_efectivo = primero.id if primero is not None else None
     codigo_conjunto = codigo_conjunto_log(user)
     try:
-        create_session(response, user)
+        create_session(response, user, conjunto_activo_id=cid_efectivo)
         db.commit()
     except Exception:
         db.rollback()
@@ -1146,6 +1187,9 @@ def login_page(
 
 def _codigo_de(user: User) -> str:
     """Código que se recuerda en la cookie: sale de la cuenta, no del formulario."""
+    if user.role == ROLE_ORG_ADMIN:
+        org = getattr(user, "organization", None)
+        return (org.code or "") if org is not None else ""
     if user.conjunto_id and user.conjunto is not None:
         return user.conjunto.code
     return CODIGO_PLATAFORMA if user.role == ROLE_SUPERADMIN else ""
@@ -1165,8 +1209,10 @@ def _verificar_password_login(user: User | None, password: str) -> bool:
 def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
     """Usuario que corresponde al código y nombre tecleados, o None.
 
-    Cualquier fallo —código inexistente, conjunto inactivo, usuario de otro
-    conjunto— devuelve el mismo None: el login no revela qué conjuntos existen."""
+    Soporta `plataforma` (`superadmin`), código dedicado de organización
+    (`org_admin`, #467) y código de conjunto (`admin`, `guarda`, `residente`,
+    `piscina`). Cualquier fallo devuelve el mismo None para no revelar códigos.
+    """
     nombre = username.strip().lower()
     if not nombre or not codigo or not CODIGO_RE.fullmatch(codigo):
         return None
@@ -1174,6 +1220,20 @@ def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
         user = (
             db.query(User)
             .filter(User.role == ROLE_SUPERADMIN, User.username == nombre, User.conjunto_id.is_(None))
+            .first()
+        )
+        return user if user and user.active else None
+    org_actual = organizacion_por_codigo(db, codigo)
+    if org_actual is not None:
+        user = (
+            db.query(User)
+            .options(joinedload(User.organization))
+            .filter(
+                User.role == ROLE_ORG_ADMIN,
+                User.organization_id == org_actual.id,
+                User.conjunto_id.is_(None),
+                User.username == nombre,
+            )
             .first()
         )
         return user if user and user.active else None
@@ -1185,7 +1245,7 @@ def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
         .filter(
             User.conjunto_id == conjunto_actual.id,
             User.username == nombre,
-            User.role != ROLE_SUPERADMIN,
+            User.role.notin_((ROLE_SUPERADMIN, ROLE_ORG_ADMIN)),
         )
         .first()
     )
@@ -1240,24 +1300,32 @@ def login(
             },
         )
     # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
-    # para admin y plataforma en tests; guarda/residente siempre lo conservan.
+    # para admin, org_admin y plataforma en tests; guarda/residente siempre lo conservan.
     if user.totp_enabled and user.totp_secret and (
-        user.role not in ("admin", ROLE_SUPERADMIN) or enforce_admin_2fa()
+        user.role not in ROLES_2FA_OBLIGATORIO or enforce_admin_2fa()
     ):
         log.info("login_pw_ok_2fa_pendiente usuario=%s conjunto=%s", user.username, codigo)
         response = RedirectResponse("/login/2fa", status_code=303)
         create_pre2fa(response, user.id)
         return response
-    # SOC2 CC6.1: administración y plataforma sin 2FA deben configurarlo
-    if user.role in ("admin", ROLE_SUPERADMIN) and enforce_admin_2fa():
+    # SOC2 CC6.1: administración, org_admin y plataforma sin 2FA deben configurarlo
+    if user.role in ROLES_2FA_OBLIGATORIO and enforce_admin_2fa():
         log.info("admin_sin_2fa_setup_requerido usuario=%s conjunto=%s", user.username, codigo)
         response = RedirectResponse("/login/2fa-setup", status_code=303)
         create_pre2fa(response, user.id)
         return response
     log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
     codigo_cookie = _codigo_de(user)
-    response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
-    _crear_sesion_o_revertir(response, user, db)
+    destino = HOME.get(user.role, "/acerca")
+    cid_inicial = None
+    if user.role == ROLE_ORG_ADMIN:
+        primero = _primer_conjunto_activo_org(db, user.organization_id)
+        if primero is None:
+            destino = "/org/sin-conjuntos"
+        else:
+            cid_inicial = primero.id
+    response = RedirectResponse(destino, status_code=303)
+    _crear_sesion_o_revertir(response, user, db, cid_inicial=cid_inicial)
     recordar_conjunto(response, codigo_cookie)
     return response
 
@@ -1270,7 +1338,7 @@ def _pre2fa_user(request: Request, db: Session) -> User | None:
         return None
     u = (
         db.query(User)
-        .options(joinedload(User.conjunto))
+        .options(joinedload(User.conjunto), joinedload(User.organization))
         .filter(User.id == uid)
         .first()
     )
@@ -1278,6 +1346,8 @@ def _pre2fa_user(request: Request, db: Session) -> User | None:
         return None
     if u.role == ROLE_SUPERADMIN:
         return u if u.conjunto_id is None else None
+    if u.role == ROLE_ORG_ADMIN:
+        return u if (u.conjunto_id is None and u.organization_id is not None and u.organization is not None) else None
     if u.conjunto_id is None or u.conjunto is None or not u.conjunto.active:
         return None
     return u
@@ -1349,7 +1419,8 @@ def login_2fa(
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     # El hash y el respaldo restante se confirman en la misma transacción; si
     # falla, el rollback del helper deja el código disponible para reintentar.
-    _crear_sesion_o_revertir(response, user, db)
+    cid_pre = read_pre2fa_cid(request)
+    _crear_sesion_o_revertir(response, user, db, cid_inicial=cid_pre)
     if consumio_respaldo:
         log.info("login_2fa_respaldo_usado usuario=%s", username)
     clear_pre2fa(response)
@@ -1425,7 +1496,7 @@ def login_2fa_setup(
         "login_2fa_respaldo.html",
         {"user": user, "codigos": respaldo, "ocultar_menu_flotante": True},
     )
-    _crear_sesion_o_revertir(response, user, db)
+    _crear_sesion_o_revertir(response, user, db, cid_inicial=read_pre2fa_cid(request))
     log.info("setup_2fa_ok usuario=%s", username)
     clear_pre2fa(response)
     recordar_conjunto(response, codigo_cookie)
@@ -2438,7 +2509,7 @@ def condiciones_page(request: Request, db: Session = Depends(get_db)):
 
 
 def _suscripcion_de_admin(user: User) -> Suscripcion | None:
-    conjunto = getattr(user, "conjunto", None)
+    conjunto = conjunto_activo(user)
     return getattr(conjunto, "suscripcion", None) if conjunto is not None else None
 
 
@@ -2456,7 +2527,8 @@ def _contexto_pagina_suscripcion(
     pagina_org: int = 1,
 ) -> dict:
     """Contexto común de gestión de suscripción y plan Organización."""
-    resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
+    activo = conjunto_activo(user)
+    resumen = suscripciones.resumen_suscripcion(db, activo)
     config = suscripciones.config_lectura(db)
     suscripcion = _suscripcion_de_admin(user)
     enlace_manual = (
@@ -2466,7 +2538,7 @@ def _contexto_pagina_suscripcion(
     )
     res_org = suscripciones.resumen_organizacion(
         db,
-        user.conjunto,
+        activo,
         config=config,
         q=q_org,
         estado=estado_org,
@@ -3436,6 +3508,8 @@ def plataforma_page(
             "temas": marca.opciones_tema(),
             "estadisticas_web_landing": estadisticas_web_landing,
             "web_ventana": ventana_web,
+            "secuencias_estado": monitoreo_escala.estado_secuencias_int4(db),
+            "limitador_estado": limitador.estado_redis(),
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:
@@ -3516,6 +3590,33 @@ def plataforma_organizacion_page(
         total_paginas=conjuntos_pag["total_paginas"],
         total_items=conjuntos_pag["total_filtrados"],
     )
+    if not org.code:
+        org.code = generar_codigo_organizacion(org.name, org.id)
+        db.commit()
+    org_admins = (
+        db.query(User)
+        .filter(
+            User.role == ROLE_ORG_ADMIN,
+            User.organization_id == org.id,
+            User.conjunto_id.is_(None),
+        )
+        .order_by(User.id.asc())
+        .all()
+    )
+    org_admin_ids = [u.id for u in org_admins]
+    inv_org_admins: set[int] = set()
+    if org_admin_ids:
+        inv_org_admins = {
+            int(f[0])
+            for f in db.query(Invitation.user_id)
+            .filter(
+                Invitation.user_id.in_(org_admin_ids),
+                Invitation.used_at.is_(None),
+                Invitation.revoked_at.is_(None),
+                Invitation.expires_at > ahora,
+            )
+            .all()
+        }
     response = templates.TemplateResponse(
         request,
         "plataforma_organizacion.html",
@@ -3523,6 +3624,13 @@ def plataforma_organizacion_page(
             "user": user,
             "tabs": nav_de(ROLE_SUPERADMIN, "plataforma"),
             "org": org,
+            "org_admins": [
+                {
+                    "u": u,
+                    "invitacion_pendiente": u.id in inv_org_admins,
+                }
+                for u in org_admins
+            ],
             "resumen": resumen,
             "marca_org": marca.estado_organizacion(org),
             "conjuntos": conjuntos_pag["items"],
@@ -3627,11 +3735,21 @@ def _invitacion_valida(db: Session, token: str) -> Invitation | None:
     if inv.expires_at <= utcnow():
         return None
     cuenta = inv.user
-    if cuenta is None or cuenta.role not in ROLES or cuenta.conjunto_id is None:
+    es_org_admin = (
+        cuenta is not None
+        and cuenta.role == ROLE_ORG_ADMIN
+        and cuenta.conjunto_id is None
+        and cuenta.organization_id is not None
+    )
+    if cuenta is None or (not es_org_admin and (cuenta.role not in ROLES or cuenta.conjunto_id is None)):
         return None
     if cuenta.active:
         # Quien ya puede entrar no necesita definir clave por enlace.
         return None
+    if es_org_admin:
+        if cuenta.organization is None:
+            return None
+        return inv
     conjunto_actual = cuenta.conjunto
     if conjunto_actual is None or not conjunto_actual.active:
         return None
@@ -3639,12 +3757,24 @@ def _invitacion_valida(db: Session, token: str) -> Invitation | None:
 
 
 def _contexto_invitacion(inv: Invitation | None, token: str, error: str | None = None) -> dict:
+    destino = None
+    if inv is not None and inv.user is not None:
+        if inv.user.role == ROLE_ORG_ADMIN and inv.user.organization is not None:
+            from types import SimpleNamespace
+
+            org = inv.user.organization
+            destino = SimpleNamespace(
+                name=org.name,
+                code=org.code or f"org-{org.id}",
+            )
+        else:
+            destino = inv.user.conjunto
     return {
         "user": None,
         "tabs": [],
         "token": token,
         "invitacion": inv,
-        "conjunto": inv.user.conjunto if inv else None,
+        "conjunto": destino,
         "username": inv.user.username if inv else "",
         "rol": inv.user.role if inv else "",
         "error": error,
@@ -3673,6 +3803,7 @@ def invitacion_aceptar(
     db: Session = Depends(get_db),
 ):
     """Define la clave de la cuenta invitada. Sin auto-login."""
+    exigir_origen(request, db)
     verificar_limite(request, "invitacion", 10, 600)
     inv = _invitacion_valida(db, token)
     if inv is None:
@@ -3693,7 +3824,10 @@ def invitacion_aceptar(
             request, "invitacion.html", _contexto_invitacion(inv, token, error)
         )
     cuenta = inv.user
-    codigo = cuenta.conjunto.code
+    if cuenta.role == ROLE_ORG_ADMIN and cuenta.organization is not None:
+        codigo = cuenta.organization.code or f"org-{cuenta.organization.id}"
+    else:
+        codigo = cuenta.conjunto.code
     usuario_login = cuenta.username
     # Dos UPDATE condicionales: la invitación solo se reclama si sigue libre y
     # la cuenta solo se activa si sigue pendiente. Si dos envíos compiten, o si
@@ -3976,9 +4110,10 @@ def marca_logo_heredado(request: Request, v: str = "", db: Session = Depends(get
     if not _version_logo_valida(v):
         return _logo_no_encontrado()
     user = current_user_or_none(request, db)
-    if user is None or user.conjunto_id is None or user.conjunto is None:
+    activo = conjunto_activo(user)
+    if user is None or activo is None:
         return _logo_no_encontrado()
-    org = getattr(user.conjunto, "organization", None)
+    org = getattr(activo, "organization", None)
     if org is None or not org.logo_sha256 or not hmac.compare_digest(v, org.logo_sha256):
         return _logo_no_encontrado()
     return _respuesta_logo(
@@ -3992,9 +4127,10 @@ def marca_logo_actual(request: Request, v: str = "", db: Session = Depends(get_d
     if not _version_logo_valida(v):
         return _logo_no_encontrado()
     user = current_user_or_none(request, db)
-    if user is None or user.conjunto_id is None or user.conjunto is None:
+    activo = conjunto_activo(user)
+    if user is None or activo is None:
         return _logo_no_encontrado()
-    ambito, sha = _ambito_logo_efectivo(user.conjunto)
+    ambito, sha = _ambito_logo_efectivo(activo)
     if not sha or not ambito or not hmac.compare_digest(v, sha):
         return _logo_no_encontrado()
     return _respuesta_logo(db, sha256=sha, request=request, **ambito)
@@ -4543,10 +4679,8 @@ def _estado_admin_asistente_seguro(
 
 def _prueba_aviso(db: Session, user: User | None) -> dict | None:
     """Aviso compacto de prueba vigente para la banda de `base.html`."""
-    if user is None or user.role != ROLE_ADMIN or user.conjunto_id is None:
-        return None
-    conjunto = getattr(user, "conjunto", None)
-    if conjunto is None:
+    conjunto = conjunto_activo(user)
+    if user is None or not es_admin_conjunto(user) or conjunto is None:
         return None
     resumen = suscripciones.resumen_suscripcion(db, conjunto)
     if not (resumen.get("prueba_activa") or resumen.get("prueba_vencida")):
@@ -4609,7 +4743,7 @@ def admin_page(
         else []
     )
     canales = integraciones.estado_admin(db)
-    conjunto = user.conjunto
+    conjunto = conjunto_activo(user)
     asistente_estado = _estado_admin_asistente_seguro(cid, contexto="admin", db=db)
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
     zona_efectiva = zona_horaria_efectiva(conjunto).key
@@ -4898,7 +5032,7 @@ def admin_asistente_page(
         "admin_asistente.html",
         {
             "user": user,
-            "conjunto": user.conjunto,
+            "conjunto": conjunto_activo(user),
             "estado": estado,
             "presupuesto": resumen["presupuesto"] if resumen else None,
             "resumen": resumen,
@@ -5017,12 +5151,13 @@ def admin_disputas_page(
         total = len(seleccion)
         pagina_pkgs = seleccion[inicio : inicio + por_pagina]
         if pagina_pkgs:
+            cid_disp = exigir_conjunto(user)
             ids_pagina = [p.id for p in pagina_pkgs]
             orden_pagina = {p.id: p for p in pagina_pkgs}
             completos = {
                 p.id: p
                 for p in db.query(Package)
-                .filter(Package.id.in_(ids_pagina), Package.conjunto_id == user.conjunto_id)
+                .filter(Package.id.in_(ids_pagina), Package.conjunto_id == cid_disp)
                 .populate_existing()
                 .all()
             }
@@ -5045,13 +5180,14 @@ def admin_disputas_page(
         )
         # El paginador usa el total ya contado; el flag de paginar() no se usa.
         pagina_pkgs, _, _ = paginar(consulta, pagina_num, por_pagina)
+    cid_disputas = exigir_conjunto(user)
     contexto = (
-        contexto_paquetes(db, pagina_pkgs, user.conjunto_id) if pagina_pkgs else None
+        contexto_paquetes(db, pagina_pkgs, cid_disputas) if pagina_pkgs else None
     )
     disputas_items = [
         enriquecer_item(item, ahora)
         for item in (
-            paquetes_con_nombres(db, pagina_pkgs, user.conjunto_id, contexto)
+            paquetes_con_nombres(db, pagina_pkgs, cid_disputas, contexto)
             if pagina_pkgs
             else []
         )
@@ -5124,7 +5260,7 @@ def admin_disputas_page(
         existe_caso = (
             db.query(Package.id)
             .filter(
-                Package.conjunto_id == user.conjunto_id,
+                Package.conjunto_id == cid_disputas,
                 Package.uuid == caso_limpio,
                 or_(
                     Package.status == "disputa",
@@ -5141,7 +5277,7 @@ def admin_disputas_page(
         abiertas_global = (
             db.query(Package)
             .filter(
-                Package.conjunto_id == user.conjunto_id,
+                Package.conjunto_id == cid_disputas,
                 Package.status == "disputa",
                 Package.resuelta_at.is_(None),
             )
@@ -5227,15 +5363,18 @@ def descargar_plantilla_paquetes_csv(
 def cuenta_page(
     request: Request,
     user: User = Depends(
-        require_page("admin", "guarda", "residente", ROLE_SUPERADMIN, permitir_vencida=True)
+        require_page(
+            "admin",
+            "guarda",
+            "residente",
+            ROLE_SUPERADMIN,
+            permitir_vencida=True,
+            permitir_sin_conjunto=True,
+        )
     ),
     db: Session = Depends(get_db),
 ):
-    """Mi cuenta: celular propio y cambio de clave, para todos los roles.
-
-    Pasa a la plantilla `formato_codigo_efectivo`, `formato_codigo_legible` y
-    `formato_editable` para que el render no duplique la lógica de formato.
-    """
+    """Mi cuenta: celular propio y cambio de clave, para todos los roles."""
     formato = formato_efectivo(user)
     return templates.TemplateResponse(
         request,
@@ -5247,7 +5386,7 @@ def cuenta_page(
             "formato_codigo_legible": (
                 i18n.t("cuenta.qr") if formato == "qr" else i18n.t("cuenta.codigo_barras")
             ),
-            "formato_editable": user.role == ROLE_ADMIN,
+            "formato_editable": es_admin_conjunto(user) and conjunto_activo_id(user) is not None,
         },
     )
 
@@ -5258,7 +5397,7 @@ def cuenta_page(
 @router.get("/soporte", response_class=HTMLResponse)
 def soporte_page(
     request: Request,
-    user: User = Depends(require_page()),
+    user: User = Depends(require_page(permitir_sin_conjunto=True)),
     db: Session = Depends(get_db),
 ):
     """Reportar un error o una sugerencia: cualquier cuenta autenticada."""
@@ -5281,8 +5420,8 @@ def admin_soporte_page(
 ):
     """Reportes del conjunto y estado de su publicación en GitHub."""
     # Administración y superadministración tienen una pestaña que apunta aquí:
-    # "soporte-admin" para admin y "soporte" para superadmin.
-    activa = "soporte-admin" if user.role == "admin" else "soporte"
+    # "soporte-admin" para admin/org_admin y "soporte" para superadmin.
+    activa = "soporte-admin" if es_admin_conjunto(user) else "soporte"
     return templates.TemplateResponse(
         request,
         "admin_soporte.html",
@@ -5308,10 +5447,11 @@ def admin_cuentas_page(
     db: Session = Depends(get_db),
 ):
     cfg = configuracion_ubicacion(user)
+    cid_cuentas = exigir_conjunto(user)
     query = (
         db.query(User)
         .options(joinedload(User.conjunto))
-        .filter(User.conjunto_id == user.conjunto_id)
+        .filter(User.conjunto_id == cid_cuentas)
     )
     if rol in ROLES:
         query = query.filter(User.role == rol)
@@ -5435,10 +5575,11 @@ def admin_historial_page(
         except ValueError:
             fecha_dia = None
 
+    cid_hist = exigir_conjunto(user)
     visits = []
     pager_ingresos = pager(1, False, False, "/admin/historial", {}, "pagina_v")
     if ver_ingresos:
-        query = db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id).order_by(Visit.id.desc())
+        query = db.query(Visit).filter(Visit.conjunto_id == cid_hist).order_by(Visit.id.desc())
         if es_estado_visita:
             query = filtro_estado_visita(query, estado)
         if fecha_dia:
@@ -5496,7 +5637,7 @@ def admin_historial_page(
     pkgs = []
     pager_paquetes = pager(1, False, False, "/admin/historial", {}, "pagina_p")
     if ver_paquetes:
-        query = db.query(Package).filter(Package.conjunto_id == user.conjunto_id).order_by(Package.id.desc())
+        query = db.query(Package).filter(Package.conjunto_id == cid_hist).order_by(Package.id.desc())
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia, zona)
             query = query.filter(Package.created_at >= start_utc, Package.created_at <= end_utc)
@@ -5552,18 +5693,18 @@ def admin_historial_page(
             params_paquetes["torre"] = torre
         pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", params_paquetes, "pagina_p")
 
-    paquetes_hist = paquetes_con_nombres(db, pkgs, user.conjunto_id, historial=True) if pkgs else []
+    paquetes_hist = paquetes_con_nombres(db, pkgs, cid_hist, historial=True) if pkgs else []
     fotos_documento = fotos_documento_presentes(
-        db, "visita", [v.uuid for v in visits], user.conjunto_id
+        db, "visita", [v.uuid for v in visits], cid_hist
     )
     uids = {v.uuid for v in visits} | {i["p"].uuid for i in paquetes_hist}
-    editados = editados_en(db, uids, user.conjunto_id)
+    editados = editados_en(db, uids, cid_hist)
     editables = {v.uuid for v in visits if visita_editable(v)}
 
     filas_piscina = []
     pager_piscina = pager(1, False, False, "/admin/historial", {}, "pagina_s")
     if ver_piscina:
-        query = db.query(PoolAccess).filter(PoolAccess.conjunto_id == user.conjunto_id).order_by(PoolAccess.id.desc())
+        query = db.query(PoolAccess).filter(PoolAccess.conjunto_id == cid_hist).order_by(PoolAccess.id.desc())
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia, zona)
             query = query.filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
@@ -5574,7 +5715,7 @@ def admin_historial_page(
             else:
                 candidatas = query.all()
                 ids_res = {f.resident_id for f in candidatas if f.resident_id}
-                residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
+                residentes = _usuarios_por_ids(db, ids_res, cid_hist) if ids_res else {}
                 if cfg["usa_torre"] and torre.strip():
                     candidatas = [
                         f for f in candidatas if (f.tower or "").strip().upper() == torre.strip().upper()
@@ -5625,7 +5766,7 @@ def admin_historial_page(
     logs, ed_ant, ed_sig = paginar(
         db.query(EditLog)
         .options(joinedload(EditLog.editor))
-        .filter(EditLog.conjunto_id == user.conjunto_id)
+        .filter(EditLog.conjunto_id == cid_hist)
         .order_by(EditLog.id.desc()),
         _pagina(pagina_ed),
         25,
@@ -5635,7 +5776,7 @@ def admin_historial_page(
     v_map = (
         {
             v.uuid: v.visitor_name
-            for v in db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id, Visit.uuid.in_(l_uuids))
+            for v in db.query(Visit).filter(Visit.conjunto_id == cid_hist, Visit.uuid.in_(l_uuids))
         }
         if l_uuids
         else {}
@@ -5643,7 +5784,7 @@ def admin_historial_page(
     pkgs_map = (
         {
             p.uuid: p
-            for p in db.query(Package).filter(Package.conjunto_id == user.conjunto_id, Package.uuid.in_(l_uuids))
+            for p in db.query(Package).filter(Package.conjunto_id == cid_hist, Package.uuid.in_(l_uuids))
         }
         if l_uuids
         else {}
@@ -5652,7 +5793,7 @@ def admin_historial_page(
     res_map = (
         {
             u.id: u.nombre_completo
-            for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(uid_residentes))
+            for u in db.query(User).filter(User.conjunto_id == cid_hist, User.id.in_(uid_residentes))
         }
         if uid_residentes
         else {}
@@ -5660,7 +5801,7 @@ def admin_historial_page(
     cuentas_map = (
         {
             u.username: u.nombre_completo
-            for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.username.in_(l_uuids))
+            for u in db.query(User).filter(User.conjunto_id == cid_hist, User.username.in_(l_uuids))
         }
         if l_uuids
         else {}
@@ -5725,7 +5866,7 @@ def admin_historial_page(
         {
             "user": user,
             "prueba_aviso": _prueba_aviso(db, user),
-            "exportacion_prueba": _suscripcion_en_prueba(db, user.conjunto_id),
+            "exportacion_prueba": _suscripcion_en_prueba(db, cid_hist),
             "error": error,
             "tipo": tipo,
             "ver_ingresos": ver_ingresos,
@@ -5733,14 +5874,14 @@ def admin_historial_page(
             "visits": visits,
             "editables": editables,
             "fotos_documento": fotos_documento,
-            "names": name_map(db, visits, user.conjunto_id) if visits else {},
+            "names": name_map(db, visits, cid_hist) if visits else {},
             "paquetes_hist": paquetes_hist,
             "pager_ingresos": pager_ingresos,
             "pager_paquetes": pager_paquetes,
             "ver_piscina": ver_piscina,
             "filas_piscina": filas_piscina,
             "etiquetas_piscina": (
-                etiquetas_piscina(db, filas_piscina, user.conjunto_id, historial=True)
+                etiquetas_piscina(db, filas_piscina, cid_hist, historial=True)
                 if filas_piscina
                 else {}
             ),
@@ -5771,7 +5912,8 @@ def exportar_visitas(
     hasta: str = "",
     db: Session = Depends(get_db),
 ):
-    if _suscripcion_en_prueba(db, user.conjunto_id):
+    cid_exp = exigir_conjunto(user)
+    if _suscripcion_en_prueba(db, cid_exp):
         return RedirectResponse(
             "/admin/historial?error=exportacion_prueba", status_code=303
         )
@@ -5804,7 +5946,7 @@ def exportar_visitas(
         visits = (
             db.query(Visit)
             .filter(
-                Visit.conjunto_id == user.conjunto_id,
+                Visit.conjunto_id == cid_exp,
                 Visit.entry_at.isnot(None),
                 Visit.entry_at >= start_utc,
                 Visit.entry_at <= end_utc,
@@ -5812,7 +5954,7 @@ def exportar_visitas(
             .order_by(Visit.entry_at)
             .all()
         )
-        names = name_map(db, visits, user.conjunto_id)
+        names = name_map(db, visits, cid_exp)
         hoja_base.title = i18n.t("export.hoja_ingresos")
         hoja_base.append(
             [
@@ -5860,7 +6002,7 @@ def exportar_visitas(
 
     if quiere_paquetes:
         query_pkgs = db.query(Package).filter(
-            Package.conjunto_id == user.conjunto_id,
+            Package.conjunto_id == cid_exp,
             Package.created_at >= start_utc,
             Package.created_at <= end_utc,
         )
@@ -5868,13 +6010,13 @@ def exportar_visitas(
             query_pkgs = query_pkgs.filter(Package.tercero.is_(True))
         pkgs = query_pkgs.order_by(Package.created_at).all()
         ids_pkg = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
-        usuarios_pkg = _usuarios_en_lotes(db, ids_pkg, user.conjunto_id)
+        usuarios_pkg = _usuarios_en_lotes(db, ids_pkg, cid_exp)
         _hoja_paquetes(
             wb,
             pkgs,
             usuarios_pkg,
             db=db,
-            conjunto_id=user.conjunto_id,
+            conjunto_id=cid_exp,
             zona=zona,
             config=cfg,
             documento=_perfil_de_usuario(user).documento_principal,
@@ -5884,18 +6026,18 @@ def exportar_visitas(
         filas = (
             db.query(PoolAccess)
             .filter(
-                PoolAccess.conjunto_id == user.conjunto_id,
+                PoolAccess.conjunto_id == cid_exp,
                 PoolAccess.entry_at >= start_utc,
                 PoolAccess.entry_at <= end_utc,
             )
             .order_by(PoolAccess.entry_at)
             .all()
         )
-        et = etiquetas_piscina(db, filas, user.conjunto_id, historial=True)
+        et = etiquetas_piscina(db, filas, cid_exp, historial=True)
         ids_reg = {f.entry_guard_id for f in filas if f.entry_guard_id}
         guardias = {
             uid: u.nombre_completo
-            for uid, u in _usuarios_en_lotes(db, ids_reg, user.conjunto_id).items()
+            for uid, u in _usuarios_en_lotes(db, ids_reg, cid_exp).items()
         }
         ws = wb.create_sheet(i18n.t("export.hoja_piscina"))
         ws.append(
@@ -6060,3 +6202,108 @@ def _hoja_paquetes(
                 conteo_verif.get(p.id, "") if ultima else "",
             ]
         )
+
+
+# --- Administración multi-conjunto (org_admin, #467) --------------------------
+
+_RUTAS_SEGURO_CAMBIO_CONJUNTO: dict[str, str] = {
+    "/admin": "/admin",
+    "/admin/disputas": "/admin/disputas",
+    "/admin/cuentas": "/admin/cuentas",
+    "/admin/historial": "/admin/historial",
+    "/admin/asistente": "/admin/asistente",
+    "/admin/paquetes/csv": "/admin/paquetes/csv",
+    "/admin/soporte": "/admin/soporte",
+    "/suscripcion": "/suscripcion",
+    "/cuenta": "/cuenta",
+}
+
+
+@router.get("/org/sin-conjuntos", response_class=HTMLResponse)
+def org_sin_conjuntos_page(
+    request: Request,
+    user: User = Depends(
+        require_page(
+            ROLE_ORG_ADMIN, permitir_vencida=True, permitir_sin_conjunto=True
+        )
+    ),
+    db: Session = Depends(get_db),
+):
+    """Vista explicativa cuando la organización del `org_admin` tiene 0 conjuntos activos."""
+    if conjunto_activo_id(user) is not None:
+        return RedirectResponse("/admin", status_code=303)
+    return templates.TemplateResponse(
+        request,
+        "org_sin_conjuntos.html",
+        {
+            "user": user,
+            "org": getattr(user, "organization", None),
+            "tabs": [],
+            "ocultar_asistente": True,
+        },
+    )
+
+
+@router.post("/org/cambiar-conjunto")
+def org_cambiar_conjunto(
+    request: Request,
+    conjunto_id: int = Form(...),
+    siguiente: str = Form("/admin"),
+    db: Session = Depends(get_db),
+):
+    """Cambia el conjunto activo en la cookie firmada de un `org_admin` (#467).
+
+    Valida CSRF (`exigir_origen` requerido), rate limit y pertenencia estricta
+    (`conjunto.organization_id == user.organization_id` y `conjunto.active`).
+    Preserva `sid`/`sesion_hash` para no disparar falsos avisos de sesión única.
+    """
+    from fastapi.responses import JSONResponse
+
+    exigir_origen(request, db, requerido=True)
+    user = current_user_or_none(request, db)
+    if user is None:
+        raise HTTPException(401, "error.api.no_autenticado")
+    if user.role != ROLE_ORG_ADMIN:
+        raise HTTPException(403, "No autorizado")
+    verificar_limite(request, f"cambiar-conjunto:{user.id}", 60, 600)
+    registrar_intento(request, f"cambiar-conjunto:{user.id}")
+
+    objetivo = (
+        db.query(Conjunto)
+        .filter(
+            Conjunto.id == int(conjunto_id),
+            Conjunto.organization_id == user.organization_id,
+            Conjunto.active.is_(True),
+        )
+        .first()
+    )
+    if objetivo is None:
+        raise HTTPException(404, "Conjunto no encontrado")
+
+    ruta_limpia = (siguiente or "").strip().split("?", 1)[0].rstrip("/") or "/admin"
+    destino = _RUTAS_SEGURO_CAMBIO_CONJUNTO.get(ruta_limpia, "/admin")
+    pide_json = "application/json" in (request.headers.get("accept") or "").lower()
+    if pide_json:
+        response: Response = JSONResponse(
+            {
+                "ok": True,
+                "redirect": destino,
+                "conjunto": {
+                    "id": objetivo.id,
+                    "name": objetivo.name,
+                    "code": objetivo.code,
+                },
+            }
+        )
+    else:
+        response = RedirectResponse(destino, status_code=303)
+
+    if not actualizar_conjunto_sesion(response, request, user, objetivo.id):
+        raise HTTPException(401, "error.api.no_autenticado")
+    log.info(
+        "org_admin_cambio_conjunto usuario=%s org=%s conjunto=%s",
+        user.username,
+        user.organization_id,
+        objetivo.code,
+    )
+    return response

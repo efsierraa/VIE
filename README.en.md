@@ -321,6 +321,7 @@ flowchart TD
 | **Tower / Block / Building** | The visible name of the `tower` field inside the community. Each building decides whether it uses towers and what to call the field; stored in `conjuntos.usa_torre`, `etiqueta_torre`, and `etiqueta_apartamento`. It is not the site or a data boundary. |
 | **Gate** | The access operation of a community: the guard validates entries, delivers packages, and serves residents. Each community has its own gate and its own accounts. |
 | **Security company** | A type of organization: the one providing security staff. It is not an entity or model role; guard accounts belong to the community, not the company. |
+| **Organization administrator (`org_admin`)** | An organization-scoped account created by invitation from `/plataforma/organizaciones/{id}`. It signs in with its organization code (`org-<slug>-<id>`), uses a single mandatory 2FA, and switches between active communities in its organization from the header selector, without access to `/plataforma` or other organizations. See [`docs/org-admin.md`](docs/org-admin.md). |
 | **Installation** | The VIE deployment running on a server and serving one or more organizations. The "platform-wide" master switches apply to the whole installation. |
 | **Platform** | The superadministration of the installation: creates organizations, communities, and administrators, and does not see operational data. It is accessed with the reserved code `plataforma`. |
 

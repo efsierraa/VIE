@@ -83,7 +83,7 @@ async function expectSinEstadoRol(
 
 async function iniciarSesion(
   { app, screen, browser }: ContextoWeb,
-  rol: "admin" | "guarda" | "residente" | "superadmin",
+  rol: "admin" | "guarda" | "residente" | "superadmin" | "org_admin",
   codigoConjunto = "e2e",
 ) {
   await browser.clearCookies();
@@ -388,4 +388,44 @@ test("suscribirse usa campo numérico de cantidad para Plan Organización", asyn
   await expect(campoCantidad).toBeVisible();
   await campoCantidad.fill("3");
   await expect(screen.getByLabel("Nombre del conjunto")).toHaveCount(3);
+});
+
+test("un org_admin entra con código de organización y cambia de conjunto desde la cabecera", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion(
+    { app, screen, browser },
+    "org_admin",
+    "org-organizacion-e2e-1",
+  );
+
+  await expect(browser).toHaveURL("/admin");
+  const botonCambiar = screen.getByRole("button", /Cambiar conjunto activo/i);
+  await expect(botonCambiar).toBeVisible();
+  await expect(botonCambiar).toContainText("Conjunto E2E");
+
+  await botonCambiar.tap();
+  const dialogo = screen.getByRole("dialog", "Cambiar de conjunto");
+  await expect(dialogo).toBeVisible();
+  const campoBuscar = dialogo.getByLabel("Buscar conjunto por nombre o código");
+  await campoBuscar.fill("e2e-dos");
+
+  const opcionDos = dialogo
+    .getByRole("option")
+    .filter({ hasText: "Conjunto E2E Dos" });
+  await expect(opcionDos).toBeVisible();
+  await opcionDos.tap();
+
+  await expect(browser).toHaveURL("/admin");
+  await expect(
+    screen.getByRole("button", /Cambiar conjunto activo/i),
+  ).toContainText("Conjunto E2E Dos");
+
+  // Confirmar persistencia real de la cookie firmada `cid` tras recargar /admin.
+  await browser.goto("/admin");
+  await expect(
+    screen.getByRole("button", /Cambiar conjunto activo/i),
+  ).toContainText("Conjunto E2E Dos");
 });

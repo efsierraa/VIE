@@ -4,7 +4,7 @@
 
 **App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
 
-The administration account belongs to one community and signs in through `/login` with the community code and its username. TOTP two-factor authentication is mandatory: without a 6-digit code, you cannot enter `/admin`.
+The administration account belongs to one community and signs in through `/login` with the community code and its username. If your organization manages several communities, there is also the **organization administrator (`org_admin`)** role: it signs in through `/login` with its organization code (`org-<slug>-<id>`), uses a single TOTP second factor, and switches between active communities in its organization from the header selector without signing out or accessing `/plataforma`. If you switch communities in another tab, the app warns you before saving changes from an outdated tab; if the organization has no active communities, you can still access `/cuenta` and `/soporte`. Technical details in [`docs/org-admin.md`](https://github.com/mapacho314/VIE/blob/main/docs/org-admin.md). TOTP two-factor authentication is mandatory: without a 6-digit code, you cannot enter `/admin`.
 
 ![Admin /admin dashboard with open disputes, daily metrics, assistant access and outage CSV packages card.](admin-inicio-en.webp)
 

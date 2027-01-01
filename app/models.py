@@ -11,10 +11,26 @@ from app.paises import PAIS_DEFECTO
 from app.utils import utcnow
 
 ROLE_ADMIN = "admin"
+ROLE_ORG_ADMIN = "org_admin"  # administración multi-conjunto dentro de una misma Organización (#467)
 ROLES = (ROLE_ADMIN, "guarda", "residente", "piscina")
 ROLE_SUPERADMIN = "superadmin"  # plataforma: crea organizaciones, conjuntos y admins; sin datos operativos
+ROLES_ADMIN_CONJUNTO = frozenset({ROLE_ADMIN, ROLE_ORG_ADMIN})
+ROLES_2FA_OBLIGATORIO = frozenset({ROLE_ADMIN, ROLE_ORG_ADMIN, ROLE_SUPERADMIN})
 CODIGO_PLATAFORMA = "plataforma"  # código reservado del login del superadministrador
 HORAS_INVITACION = 72  # vigencia del enlace de un solo uso que define la clave del admin invitado
+
+
+def generar_codigo_organizacion(nombre: str, org_id: int) -> str:
+    """Genera un código único estable `org-<slug>-<id>` para login de `org_admin`."""
+    norm = normalizar_busqueda_institucional(nombre)
+    slug = re.sub(r"[^a-z0-9]+", "-", norm).strip("-")
+    sufijo = f"-{int(org_id)}"
+    prefijo = "org-"
+    max_slug = 40 - len(prefijo) - len(sufijo)
+    slug = slug[:max_slug].strip("-")
+    if not slug:
+        return f"org-{int(org_id)}"
+    return f"{prefijo}{slug}{sufijo}"
 
 # Nombre de usuario en snake_case: minúsculas y dígitos, palabras separadas por
 # un único guion bajo, sin guiones bajos al inicio, al final ni seguidos.
@@ -117,6 +133,9 @@ class Organization(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(String(120), unique=True, nullable=False)
+    # Código dedicado para el inicio de sesión de administradores multi-conjunto
+    # (`org_admin`, #467). Es único y disjunto de `Conjunto.code` y `plataforma`.
+    code = Column(String(40), unique=True, nullable=True, index=True)
     # Nombre normalizado (minúsculas sin tildes, no PII) para búsqueda indexada.
     name_norm = Column(String(200), nullable=True, index=True)
     # Marca base de la organización: aplica a todos sus Conjuntos (pasados,
@@ -127,6 +146,11 @@ class Organization(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     conjuntos = relationship("Conjunto", back_populates="organization")
+    org_admins = relationship(
+        "User",
+        back_populates="organization",
+        foreign_keys="User.organization_id",
+    )
     marca_logos = relationship(
         "MarcaLogo",
         back_populates="organization",
@@ -334,14 +358,23 @@ class User(Base):
             sqlite_where=text("developer_mode = 1"),
             postgresql_where=text("developer_mode IS TRUE"),
         ),
-        # Los NULL no colisionan en el índice compuesto: el superadministrador
-        # (sin conjunto) necesita su propia unicidad de usuario.
+        # Los NULL no colisionan en el índice compuesto: superadmin y org_admin
+        # tienen índices parciales separados por rol para evitar colisiones
+        # entre organizaciones o contra la plataforma (#467).
         Index(
             "uq_users_superadmin_username_hash",
             "username_hash",
             unique=True,
-            sqlite_where=text("conjunto_id IS NULL"),
-            postgresql_where=text("conjunto_id IS NULL"),
+            sqlite_where=text("role = 'superadmin' AND conjunto_id IS NULL"),
+            postgresql_where=text("role = 'superadmin' AND conjunto_id IS NULL"),
+        ),
+        Index(
+            "uq_users_org_admin_username_hash",
+            "organization_id",
+            "username_hash",
+            unique=True,
+            sqlite_where=text("role = 'org_admin' AND conjunto_id IS NULL"),
+            postgresql_where=text("role = 'org_admin' AND conjunto_id IS NULL"),
         ),
     )
 
@@ -353,10 +386,11 @@ class User(Base):
     nombres_hash = Column(String(64), index=True)
     apellidos = Column(pii.PiiApellidos, nullable=False, default="")
     apellidos_hash = Column(String(64), index=True)
-    role = Column(String(20), nullable=False)  # admin | guarda | residente | piscina | superadmin
-    # Frontera de datos. NULL solo en el superadministrador de plataforma, que no
-    # tiene conjunto y por eso no ve visitas, paquetes, residentes ni piscina.
+    role = Column(String(20), nullable=False)  # admin | org_admin | guarda | residente | piscina | superadmin
+    # Frontera de datos. NULL en superadmin y en org_admin (cuyo ámbito es `organization_id`
+    # y cuyo conjunto activo vive en la cookie firmada sin mutar esta columna).
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=True, index=True)
     celular = Column(pii.PiiCelular)  # opcional, con WhatsApp
     celular_hash = Column(String(64), index=True)
     email = Column(pii.PiiEmail)  # opcional, avisos de paquetes por correo
@@ -386,6 +420,11 @@ class User(Base):
     # consulta falla en Postgres. Las cargas posteriores de `conjunto` no heredan
     # el FOR UPDATE, así que el header y `etiqueta_totp` pueden leerlas.
     conjunto = relationship("Conjunto")
+    organization = relationship(
+        "Organization",
+        back_populates="org_admins",
+        foreign_keys=[organization_id],
+    )
 
     @property
     def nombre_completo(self) -> str:

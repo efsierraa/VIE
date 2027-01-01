@@ -1326,6 +1326,52 @@
   {% if pager_suscripciones is defined %}{{ paginador_bloque(pager_suscripciones, t('plataforma.suscripciones_paginacion_aria'), 'suscripciones-tabla') }}{% endif %}
 </details>
 {% endif %}
+
+{% if secuencias_estado is defined and limitador_estado is defined %}
+<details class="card" id="salud-escala">
+  <summary>
+    <span class="integracion-linea">
+      <span>{{ t('plataforma.salud_escala_titulo') }}</span>
+      <span class="integracion-resumen">
+        <span class="chip">{{ t('plataforma.salud_escala_limitador') }}: {{ limitador_estado.backend }}</span>
+        <span class="chip {{ 'estado-inactivo' if secuencias_estado.estado == 'critico' else ('pendiente' if secuencias_estado.estado in ('advertencia', 'sin_datos') else 'estado-activo') }}">{{ t('plataforma.salud_escala_secuencias') }}: {{ secuencias_estado.estado }}</span>
+      </span>
+    </span>
+  </summary>
+  <p class="hint">
+    {{ t('plataforma.salud_escala_limitador') }}: <strong>{{ limitador_estado.backend }}</strong>
+    ({{ limitador_estado.politica }} · {{ limitador_estado.timeout_ms }} ms)
+  </p>
+  {% if secuencias_estado.soportado and secuencias_estado.secuencias %}
+  <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.salud_escala_secuencias') }}">
+    <table class="tabla-cartas salud-escala-tabla">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('plataforma.salud_escala_tabla') }}</th>
+          <th scope="col">{{ t('plataforma.salud_escala_tipo') }}</th>
+          <th scope="col">{{ t('plataforma.salud_escala_ultimo') }}</th>
+          <th scope="col">{{ t('plataforma.salud_escala_porcentaje') }}</th>
+          <th scope="col">{{ t('plataforma.salud_escala_estado') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for seq in secuencias_estado.secuencias %}
+        <tr>
+          <td data-etiqueta="{{ t('plataforma.salud_escala_tabla') }}"><code>{{ seq.tabla }}</code></td>
+          <td data-etiqueta="{{ t('plataforma.salud_escala_tipo') }}">{{ seq.tipo_columna }}</td>
+          <td data-etiqueta="{{ t('plataforma.salud_escala_ultimo') }}">{{ seq.ultimo_valor if seq.ultimo_valor is not none else '—' }}</td>
+          <td data-etiqueta="{{ t('plataforma.salud_escala_porcentaje') }}">{{ '%.2f'|format(seq.porcentaje_int4) }} %</td>
+          <td data-etiqueta="{{ t('plataforma.salud_escala_estado') }}"><span class="chip {{ 'estado-inactivo' if seq.estado == 'critico' else ('pendiente' if seq.estado in ('advertencia', 'sin_datos') else 'estado-activo') }}">{{ seq.estado }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('plataforma.salud_escala_sqlite') }}</p>
+  {% endif %}
+</details>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

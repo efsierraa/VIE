@@ -12,12 +12,13 @@ from __future__ import annotations
 import logging
 import secrets
 from datetime import timedelta
+from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
 from app import i18n, integraciones, pii, recordatorios
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
-from app.models import HORAS_INVITACION, Conjunto, Invitation, User
+from app.models import HORAS_INVITACION, ROLE_ORG_ADMIN, Conjunto, Invitation, Organization, User
 from app.paises import perfil_seguro
 from app.utils import utcnow
 
@@ -34,7 +35,8 @@ def nueva_invitacion(db: Session, user: User) -> str:
     """Crea o regenera el token; devuelve el crudo y deja el cambio sin commit."""
     if user.active:
         raise ValueError(i18n.t("error.api.cuenta_ya_activa"))
-    if user.conjunto_id is None:
+    es_org_admin = user.role == ROLE_ORG_ADMIN and user.organization_id is not None
+    if user.conjunto_id is None and not es_org_admin:
         raise ValueError(i18n.t("error.invitacion.cuenta_no_conjunto"))
     token = secrets.token_urlsafe(32)
     ahora = utcnow()
@@ -155,7 +157,20 @@ async def enviar_invitacion(
     relativo para que la interfaz ofrezca el envío manual.
     """
     reg = integraciones.obtener(db, crear=True)
-    conjunto = user.conjunto or db.get(Conjunto, user.conjunto_id)
+    if user.role == ROLE_ORG_ADMIN and user.organization_id is not None:
+        org = user.organization or db.get(Organization, user.organization_id)
+        if org is None:
+            conjunto = None
+        else:
+            conjunto = SimpleNamespace(
+                name=org.name,
+                code=org.code or f"org-{org.id}",
+                pais=None,
+                active=True,
+                organization=org,
+            )
+    else:
+        conjunto = user.conjunto or db.get(Conjunto, user.conjunto_id)
     resultado = _resultado(user, token, reg, conjunto)
     envio = resultado["envio"]
     base, _origen = integraciones.resolver_url_publica(reg, base_peticion=base_peticion)

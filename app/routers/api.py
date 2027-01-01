@@ -142,8 +142,10 @@ from app.models import (
     MENSAJES_ERROR_USUARIO,
     MINUTOS_GRACIA_EDICION,
     ROLE_ADMIN,
+    ROLE_ORG_ADMIN,
     ROLE_SUPERADMIN,
     ROLES,
+    ROLES_2FA_OBLIGATORIO,
     VALID_HOURS,
     VISITOR_ROLES,
     Conjunto,
@@ -165,6 +167,8 @@ from app.models import (
     User,
     UsuarioInvalido,
     Visit,
+    generar_codigo_organizacion,
+    normalizar_busqueda_institucional,
     validar_usuario,
 )
 from app.security import (
@@ -189,7 +193,17 @@ from app.codigos import (
     separar_codigo_barras,
     timestamp_codigo_valido,
 )
-from app.tenancy import conjunto_por_codigo, exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
+from app.tenancy import (
+    conjunto_activo,
+    conjunto_activo_id,
+    conjunto_por_codigo,
+    es_admin_conjunto,
+    exigir_conjunto,
+    objeto_conjunto,
+    organizacion_por_codigo,
+    usuario_conjunto,
+    validar_codigo,
+)
 from app.utils import format_duration, patron_like, utcnow
 
 router = APIRouter(prefix="/api")
@@ -220,9 +234,10 @@ def _pais_de_usuario(user: User | None) -> str:
     conjunto cae a CO. Para altas de plataforma en otro conjunto usa
     `_pais_de_conjunto` o `_pais_de_conjunto_id`.
     """
-    if user is None or user.conjunto is None:
+    conjunto = conjunto_activo(user)
+    if user is None or conjunto is None:
         return PAIS_DEFECTO
-    return _pais_de_conjunto(user.conjunto)
+    return _pais_de_conjunto(conjunto)
 
 
 def _conservar_si_igual(valor: str | None, original: str | None) -> tuple[bool, str | None]:
@@ -2090,7 +2105,13 @@ def actualizar_perfil(
     data: PerfilIn,
     user: User = Depends(
         require_api(
-            "residente", "guarda", "admin", "piscina", ROLE_SUPERADMIN, permitir_vencida=True
+            "residente",
+            "guarda",
+            "admin",
+            "piscina",
+            ROLE_SUPERADMIN,
+            permitir_vencida=True,
+            permitir_sin_conjunto=True,
         )
     ),
     db: Session = Depends(get_db),
@@ -2101,17 +2122,18 @@ def actualizar_perfil(
     `""` o solo espacios restablece el valor por defecto (`barras`). El resto de sus datos
     (nombres, torre, apto) solo los cambia administración."""
     formato_solicitado = None
+    activo = conjunto_activo(user)
     if "formato_codigo" in data.model_fields_set:
         # Se valida antes de tocar celular o correo: un rechazo no debe dejar
         # cambios a medias en la sesión.
-        if user.role != ROLE_ADMIN:
+        if not es_admin_conjunto(user):
             raise HTTPException(403, "error.api.formato_solo_admin")
         formato_solicitado = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
         if not formato_codigo_valido(formato_solicitado):
             raise HTTPException(400, "error.api.formato_codigo_invalido")
-        if user.conjunto is None:
+        if activo is None:
             raise HTTPException(403, "error.api.cuenta_sin_conjunto_activo")
-    conjunto = user.conjunto if formato_solicitado is not None else None
+    conjunto = activo if formato_solicitado is not None else None
     cambios = []
     pais = _pais_de_usuario(user)
     nuevo_celular = None
@@ -2767,7 +2789,7 @@ def actualizar_marca_conjunto(
 def change_my_password(
     request: Request,
     data: PasswordChange,
-    user: User = Depends(require_api(permitir_vencida=True)),
+    user: User = Depends(require_api(permitir_vencida=True, permitir_sin_conjunto=True)),
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "pw-me", 10, 600)
@@ -2813,7 +2835,7 @@ class TwoFADisable(BaseModel):
 
 @router.get("/me/2fa/status")
 def estado_2fa(
-    user: User = Depends(require_api(permitir_vencida=True)),
+    user: User = Depends(require_api(permitir_vencida=True, permitir_sin_conjunto=True)),
     db: Session = Depends(get_db),
 ):
     import json
@@ -2829,7 +2851,7 @@ def estado_2fa(
 def iniciar_setup_2fa(
     request: Request,
     data: TwoFADisable,
-    user: User = Depends(require_api(permitir_vencida=True)),
+    user: User = Depends(require_api(permitir_vencida=True, permitir_sin_conjunto=True)),
     db: Session = Depends(get_db),
 ):
     from app import totp as _totp
@@ -2852,7 +2874,7 @@ def iniciar_setup_2fa(
 def confirmar_setup_2fa(
     request: Request,
     data: TwoFAVerify,
-    user: User = Depends(require_api(permitir_vencida=True)),
+    user: User = Depends(require_api(permitir_vencida=True, permitir_sin_conjunto=True)),
     db: Session = Depends(get_db),
 ):
     import json
@@ -2876,13 +2898,13 @@ def confirmar_setup_2fa(
 def desactivar_2fa(
     request: Request,
     data: TwoFADisable,
-    user: User = Depends(require_api(permitir_vencida=True)),
+    user: User = Depends(require_api(permitir_vencida=True, permitir_sin_conjunto=True)),
     db: Session = Depends(get_db),
 ):
     from app.auth import enforce_admin_2fa
 
     verificar_limite(request, "2fa-me", 10, 600)
-    if user.role in ("admin", ROLE_SUPERADMIN) and enforce_admin_2fa():
+    if user.role in ROLES_2FA_OBLIGATORIO and enforce_admin_2fa():
         raise HTTPException(400, "Administración y plataforma exigen segundo factor: no se puede desactivar")
     if not verify_password(data.actual, user.password_hash):
         registrar_intento(request, "2fa-me")
@@ -2899,7 +2921,7 @@ def desactivar_2fa(
 def regenerar_respaldo(
     request: Request,
     data: TwoFADisable,
-    user: User = Depends(require_api(permitir_vencida=True)),
+    user: User = Depends(require_api(permitir_vencida=True, permitir_sin_conjunto=True)),
     db: Session = Depends(get_db),
 ):
     import json
@@ -5137,7 +5159,7 @@ def resolver_disputa(
                 pkg.metodo_entrega,
             )
     db.commit()
-    zona = zona_horaria_efectiva(user.conjunto)
+    zona = zona_horaria_efectiva(conjunto_activo(user))
     return {
         "ok": True,
         "resuelta": ambos,
@@ -5160,15 +5182,16 @@ def detalle_disputa_admin(
     resueltos y el historial de ediciones acotado al paquete; las fotos siguen
     por sus endpoints con control de retención y rol.
     """
+    cid = exigir_conjunto(admin)
     pkg = objeto_conjunto(db, Package, admin, uuid=package_uuid)
     if pkg is None or (pkg.status != "disputa" and pkg.resuelta_at is None):
         raise HTTPException(404, "Paquete no encontrado")
-    item = paquetes_con_nombres(db, [pkg], admin.conjunto_id)[0]
+    item = paquetes_con_nombres(db, [pkg], cid)[0]
     logs = (
         db.query(EditLog)
         .options(joinedload(EditLog.editor))
         .filter(
-            EditLog.conjunto_id == admin.conjunto_id,
+            EditLog.conjunto_id == cid,
             EditLog.entity_type == "paquete",
             EditLog.entity_uuid == pkg.uuid,
         )
@@ -5176,7 +5199,7 @@ def detalle_disputa_admin(
         .limit(200)
         .all()
     )
-    zona = zona_horaria_efectiva(admin.conjunto)
+    zona = zona_horaria_efectiva(conjunto_activo(admin))
     return {"ok": True, "caso": datos_caso_api(item, logs, zona)}
 
 
@@ -5402,6 +5425,18 @@ def crear_organizacion(
     org = Organization(name=nombre)
     db.add(org)
     try:
+        db.flush()
+        codigo_org = generar_codigo_organizacion(org.name, org.id)
+        if conjunto_por_codigo(db, codigo_org) is not None:
+            codigo_org = f"org-{org.id}"
+            suf = 1
+            while (
+                conjunto_por_codigo(db, codigo_org) is not None
+                or organizacion_por_codigo(db, codigo_org) is not None
+            ):
+                codigo_org = f"org-{org.id}-{suf}"
+                suf += 1
+        org.code = codigo_org
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -5409,7 +5444,7 @@ def crear_organizacion(
     db.refresh(org)
     # Una organización no tiene conjunto: solo queda el log estructurado.
     log.info("plataforma_organizacion_creada id=%s nombre=%s por=%s", org.id, org.name, admin.username)
-    return {"ok": True, "organization": {"id": org.id, "name": org.name}}
+    return {"ok": True, "organization": {"id": org.id, "name": org.name, "code": org.code}}
 
 
 @router.patch("/plataforma/organizaciones/{organization_id}")
@@ -5521,7 +5556,10 @@ def crear_conjunto(
         .first()
     ):
         raise HTTPException(400, "Ese conjunto ya existe en la organización")
-    if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo).first():
+    if (
+        db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo).first()
+        or organizacion_por_codigo(db, codigo) is not None
+    ):
         raise HTTPException(400, "Ese código ya está en uso")
     conjunto = Conjunto(organization_id=org.id, name=nombre, code=codigo, pais=pais, active=True)
     db.add(conjunto)
@@ -5599,7 +5637,12 @@ def editar_conjunto(
         except ValueError as e:
             raise HTTPException(400, str(e))
         if codigo != conjunto.code:
-            if db.query(Conjunto).filter(Conjunto.id != conjunto.id, func.lower(Conjunto.code) == codigo).first():
+            if (
+                db.query(Conjunto)
+                .filter(Conjunto.id != conjunto.id, func.lower(Conjunto.code) == codigo)
+                .first()
+                or organizacion_por_codigo(db, codigo) is not None
+            ):
                 raise HTTPException(400, "Ese código ya está en uso")
             cambios.append(f"código: '{conjunto.code}' → '{codigo}'")
             conjunto.code = codigo
@@ -8028,3 +8071,238 @@ def estado_secuencias_plataforma(
         "secuencias": monitoreo_escala.estado_secuencias_int4(db),
         "limitador": limitador.estado_redis(),
     }
+
+
+# --- Administración multi-conjunto (org_admin, #467) --------------------------
+
+
+class OrgAdminIn(BaseModel):
+    username: str
+    nombres: str
+    apellidos: str
+    celular: str | None = None
+    email: str | None = None
+
+
+@router.get("/org/conjuntos/buscar")
+def buscar_conjuntos_org_admin(
+    request: Request,
+    q: str = "",
+    limit: int = 20,
+    user: User = Depends(
+        require_api(ROLE_ORG_ADMIN, permitir_vencida=True, permitir_sin_conjunto=True)
+    ),
+    db: Session = Depends(get_db),
+):
+    """Búsqueda remota acotada a los conjuntos activos de la organización del `org_admin`.
+
+    Devuelve solo metadatos institucionales (id, nombre, código y acceso vigente),
+    nunca PII ni registros de otras organizaciones.
+    """
+    verificar_limite(request, f"buscar-org-conjuntos:{user.id}", 120, 600)
+    registrar_intento(request, f"buscar-org-conjuntos:{user.id}")
+    tope = max(1, min(50, int(limit)))
+    consulta = (
+        db.query(Conjunto)
+        .options(
+            joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba),
+        )
+        .filter(
+            Conjunto.organization_id == user.organization_id,
+            Conjunto.active.is_(True),
+        )
+    )
+    tokens = [
+        tok for tok in normalizar_busqueda_institucional(q).split() if tok
+    ]
+    for tok in tokens[:6]:
+        patron = patron_like(tok)
+        consulta = consulta.filter(
+            or_(
+                Conjunto.name_norm.ilike(patron, escape="\\"),
+                Conjunto.code_norm.ilike(patron, escape="\\"),
+                Conjunto.name.ilike(patron, escape="\\"),
+                Conjunto.code.ilike(patron, escape="\\"),
+            )
+        )
+    filas = consulta.order_by(Conjunto.name_norm.asc(), Conjunto.id.asc()).limit(tope + 1).all()
+    has_more = len(filas) > tope
+    pagina = filas[:tope]
+    activo_id = conjunto_activo_id(user)
+    return {
+        "ok": True,
+        "activo_id": activo_id,
+        "has_more": has_more,
+        "items": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "code": c.code,
+                "suscripcion_activa": suscripciones.acceso_permitido(c),
+                "es_activo": c.id == activo_id,
+            }
+            for c in pagina
+        ],
+    }
+
+
+@router.post("/plataforma/organizaciones/{organization_id}/org-admins")
+async def crear_org_admin_plataforma(
+    organization_id: int,
+    data: OrgAdminIn,
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Crea una cuenta `org_admin` multi-conjunto para la organización y emite su invitación."""
+    org = db.get(Organization, organization_id)
+    if org is None:
+        raise HTTPException(404, "Organización no encontrada")
+    if not org.code:
+        org.code = generar_codigo_organizacion(org.name, org.id)
+        db.flush()
+    nombres = _texto(data.nombres, i18n.t("error.api.nombres_persona"), 2, 120)
+    apellidos = _texto(data.apellidos, i18n.t("error.api.apellidos_persona"), 2, 120)
+    celular, email = _contactos_invitacion(data.celular, data.email, pais=PAIS_DEFECTO)
+    try:
+        username = validar_usuario(data.username)
+    except ValueError as error:
+        raise HTTPException(400, _mensaje_error_usuario(error, data.username)) from error
+
+    def _crear_en_hilo() -> tuple[User, str]:
+        existe = (
+            db.query(User.id)
+            .filter(
+                User.role == ROLE_ORG_ADMIN,
+                User.organization_id == org.id,
+                User.conjunto_id.is_(None),
+                User.username_hash == pii.hmac_campo("username", username),
+            )
+            .first()
+        )
+        if existe:
+            raise HTTPException(
+                400, i18n.t("error.api.username_duplicado", username=username)
+            )
+        nuevo = User(
+            username=username,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            nombres=nombres,
+            apellidos=apellidos,
+            role=ROLE_ORG_ADMIN,
+            conjunto_id=None,
+            organization_id=org.id,
+            celular=celular,
+            email=email,
+            active=False,
+        )
+        db.add(nuevo)
+        try:
+            db.flush()
+            tok = invitaciones.nueva_invitacion(db, nuevo)
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                400, i18n.t("error.api.username_duplicado", username=username)
+            )
+        db.refresh(nuevo)
+        return nuevo, tok
+
+    nuevo, tok = await run_in_threadpool(_crear_en_hilo)
+    envio = await invitaciones.enviar_invitacion(
+        db, nuevo, tok, base_peticion=str(request.base_url)
+    )
+    log.info(
+        "plataforma_org_admin_creado org=%s usuario=%s por=%s",
+        org.id,
+        nuevo.username,
+        admin.username,
+    )
+    return {
+        "ok": True,
+        "org_admin": {
+            "id": nuevo.id,
+            "username": nuevo.username,
+            "nombre_completo": nuevo.nombre_completo,
+            "active": nuevo.active,
+            "totp_enabled": bool(nuevo.totp_enabled),
+        },
+        **envio,
+    }
+
+
+@router.post("/plataforma/organizaciones/{organization_id}/org-admins/{user_id}/invitar")
+async def reenviar_invitacion_org_admin(
+    organization_id: int,
+    user_id: int,
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    objetivo = (
+        db.query(User)
+        .options(joinedload(User.organization))
+        .filter(
+            User.id == user_id,
+            User.role == ROLE_ORG_ADMIN,
+            User.organization_id == organization_id,
+            User.conjunto_id.is_(None),
+        )
+        .first()
+    )
+    if objetivo is None:
+        raise HTTPException(404, "Usuario no encontrado")
+    try:
+        tok = invitaciones.nueva_invitacion(db, objetivo)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    db.commit()
+    envio = await invitaciones.enviar_invitacion(
+        db, objetivo, tok, base_peticion=str(request.base_url)
+    )
+    log.info(
+        "plataforma_org_admin_reinvitado org=%s usuario=%s por=%s",
+        organization_id,
+        objetivo.username,
+        admin.username,
+    )
+    return {"ok": True, **envio}
+
+
+@router.post("/plataforma/organizaciones/{organization_id}/org-admins/{user_id}/toggle")
+def toggle_org_admin_plataforma(
+    organization_id: int,
+    user_id: int,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    objetivo = (
+        db.query(User)
+        .filter(
+            User.id == user_id,
+            User.role == ROLE_ORG_ADMIN,
+            User.organization_id == organization_id,
+            User.conjunto_id.is_(None),
+        )
+        .first()
+    )
+    if objetivo is None:
+        raise HTTPException(404, "Usuario no encontrado")
+    objetivo.active = not bool(objetivo.active)
+    if not objetivo.active:
+        cerrar_sesion_vigente(objetivo)
+        db.query(Invitation).filter(
+            Invitation.user_id == objetivo.id,
+            Invitation.used_at.is_(None),
+            Invitation.revoked_at.is_(None),
+        ).update({Invitation.revoked_at: utcnow()}, synchronize_session="fetch")
+    db.commit()
+    log.info(
+        "plataforma_org_admin_estado org=%s usuario=%s activo=%s por=%s",
+        organization_id,
+        objetivo.username,
+        objetivo.active,
+        admin.username,
+    )
+    return {"ok": True, "active": bool(objetivo.active)}
