@@ -97,6 +97,11 @@ def enriquecer_item(item: dict, ahora: datetime | None = None) -> dict:
         if pkg.delivered_at is None
         else texto_edad(horas)
     )
+    tiene_foto = (
+        bool(item["tiene_foto"])
+        if "tiene_foto" in item
+        else bool(getattr(pkg, "photo_storage_key", None) or pkg.photo is not None)
+    )
     return {
         **item,
         "edad_horas": horas,
@@ -106,7 +111,7 @@ def enriquecer_item(item: dict, ahora: datetime | None = None) -> dict:
         "estado_caso": estado_caso(pkg),
         "exonera": exonera(pkg),
         "foto_expirada": bool(
-            pkg.photo is None
+            not tiene_foto
             and pkg.photo_delete_after is not None
             and pkg.photo_delete_after <= ahora
         ),

@@ -23,7 +23,25 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload, undefer
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, limitador, marca, modo_developer, monitoreo_escala, origen, pii, plataforma_catalogo, recordatorios, suscripciones
+from app import (
+    almacenamiento,
+    asistente_conjunto,
+    asistente_presupuesto,
+    asistente_soporte,
+    estadisticas_web,
+    i18n,
+    integraciones,
+    invitaciones,
+    limitador,
+    marca,
+    modo_developer,
+    monitoreo_escala,
+    origen,
+    pii,
+    plataforma_catalogo,
+    recordatorios,
+    suscripciones,
+)
 from app.auditoria import registrar_edicion as _registrar_edicion
 from app.busqueda_ubicacion import (
     MIN_LARGO_BUSQUEDA,
@@ -422,7 +440,17 @@ def _guardar_foto_documento(
         .first()
     )
     def aplicar(destino: DocumentEvidencePhoto) -> None:
-        destino.image = foto_info[0]
+        clave_anterior = getattr(destino, "storage_key", None)
+        img_bd, nueva_clave = almacenamiento.guardar_foto_documento(
+            conjunto_id,
+            entity_type,
+            entity_uuid,
+            foto_info[0],
+        )
+        if clave_anterior and clave_anterior != nueva_clave:
+            almacenamiento.encolar_borrado_storage(db, [clave_anterior])
+        destino.image = img_bd
+        destino.storage_key = nueva_clave
         destino.mime = foto_info[1]
         destino.created_by_id = uploaded_by.id
         destino.created_at = ahora
@@ -459,6 +487,18 @@ def _guardar_foto_documento(
 def _eliminar_foto_documento(
     db: Session, *, conjunto_id: int, entity_type: str, entity_uuid: str
 ) -> None:
+    claves = [
+        f[0]
+        for f in db.query(DocumentEvidencePhoto.storage_key)
+        .filter(
+            DocumentEvidencePhoto.conjunto_id == conjunto_id,
+            DocumentEvidencePhoto.entity_type == entity_type,
+            DocumentEvidencePhoto.entity_uuid == entity_uuid,
+            DocumentEvidencePhoto.storage_key.isnot(None),
+        )
+        .all()
+    ]
+    almacenamiento.encolar_borrado_storage(db, claves)
     db.query(DocumentEvidencePhoto).filter(
         DocumentEvidencePhoto.conjunto_id == conjunto_id,
         DocumentEvidencePhoto.entity_type == entity_type,
@@ -2975,8 +3015,10 @@ def package_dict(
         "metodo_entrega": p.metodo_entrega,
         "photo_delete_after": p.photo_delete_after.isoformat() if p.photo_delete_after else None,
     }
-    if include_photo and p.photo:
-        d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+    if include_photo:
+        foto_bytes = almacenamiento.leer_foto_paquete(p)
+        if foto_bytes:
+            d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(foto_bytes).decode()
     if incluir_email_tercero and not para_residente:
         d["tercero_email"] = p.tercero_email
     if para_residente:
@@ -3143,27 +3185,42 @@ def limpiar_fotos_vencidas(db: Session) -> int:
     total = 0
     ultimo_id = 0
     for _ in range(_MAX_LOTES_MANTENIMIENTO):
-        ids = [
-            int(fila[0])
-            for fila in db.query(Package.id)
+        filas = (
+            db.query(Package.id, Package.photo_storage_key)
             .filter(
                 Package.id > ultimo_id,
                 Package.photo_delete_after.isnot(None),
                 Package.photo_delete_after < ahora,
-                Package.photo.isnot(None),
+                or_(
+                    Package.photo_storage_key.isnot(None),
+                    Package.photo.isnot(None),
+                ),
             )
             .order_by(Package.id)
             .limit(_LOTE_MANTENIMIENTO)
             .all()
-        ]
-        if not ids:
+        )
+        if not filas:
             break
+        ids = [int(f[0]) for f in filas]
+        claves = [f[1] for f in filas if f[1]]
         ultimo_id = ids[-1]
+        almacenamiento.encolar_borrado_storage(db, claves)
         n = (
             db.query(Package)
-            .filter(Package.id.in_(ids), Package.photo.isnot(None))
+            .filter(
+                Package.id.in_(ids),
+                or_(
+                    Package.photo_storage_key.isnot(None),
+                    Package.photo.isnot(None),
+                ),
+            )
             .update(
-                {Package.photo: None, Package.photo_mime: None},
+                {
+                    Package.photo: None,
+                    Package.photo_storage_key: None,
+                    Package.photo_mime: None,
+                },
                 synchronize_session=False,
             )
         )
@@ -3178,21 +3235,23 @@ def limpiar_fotos_documento_vencidas(db: Session, conjunto_id: int | None = None
     total = 0
     ultimo_id = 0
     for _ in range(_MAX_LOTES_MANTENIMIENTO):
-        query = db.query(DocumentEvidencePhoto.id).filter(
+        query = db.query(DocumentEvidencePhoto.id, DocumentEvidencePhoto.storage_key).filter(
             DocumentEvidencePhoto.id > ultimo_id,
             DocumentEvidencePhoto.expires_at < ahora,
         )
         if conjunto_id is not None:
             query = query.filter(DocumentEvidencePhoto.conjunto_id == conjunto_id)
-        ids = [
-            int(fila[0])
-            for fila in query.order_by(DocumentEvidencePhoto.id)
+        filas = (
+            query.order_by(DocumentEvidencePhoto.id)
             .limit(_LOTE_MANTENIMIENTO)
             .all()
-        ]
-        if not ids:
+        )
+        if not filas:
             break
+        ids = [int(f[0]) for f in filas]
+        claves = [f[1] for f in filas if f[1]]
         ultimo_id = ids[-1]
+        almacenamiento.encolar_borrado_storage(db, claves)
         n = (
             db.query(DocumentEvidencePhoto)
             .filter(DocumentEvidencePhoto.id.in_(ids))
@@ -3214,10 +3273,23 @@ def _borrar_fotos_documento_por_pares(
         por_conjunto.setdefault(cid, []).append(reg_uuid)
     for cid, uuids in por_conjunto.items():
         for inicio in range(0, len(uuids), 400):
+            lote_uuids = uuids[inicio : inicio + 400]
+            claves = [
+                f[0]
+                for f in db.query(DocumentEvidencePhoto.storage_key)
+                .filter(
+                    DocumentEvidencePhoto.entity_type == tipo,
+                    DocumentEvidencePhoto.conjunto_id == cid,
+                    DocumentEvidencePhoto.entity_uuid.in_(lote_uuids),
+                    DocumentEvidencePhoto.storage_key.isnot(None),
+                )
+                .all()
+            ]
+            almacenamiento.encolar_borrado_storage(db, claves)
             db.query(DocumentEvidencePhoto).filter(
                 DocumentEvidencePhoto.entity_type == tipo,
                 DocumentEvidencePhoto.conjunto_id == cid,
-                DocumentEvidencePhoto.entity_uuid.in_(uuids[inicio : inicio + 400]),
+                DocumentEvidencePhoto.entity_uuid.in_(lote_uuids),
             ).delete(synchronize_session=False)
 
 
@@ -3283,7 +3355,9 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
     total = 0
     ultimo_id = 0
     for _ in range(_MAX_LOTES_MANTENIMIENTO):
-        query = db.query(Package.id, Package.conjunto_id, Package.uuid).filter(
+        query = db.query(
+            Package.id, Package.conjunto_id, Package.uuid, Package.photo_storage_key
+        ).filter(
             Package.id > ultimo_id,
             Package.status.in_(("entregado", "confirmado", "cancelado")),
             Package.created_at < corte,
@@ -3296,7 +3370,9 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         ids = [int(f[0]) for f in filas]
         ultimo_id = ids[-1]
         pares = [(f[1], f[2]) for f in filas]
+        claves_pkg = [f[3] for f in filas if f[3]]
         with db.begin_nested():
+            almacenamiento.encolar_borrado_storage(db, claves_pkg)
             db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
                 synchronize_session=False
             )
@@ -3416,7 +3492,8 @@ def foto_paquete(
     )
     if pkg is None:
         raise HTTPException(404, "Paquete no encontrado")
-    if not pkg.photo:
+    foto_bytes = almacenamiento.leer_foto_paquete(pkg)
+    if not foto_bytes:
         return HTMLResponse(
             content=(
                 "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
@@ -3430,7 +3507,7 @@ def foto_paquete(
             status_code=404,
         )
     return Response(
-        content=pkg.photo,
+        content=foto_bytes,
         media_type=pkg.photo_mime or "image/jpeg",
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
@@ -3453,10 +3530,13 @@ def _respuesta_foto_documento(
     if fila is None or fila.expires_at <= utcnow():
         raise HTTPException(404, "Foto de soporte no disponible")
     try:
-        jpeg = descifrar_foto_documento(fila.image)
-    except FotoDocumentoInvalida as exc:
+        cifrada = almacenamiento.leer_foto_documento_cifrada(fila)
+        jpeg = descifrar_foto_documento(cifrada)
+    except (FotoDocumentoInvalida, almacenamiento.AlmacenamientoError) as exc:
         log.error("foto_documento_ilegible entidad=%s uuid=%s", entity_type, entity_uuid)
         raise HTTPException(404, "Foto de soporte no disponible") from exc
+    if not jpeg:
+        raise HTTPException(404, "Foto de soporte no disponible")
     log.info(
         "foto_documento_vista entidad=%s uuid=%s por=%s",
         entity_type, entity_uuid, user.username,
@@ -3685,14 +3765,19 @@ def registrar_paquete(
     except ValueError as e:
         raise HTTPException(400, getattr(e, "clave", str(e)))
 
+    pkg_uuid = str(uuid4())
+    foto_bd, foto_clave = almacenamiento.guardar_foto_paquete(
+        guard.conjunto_id, pkg_uuid, foto
+    )
     pkg = Package(
         conjunto_id=guard.conjunto_id,
-        uuid=str(uuid4()),
+        uuid=pkg_uuid,
         short_code=_codigo_unico(db, Package),
         resident_id=residente.id,
         description=description,
         numero_guia=numero_guia,
-        photo=foto,
+        photo=foto_bd,
+        photo_storage_key=foto_clave,
         photo_mime=mime,
         tower=normalizar_ubicacion_manual(guard, residente.tower, residente.apartment)[0],
         apartment=residente.apartment,
@@ -4190,14 +4275,19 @@ def registrar_paquete_tercero(
     except ValueError as e:
         raise HTTPException(400, getattr(e, "clave", str(e)))
 
+    pkg_uuid = str(uuid4())
+    foto_bd, foto_clave = almacenamiento.guardar_foto_paquete(
+        conjunto_id, pkg_uuid, foto
+    )
     pkg = Package(
         conjunto_id=conjunto_id,
-        uuid=str(uuid4()),
+        uuid=pkg_uuid,
         short_code=_codigo_unico(db, Package),
         resident_id=guard.id,  # placeholder hasta que administración asigne un residente
         description=description,
         numero_guia=numero_guia,
-        photo=foto,
+        photo=foto_bd,
+        photo_storage_key=foto_clave,
         photo_mime=mime,
         tercero=True,
         nombre_tercero=nombre,
@@ -4718,7 +4808,10 @@ def cancelar_paquete(
     if pkg.status != "en_porteria":
         raise HTTPException(400, "Solo se puede cancelar un paquete en portería")
     pkg.status = "cancelado"
+    if pkg.photo_storage_key:
+        almacenamiento.encolar_borrado_storage(db, [pkg.photo_storage_key])
     pkg.photo = None
+    pkg.photo_storage_key = None
     pkg.photo_mime = None
     db.commit()
     log.info("paquete_cancelado codigo=%s por=%s", pkg.short_code, guard.username)
@@ -4743,16 +4836,30 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
     if asignados:
         db.commit()
     ids_en_porteria = [p.id for p in pkgs if p.status == "en_porteria"]
-    fotos_en_porteria = (
-        {
-            pid: foto
-            for pid, foto in db.query(Package.id, Package.photo)
-            .filter(Package.id.in_(ids_en_porteria), Package.photo.isnot(None))
+    fotos_en_porteria: dict[int, bytes] = {}
+    if ids_en_porteria:
+        for pid, foto_bd, clave_s3 in (
+            db.query(Package.id, Package.photo, Package.photo_storage_key)
+            .filter(
+                Package.id.in_(ids_en_porteria),
+                or_(
+                    Package.photo_storage_key.isnot(None),
+                    Package.photo.isnot(None),
+                ),
+            )
             .all()
-        }
-        if ids_en_porteria
-        else {}
-    )
+        ):
+            if clave_s3:
+                try:
+                    descifrada = almacenamiento.leer_foto_paquete(
+                        type("_P", (), {"photo_storage_key": clave_s3, "photo": foto_bd})()
+                    )
+                    if descifrada:
+                        fotos_en_porteria[pid] = descifrada
+                except Exception:
+                    log.warning("foto_paquete_storage_ilegible id=%s", pid)
+            elif isinstance(foto_bd, (bytes, bytearray)) and foto_bd:
+                fotos_en_porteria[pid] = bytes(foto_bd)
     out = []
     pendientes = 0
     for p in pkgs:

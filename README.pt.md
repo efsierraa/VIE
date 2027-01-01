@@ -1282,6 +1282,10 @@ inglês em
 - Monitoramento somente leitura de sequências `INT4` no PostgreSQL
   (`/api/plataforma/secuencias` e manutenção periódica) com script opt-in e runbook de
   migração para `BIGINT`; veja [docs/runbook-bigint.md](docs/runbook-bigint.md).
+- Armazenamento de objetos opcional compatível com S3/Cloudflare R2/MinIO
+  (`VIE_STORAGE_BACKEND=s3`) via SigV4 sobre `httpx`, com guarda de criptografia PII antes
+  do envio, leitura dupla, fila transacional de purga (`storage_delete_queue`) e cache
+  `ETag`/`304` em logos; veja [docs/almacenamiento-objetos.md](docs/almacenamiento-objetos.md).
 - Cabeçalhos de segurança (CSP, HSTS...), fotos validadas e sem EXIF.
 - Convites de uso único com token HMAC e vencimento em 72 horas; links ativos anteriores continuam sendo verificados até serem regenerados.
 - PII cifrada em repouso e com HMAC cego para buscas exatas, com migração idempotente, rotação de chave e redação em logs ([política](docs/pii-pt.md)).
