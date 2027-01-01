@@ -145,7 +145,7 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
     .getByRole("row")
     .filter({ hasText: "Visita Vencida E2E" });
   await expect(fila).toBeVisible();
-  await expect(fila).toContainText(/vencida|expired|expirée/);
+  await expect(fila.getByText(/^(vencida|expired|expirée)$/i)).toBeVisible();
   await expect(
     fila.getByRole("button", { name: /Ver código|View code|Voir le code/ }),
   ).toHaveCount(0);
