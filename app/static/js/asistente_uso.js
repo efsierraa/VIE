@@ -2791,7 +2791,12 @@ function enlazarEventosUso() {
   const irAPaginaUsuarios = () => {
     if (!campoPaginaUsuarios) return;
     const texto = campoPaginaUsuarios.value.trim();
-    if (!texto) return;
+    if (!texto) {
+      campoPaginaUsuarios.value = String(
+        Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1),
+      );
+      return;
+    }
     const bruto = Number(texto);
     if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
       campoPaginaUsuarios.value = String(

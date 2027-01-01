@@ -309,7 +309,9 @@
     if (botonSiguiente) botonSiguiente.disabled = paginaReportes >= paginas;
     if (campoSalto) {
       campoSalto.max = String(paginas);
-      campoSalto.value = String(paginaReportes);
+      if (document.activeElement !== campoSalto) {
+        campoSalto.value = String(paginaReportes);
+      }
       campoSalto.disabled = paginas <= 1;
     }
     if (botonIr) botonIr.disabled = paginas <= 1;

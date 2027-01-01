@@ -563,7 +563,7 @@
   <div class="paginador" id="asistente-uso-usuarios-paginador" hidden>
     <div class="paginador-controles">
       <button type="button" class="small" id="asistente-uso-usuarios-anterior">{{ t('comun.anterior') }}</button>
-      <span id="asistente-uso-usuarios-pagina"></span>
+      <span id="asistente-uso-usuarios-pagina" class="paginador-estado"></span>
       <button type="button" class="small" id="asistente-uso-usuarios-siguiente">{{ t('comun.siguiente') }}</button>
     </div>
     <div class="paginador-salto" id="asistente-uso-usuarios-salto-bloque" hidden>
@@ -1108,9 +1108,9 @@
         <span id="suscripciones-csv-vista-pagina" class="paginador-estado"></span>
         <button type="button" class="small" id="suscripciones-csv-vista-siguiente">{{ t('comun.siguiente') }}</button>
       </div>
-    <div class="paginador-salto" hidden>
-      <label class="paginador-salto-label">{{ t('comun.ir_a_pagina') }}
-        <input type="number" min="1" step="1" inputmode="numeric" id="suscripciones-csv-vista-salto" aria-label="{{ t('comun.ir_a_pagina') }}">
+      <div class="paginador-salto" hidden>
+        <label class="paginador-salto-label">{{ t('comun.ir_a_pagina') }}
+          <input type="number" min="1" step="1" inputmode="numeric" id="suscripciones-csv-vista-salto" aria-label="{{ t('comun.ir_a_pagina') }}">
         </label>
         <button type="button" class="small" id="suscripciones-csv-vista-ir">{{ t('comun.ir') }}</button>
       </div>
@@ -1144,9 +1144,9 @@
         <span id="suscripciones-csv-resultado-pagina" class="paginador-estado"></span>
         <button type="button" class="small" id="suscripciones-csv-resultado-siguiente">{{ t('comun.siguiente') }}</button>
       </div>
-    <div class="paginador-salto" hidden>
-      <label class="paginador-salto-label">{{ t('comun.ir_a_pagina') }}
-        <input type="number" min="1" step="1" inputmode="numeric" id="suscripciones-csv-resultado-salto" aria-label="{{ t('comun.ir_a_pagina') }}">
+      <div class="paginador-salto" hidden>
+        <label class="paginador-salto-label">{{ t('comun.ir_a_pagina') }}
+          <input type="number" min="1" step="1" inputmode="numeric" id="suscripciones-csv-resultado-salto" aria-label="{{ t('comun.ir_a_pagina') }}">
         </label>
         <button type="button" class="small" id="suscripciones-csv-resultado-ir">{{ t('comun.ir') }}</button>
       </div>
