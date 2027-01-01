@@ -56,6 +56,8 @@ def formato_efectivo(usuario: User | Conjunto) -> str:
     """
     if isinstance(usuario, Conjunto):
         conjunto = usuario
+    elif getattr(usuario, "_conjunto_activo", None) is not None:
+        conjunto = getattr(usuario, "_conjunto_activo")
     elif hasattr(usuario, "conjunto"):
         conjunto = usuario.conjunto
         if conjunto is None and getattr(usuario, "role", None) != ROLE_SUPERADMIN:
