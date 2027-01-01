@@ -162,6 +162,7 @@ from app.suscripciones_csv import (
     PLANTILLA_ENCABEZADO as SUSCRIPCIONES_CSV_PLANTILLA_ENCABEZADO,
 )
 from app.tenancy import (
+    CODIGO_ORG_RE,
     CODIGO_RE,
     conjunto_activo,
     conjunto_activo_id,
@@ -229,6 +230,7 @@ templates.env.globals["es_admin_conjunto"] = es_admin_conjunto
 templates.env.globals["formatear_entero"] = i18n.formatear_entero
 templates.env.globals["formatear_cop"] = suscripciones.formatear_cop
 templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
+templates.env.globals["CODIGO_ORG_PATTERN"] = CODIGO_ORG_RE.pattern
 templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 
 class _TipoLabel(Mapping):
@@ -1765,7 +1767,11 @@ def suscribirse_post(
     )
     formulario = {
         "organizacion": organizacion,
-        "codigo_organizacion": codigo_organizacion.strip().lower(),
+        "codigo_organizacion": (
+            codigo_organizacion.strip().lower()
+            if plan_normalizado == "organizacion"
+            else ""
+        ),
         "conjunto": conjunto,
         "codigo": codigo.strip().lower(),
         "pais": pais,

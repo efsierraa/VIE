@@ -93,7 +93,9 @@
 
     if (campoCodigoOrg) {
       campoCodigoOrg.addEventListener("input", () => {
-        editadoManual = Boolean(campoCodigoOrg.value.trim());
+        const valorActual = campoCodigoOrg.value.trim();
+        const sugeridoActual = campoOrg ? sugerirCodigoOrg(campoOrg.value) : "";
+        editadoManual = Boolean(valorActual) && valorActual !== sugeridoActual;
       });
     }
     if (campoOrg && campoCodigoOrg) {

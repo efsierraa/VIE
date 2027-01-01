@@ -6196,7 +6196,7 @@ button.small.org-operar-btn:focus-visible {
 .copiar-estado {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--primario, #1d6f42);
+  color: var(--verde-oscuro);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -6215,10 +6215,10 @@ button.small.org-operar-btn:focus-visible {
 }
 .plan-org-codigo-bloque {
   padding: 0.75rem 0.9rem;
-  border: 1px solid var(--borde, #d8dee4);
-  border-inline-start: 4px solid var(--primario, #1d6f42);
+  border: 1px solid var(--verde-borde);
+  border-inline-start: 4px solid var(--verde);
   border-radius: 8px;
-  background: var(--fondo-suave, #f5f9f6);
+  background: var(--verde-fondo-suave);
   margin-block-end: 0.75rem;
 }
 .plan-org-codigo-bloque .hint {

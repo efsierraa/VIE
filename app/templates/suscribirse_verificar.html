@@ -12,8 +12,9 @@
   {% if datos.es_org_admin and datos.codigo_organizacion %}
   {% set cod_org_verificado = datos.codigo_organizacion|default('') %}
   {% set cod_login_org = datos.codigo_login|default(cod_org_verificado)|default('') %}
+  <p><strong>{{ t('suscripcion.verificacion.datos_login_org', codigo_org=cod_org_verificado, usuario=(datos.username|default(''))) }}</strong></p>
   <p class="copiar-inline center">
-    <span><strong>{{ t('suscripcion.verificacion.datos_login_org', codigo_org=cod_org_verificado, usuario=(datos.username|default(''))) }}</strong> <code id="codigo-org-verificado">{{ cod_org_verificado|e }}</code></span>
+    <span>{{ t('org.codigo_acceso_etiqueta') }} <code id="codigo-org-verificado">{{ cod_org_verificado|e }}</code></span>
     <span class="copiar-control">
       <button type="button" class="small secundario copiar-boton" command="--copy" commandfor="codigo-org-verificado" aria-label="{{ t('org.copiar_codigo_aria') }}">{{ t('comun.copiar') }}</button>
       <span class="copiar-estado" role="status" aria-live="polite"></span>

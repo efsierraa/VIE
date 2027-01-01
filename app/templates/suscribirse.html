@@ -96,7 +96,7 @@
         <div class="plan-organizacion-campos" data-plan-organizacion{% if formulario.plan|default('conjunto') != 'organizacion' %} hidden{% endif %}>
           <div class="plan-org-codigo-bloque">
             <label for="codigo-organizacion">{{ t('suscribirse.codigo_organizacion') }}
-              <input id="codigo-organizacion" name="codigo_organizacion" required minlength="6" maxlength="40" pattern="org-[a-z0-9][a-z0-9-]{1,35}" title="{{ t('suscribirse.codigo_organizacion_title') }}" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="codigo-organizacion-ayuda" value="{{ formulario.codigo_organizacion|default('')|e }}" placeholder="{{ t('suscribirse.codigo_organizacion_placeholder') }}" data-codigo-organizacion>
+              <input id="codigo-organizacion" name="codigo_organizacion" required minlength="6" maxlength="40" pattern="{{ CODIGO_ORG_PATTERN }}" title="{{ t('suscribirse.codigo_organizacion_title') }}" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="codigo-organizacion-ayuda" value="{{ formulario.codigo_organizacion|default('')|e }}" placeholder="{{ t('suscribirse.codigo_organizacion_placeholder') }}" data-codigo-organizacion>
             </label>
             <p id="codigo-organizacion-ayuda" class="hint">{{ t('suscribirse.codigo_organizacion_ayuda') }}</p>
           </div>
