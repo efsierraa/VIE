@@ -2148,13 +2148,21 @@ async def enviar_recordatorios(
                 if adaptadores is not None
                 else adaptadores_actuales(sesion)
             )
-            residente_ids, residentes, por_residente, avisados = (
-                _cargar_lote_barrido(
-                    sesion,
-                    ultimo_residente_id=ultimo_residente_id,
-                    corte=corte,
+            try:
+                residente_ids, residentes, por_residente, avisados = (
+                    _cargar_lote_barrido(
+                        sesion,
+                        ultimo_residente_id=ultimo_residente_id,
+                        corte=corte,
+                    )
                 )
-            )
+            except Exception:
+                sesion.rollback()
+                log.exception(
+                    "recordatorio_lote_falló ultimo_residente_id=%s",
+                    ultimo_residente_id,
+                )
+                break
             if not residente_ids:
                 break
             ultimo_residente_id = residente_ids[-1]
@@ -2184,14 +2192,10 @@ async def enviar_recordatorios(
     return enviados
 
 
-async def bucle_recordatorios(
-    arranque_terminado: asyncio.Event | None = None,
-) -> None:
-    """Barrido periódico del lifespan; espera el arranque y coordina lock PG."""
+async def bucle_recordatorios() -> None:
+    """Barrido periódico del lifespan; coordina exclusión mutua con lock PG."""
     from app.database import LOCK_RECORDATORIOS, advisory_lock_pg
 
-    if arranque_terminado is not None:
-        await arranque_terminado.wait()
     while True:
         try:
             with advisory_lock_pg(LOCK_RECORDATORIOS) as obtenido:

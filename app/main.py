@@ -52,6 +52,8 @@ from app.database import (
     advisory_lock_pg,
     desactivar_statement_timeout,
     engine,
+    restaurar_statement_timeout,
+    sin_statement_timeout,
 )
 from app.models import ROLE_ADMIN, ROLE_SUPERADMIN, User
 from app.origen import exigir_origen
@@ -1471,21 +1473,15 @@ def _guardar_marcador_migracion(motor, clave: str, valor: str) -> None:
         return
     ahora = utcnow()
     with motor.begin() as conn:
-        actualizado = conn.execute(
+        conn.execute(
             text(
-                "UPDATE schema_migration_state SET valor = :valor, updated_at = :ahora "
-                "WHERE clave = :clave"
+                "INSERT INTO schema_migration_state (clave, valor, updated_at) "
+                "VALUES (:clave, :valor, :ahora) "
+                "ON CONFLICT (clave) DO UPDATE SET "
+                "valor = excluded.valor, updated_at = excluded.updated_at"
             ),
             {"clave": clave, "valor": valor, "ahora": ahora},
-        ).rowcount
-        if not actualizado:
-            conn.execute(
-                text(
-                    "INSERT INTO schema_migration_state (clave, valor, updated_at) "
-                    "VALUES (:clave, :valor, :ahora)"
-                ),
-                {"clave": clave, "valor": valor, "ahora": ahora},
-            )
+        )
 
 
 def _debe_omitir_migracion_pii(motor, tablas: set[str], huella: str) -> bool:
@@ -2876,10 +2872,14 @@ def _asegurar_indices_escala() -> None:
                 _vie_log.info("indices_escala_otro_worker_activo")
                 return
             with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
-                _correr(conn)
+                try:
+                    _correr(conn)
+                finally:
+                    restaurar_statement_timeout(conn)
     else:
         with engine.begin() as conn:
             _correr(conn)
+    _vie_log.info("indices_escala_verificados total=%s", len(_INDICES_ESCALA))
 
 
 def preparar_esquema() -> None:
@@ -2930,17 +2930,18 @@ def _ejecutar_mantenimiento_operativo() -> None:
             ),
         )
         for nombre, limpieza in limpiezas:
-            with SessionLocal() as db:
-                try:
-                    desactivar_statement_timeout(db.connection())
-                    limpieza(db)
-                except Exception as exc:
-                    _vie_log.warning(
-                        "mantenimiento_error tarea=%s tipo=%s",
-                        nombre,
-                        type(exc).__name__,
-                    )
-                    _rollback_barrido(db, nombre)
+            with engine.connect() as conn:
+                with sin_statement_timeout(conn):
+                    with SessionLocal(bind=conn) as db:
+                        try:
+                            limpieza(db)
+                        except Exception as exc:
+                            _vie_log.warning(
+                                "mantenimiento_error tarea=%s tipo=%s",
+                                nombre,
+                                type(exc).__name__,
+                            )
+                            _rollback_barrido(db, nombre)
 
 
 async def _bucle_mantenimiento(

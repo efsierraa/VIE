@@ -101,6 +101,23 @@ def test_opciones_pool_y_advisory_lock_pg():
     assert "pg_advisory_unlock" in ejecutadas[1][0]
     assert cerradas == [True]
 
+    # Verifica que sin_statement_timeout desactiva y restaura en PG incluso ante error.
+    sentencias_timeout: list[str] = []
+
+    class _ConnTimeout:
+        dialect = SimpleNamespace(name="postgresql")
+
+        def in_transaction(self):
+            return False
+
+        def exec_driver_sql(self, sql):
+            sentencias_timeout.append(sql)
+
+    with pytest.raises(RuntimeError, match="fallo_timeout"):
+        with db_mod.sin_statement_timeout(_ConnTimeout(), env={"VIE_DB_STATEMENT_TIMEOUT_MS": "25000"}):
+            raise RuntimeError("fallo_timeout")
+    assert sentencias_timeout == ["SET statement_timeout = 0", "SET statement_timeout = 25000"]
+
 
 def test_indices_escala_presentes_y_recuperacion_indisvalid():
     insp = inspect(db_mod.engine)

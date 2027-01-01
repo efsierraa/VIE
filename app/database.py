@@ -104,14 +104,20 @@ def _configurar_eventos_conexion(motor_engine, url: str, env=None) -> None:
     if motor == "sqlite":
         parsed = make_url(url)
         en_memoria = not parsed.database or parsed.database == ":memory:"
+        wal_aplicado = False
 
         @event.listens_for(motor_engine, "connect")
         def _pragmas_sqlite(dbapi_conn, _conn_record):
+            nonlocal wal_aplicado
+            if getattr(dbapi_conn, "in_transaction", False):
+                return
             cursor = dbapi_conn.cursor()
             try:
                 cursor.execute(f"PRAGMA busy_timeout={SQLITE_BUSY_TIMEOUT_MS}")
                 if not en_memoria:
-                    cursor.execute("PRAGMA journal_mode=WAL")
+                    if not wal_aplicado:
+                        cursor.execute("PRAGMA journal_mode=WAL")
+                        wal_aplicado = True
                     cursor.execute("PRAGMA synchronous=NORMAL")
             except Exception as exc:
                 log.warning("sqlite_pragma_error tipo=%s", type(exc).__name__)
@@ -194,6 +200,36 @@ def desactivar_statement_timeout(conn) -> None:
     """Desactiva `statement_timeout` en la sesión/transacción PG de mantenimiento."""
     if conn.dialect.name == "postgresql":
         conn.exec_driver_sql("SET statement_timeout = 0")
+
+
+def restaurar_statement_timeout(conn, env=None) -> None:
+    """Restaura `statement_timeout` antes de devolver la conexión PG al pool."""
+    if conn.dialect.name != "postgresql":
+        return
+    entorno = os.environ if env is None else env
+    timeout_ms = _entero_entorno(
+        entorno, "VIE_DB_STATEMENT_TIMEOUT_MS", STATEMENT_TIMEOUT_MS_DEFECTO, minimo=0
+    )
+    try:
+        if getattr(conn, "in_transaction", lambda: False)():
+            conn.rollback()
+        conn.exec_driver_sql(f"SET statement_timeout = {timeout_ms}")
+        if getattr(conn, "in_transaction", lambda: False)():
+            conn.commit()
+    except Exception as exc:
+        log.warning("pg_restaurar_statement_timeout_error tipo=%s", type(exc).__name__)
+
+
+@contextmanager
+def sin_statement_timeout(conn, env=None):
+    """Contexto que desactiva `statement_timeout` en PG y lo restaura en `finally`."""
+    desactivar_statement_timeout(conn)
+    if conn.dialect.name == "postgresql" and getattr(conn, "in_transaction", lambda: False)():
+        conn.commit()
+    try:
+        yield
+    finally:
+        restaurar_statement_timeout(conn, env=env)
 
 
 def get_db():
