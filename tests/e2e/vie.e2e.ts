@@ -140,6 +140,7 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
   browser,
 }) => {
   await iniciarSesion({ app, screen, browser }, "residente");
+  await expect(browser).toHaveURL("/residente");
   await browser.goto("/residente");
   const fila = screen
     .getByRole("row")
@@ -154,7 +155,7 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
   ).toHaveCount(0);
   await expect(
     fila.getByRole("link", {
-      name: /Descargar imagen del pase|Download pass image|Baixar imagem do passe|Télécharger l’image du laissez-passer/i,
+      name: /Descargar imagen|Download image|Download pass image|Baixar imagem|Télécharger l’image/i,
     }),
   ).toHaveCount(0);
 });
