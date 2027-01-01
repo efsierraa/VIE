@@ -1511,19 +1511,17 @@ def _debe_omitir_migracion_pii(motor, tablas: set[str], huella: str) -> bool:
     return True
 
 
-def _rotar_fotos_paquete_s3(motor, clave_tabla: str = "id") -> int:
+def _rotar_fotos_paquete_s3(motor) -> int:
     """Re-cifra fotos de paquetes alojadas en Object Storage durante rotación de VIE_PII_KEY."""
-    if clave_tabla != "id":
-        raise ValueError(f"Clave de tabla no soportada: {clave_tabla}")
     rotadas = 0
     ultimo_s3_id = 0
     while True:
         with motor.connect() as conn:
             filas_s3 = conn.execute(
                 text(
-                    f"SELECT {clave_tabla}, photo_storage_key FROM packages "
-                    f"WHERE photo_storage_key IS NOT NULL AND {clave_tabla} > :ultimo "
-                    f"ORDER BY {clave_tabla} LIMIT 50"
+                    "SELECT id, photo_storage_key FROM packages "
+                    "WHERE photo_storage_key IS NOT NULL AND photo_storage_key <> '' "
+                    "AND id > :ultimo ORDER BY id LIMIT 50"
                 ),
                 {"ultimo": ultimo_s3_id},
             ).all()
@@ -1531,6 +1529,7 @@ def _rotar_fotos_paquete_s3(motor, clave_tabla: str = "id") -> int:
             break
         for fila_id, clave_s3 in filas_s3:
             try:
+                almacenamiento.validar_storage_key(clave_s3)
                 raw_s3 = almacenamiento.descargar_objeto(clave_s3)
             except almacenamiento.AlmacenamientoError as exc:
                 _vie_log.warning(
@@ -1565,7 +1564,10 @@ def _rotar_fotos_paquete_s3(motor, clave_tabla: str = "id") -> int:
                         fila_id,
                         type(exc).__name__,
                     )
-                    continue
+                    raise RuntimeError(
+                        f"No se pudo re-subir la foto rotada packages.photo_storage_key id={fila_id}; "
+                        "la rotación de VIE_PII_KEY quedó incompleta"
+                    ) from exc
                 rotadas += 1
         ultimo_s3_id = filas_s3[-1][0]
     return rotadas
@@ -1810,7 +1812,7 @@ def _migrar_pii(*, usar_marcador: bool = False) -> None:
                 or os.environ.get("VIE_FORZAR_MIGRACION_PII") == "1"
             )
         ):
-            resumen["fotos"] += _rotar_fotos_paquete_s3(engine, clave_tabla)
+            resumen["fotos"] += _rotar_fotos_paquete_s3(engine)
 
         for hash_col, _origen, _campo in hashes:
             with engine.begin() as conn:
@@ -2469,17 +2471,21 @@ def _agregar_columnas_storage() -> None:
         ("document_evidence_photos", "storage_key"),
         ("marca_logos", "storage_key"),
     )
+    dialecto_postgres = engine.dialect.name == "postgresql"
     for tabla, columna in cambios:
         if tabla not in tablas:
             continue
         cols = {c["name"] for c in inspect(engine).get_columns(tabla)}
         if columna in cols:
             continue
+        sentencia = (
+            f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS {columna} VARCHAR(255)"
+            if dialecto_postgres
+            else f"ALTER TABLE {tabla} ADD COLUMN {columna} VARCHAR(255)"
+        )
         try:
             with engine.begin() as conn:
-                conn.exec_driver_sql(
-                    f"ALTER TABLE {tabla} ADD COLUMN {columna} VARCHAR(255)"
-                )
+                conn.exec_driver_sql(sentencia)
         except SQLAlchemyError as error:
             actuales = {c["name"] for c in inspect(engine).get_columns(tabla)}
             if columna not in actuales:

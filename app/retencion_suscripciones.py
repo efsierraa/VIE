@@ -259,6 +259,18 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
     if usuario_ids:
         for inicio in range(0, len(usuario_ids), _LOTE_IDS):
             lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            claves_ajenas = [
+                f[0]
+                for f in db.query(Package.photo_storage_key)
+                .filter(
+                    Package.conjunto_id != conjunto_id,
+                    Package.resident_id.in_(lote),
+                    Package.photo_storage_key.isnot(None),
+                )
+                .all()
+            ]
+            if claves_ajenas:
+                almacenamiento.encolar_borrado_storage(db, claves_ajenas)
             conteo["paquetes"] += (
                 db.query(Package)
                 .filter(

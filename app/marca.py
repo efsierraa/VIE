@@ -300,7 +300,13 @@ def procesar_logo(archivo: UploadFile) -> dict:
     }
 
 
-def _borrar_logos(db: Session, *, organization_id: int | None = None, conjunto_id: int | None = None) -> int:
+def _borrar_logos(
+    db: Session,
+    *,
+    organization_id: int | None = None,
+    conjunto_id: int | None = None,
+    conservar_clave: str | None = None,
+) -> int:
     if (organization_id is None) == (conjunto_id is None):
         raise ValueError("Ámbito de logo no definido")
     consulta = db.query(MarcaLogo)
@@ -313,6 +319,7 @@ def _borrar_logos(db: Session, *, organization_id: int | None = None, conjunto_i
         for fila in consulta.with_entities(MarcaLogo.storage_key)
         .filter(MarcaLogo.storage_key.isnot(None))
         .all()
+        if fila[0] and fila[0] != conservar_clave
     ]
     if claves:
         almacenamiento.encolar_borrado_storage(db, claves)
@@ -328,15 +335,17 @@ def _guardar_logo(
     actor: User,
 ) -> None:
     if organization is not None:
-        _borrar_logos(db, organization_id=organization.id)
-        # El DELETE de SQLAlchemy se emite al ejecutarlo; el flush deja
-        # explícito el orden antes del INSERT del nuevo logo.
-        db.flush()
         imagen_bd, storage_key = almacenamiento.guardar_logo(
             organization_id=organization.id,
             sha256=datos["sha256"],
             png_bytes=datos["bytes"],
         )
+        _borrar_logos(
+            db, organization_id=organization.id, conservar_clave=storage_key
+        )
+        # El DELETE de SQLAlchemy se emite al ejecutarlo; el flush deja
+        # explícito el orden antes del INSERT del nuevo logo.
+        db.flush()
         organization.logo_sha256 = datos["sha256"]
         db.add(
             MarcaLogo(
@@ -352,13 +361,15 @@ def _guardar_logo(
             )
         )
     elif conjunto is not None:
-        _borrar_logos(db, conjunto_id=conjunto.id)
-        db.flush()
         imagen_bd, storage_key = almacenamiento.guardar_logo(
             conjunto_id=conjunto.id,
             sha256=datos["sha256"],
             png_bytes=datos["bytes"],
         )
+        _borrar_logos(
+            db, conjunto_id=conjunto.id, conservar_clave=storage_key
+        )
+        db.flush()
         conjunto.logo_sha256 = datos["sha256"]
         db.add(
             MarcaLogo(
@@ -417,12 +428,14 @@ def obtener_logo_bytes(
     if fila is None:
         return None
     try:
-        return almacenamiento.leer_logo(fila[0], fila[1])
+        datos = almacenamiento.leer_logo(fila[0], fila[1])
+        if datos is not None:
+            return datos
     except almacenamiento.AlmacenamientoError:
         log.warning("logo_lectura_storage_fallida key_presente=%s", bool(fila[0]))
-        if isinstance(fila[1], (bytes, bytearray)) and fila[1]:
-            return bytes(fila[1])
-        return None
+    if isinstance(fila[1], (bytes, bytearray)) and fila[1]:
+        return bytes(fila[1])
+    return None
 
 
 def actualizar_marca_conjunto(

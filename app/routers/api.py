@@ -439,14 +439,15 @@ def _guardar_foto_documento(
         )
         .first()
     )
+    img_bd, nueva_clave = almacenamiento.guardar_foto_documento(
+        conjunto_id,
+        entity_type,
+        entity_uuid,
+        foto_info[0],
+    )
+
     def aplicar(destino: DocumentEvidencePhoto) -> None:
         clave_anterior = getattr(destino, "storage_key", None)
-        img_bd, nueva_clave = almacenamiento.guardar_foto_documento(
-            conjunto_id,
-            entity_type,
-            entity_uuid,
-            foto_info[0],
-        )
         if clave_anterior and clave_anterior != nueva_clave:
             almacenamiento.encolar_borrado_storage(db, [clave_anterior])
         destino.image = img_bd
@@ -3540,6 +3541,12 @@ def _respuesta_foto_documento(
         log.error("foto_documento_ilegible entidad=%s uuid=%s", entity_type, entity_uuid)
         raise HTTPException(404, "Foto de soporte no disponible") from exc
     if not jpeg:
+        log.error(
+            "foto_documento_vacia entidad=%s uuid=%s storage_key=%s",
+            entity_type,
+            entity_uuid,
+            bool(getattr(fila, "storage_key", None)),
+        )
         raise HTTPException(404, "Foto de soporte no disponible")
     log.info(
         "foto_documento_vista entidad=%s uuid=%s por=%s",
@@ -3787,7 +3794,16 @@ def registrar_paquete(
         apartment=residente.apartment,
     )
     db.add(pkg)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        if foto_clave:
+            try:
+                almacenamiento.borrar_objeto(foto_clave)
+            except almacenamiento.AlmacenamientoError:
+                log.warning("paquete_foto_huerfana_no_borrada uuid=%s", pkg_uuid)
+        raise
     db.refresh(pkg)
     # Después de responder: un fallo de red no tumba ni retrasa al guarda.
     background.add_task(recordatorios.notificar_paquete_nuevo, pkg.id)
@@ -4304,7 +4320,16 @@ def registrar_paquete_tercero(
         apartment=apartment,
     )
     db.add(pkg)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        if foto_clave:
+            try:
+                almacenamiento.borrar_objeto(foto_clave)
+            except almacenamiento.AlmacenamientoError:
+                log.warning("paquete_tercero_foto_huerfana_no_borrada uuid=%s", pkg_uuid)
+        raise
     db.refresh(pkg)
     background.add_task(recordatorios.notificar_paquete_tercero, pkg.id)
     log.info(

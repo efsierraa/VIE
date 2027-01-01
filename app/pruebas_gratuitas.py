@@ -930,12 +930,12 @@ def _purgar_datos_de_conjuntos(
                 )
 
     claves_storage: list[str] = []
-    if conjunto_ids:
+    for lote in _lotes(conjunto_ids):
         claves_storage.extend(
             f[0]
             for f in db.query(DocumentEvidencePhoto.storage_key)
             .filter(
-                DocumentEvidencePhoto.conjunto_id.in_(conjunto_ids),
+                DocumentEvidencePhoto.conjunto_id.in_(lote),
                 DocumentEvidencePhoto.storage_key.isnot(None),
             )
             .all()
@@ -944,7 +944,7 @@ def _purgar_datos_de_conjuntos(
             f[0]
             for f in db.query(Package.photo_storage_key)
             .filter(
-                Package.conjunto_id.in_(conjunto_ids),
+                Package.conjunto_id.in_(lote),
                 Package.photo_storage_key.isnot(None),
             )
             .all()
@@ -953,7 +953,7 @@ def _purgar_datos_de_conjuntos(
             f[0]
             for f in db.query(MarcaLogo.storage_key)
             .filter(
-                MarcaLogo.conjunto_id.in_(conjunto_ids),
+                MarcaLogo.conjunto_id.in_(lote),
                 MarcaLogo.storage_key.isnot(None),
             )
             .all()

@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, undefer
 
 from app import almacenamiento, pii
@@ -71,15 +72,20 @@ def migrar_lote_storage(
 
     # 1. Package.photo (se cifra con pii.cifrar_bytes antes de subir).
     q_pkgs = (
-        db.query(Package)
-        .options(undefer(Package.photo))
+        db.query(Package.id)
         .filter(Package.photo.isnot(None), Package.photo_storage_key.is_(None))
     )
     if conjunto_id is not None:
         q_pkgs = q_pkgs.filter(Package.conjunto_id == conjunto_id)
-    pkgs = q_pkgs.order_by(Package.id).limit(lote).all()
-    for pkg in pkgs:
-        if not pkg.photo:
+    pkg_ids = [r[0] for r in q_pkgs.order_by(Package.id).limit(lote).all()]
+    for pkg_id in pkg_ids:
+        pkg = (
+            db.query(Package)
+            .options(undefer(Package.photo))
+            .filter(Package.id == pkg_id)
+            .first()
+        )
+        if pkg is None or not pkg.photo:
             continue
         try:
             cifrada = pii.cifrar_bytes(bytes(pkg.photo))
@@ -93,14 +99,14 @@ def migrar_lote_storage(
                 pkg.photo = None
             db.commit()
             migrados["packages"] += 1
-        except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError):
+        except (almacenamiento.AlmacenamientoError, pii.PiiDescifradoError, SQLAlchemyError) as exc:
             db.rollback()
             migrados["errores"] += 1
+            print(f"[warn] package id={pkg_id} omitido: {type(exc).__name__}", file=sys.stderr)
 
     # 2. DocumentEvidencePhoto.image (ya viene cifrada con Fernet en BD).
     q_docs = (
-        db.query(DocumentEvidencePhoto)
-        .options(undefer(DocumentEvidencePhoto.image))
+        db.query(DocumentEvidencePhoto.id)
         .filter(
             DocumentEvidencePhoto.storage_key.is_(None),
             DocumentEvidencePhoto.image.isnot(None),
@@ -108,9 +114,15 @@ def migrar_lote_storage(
     )
     if conjunto_id is not None:
         q_docs = q_docs.filter(DocumentEvidencePhoto.conjunto_id == conjunto_id)
-    docs = q_docs.order_by(DocumentEvidencePhoto.id).limit(lote).all()
-    for doc in docs:
-        if not doc.image:
+    doc_ids = [r[0] for r in q_docs.order_by(DocumentEvidencePhoto.id).limit(lote).all()]
+    for doc_id in doc_ids:
+        doc = (
+            db.query(DocumentEvidencePhoto)
+            .options(undefer(DocumentEvidencePhoto.image))
+            .filter(DocumentEvidencePhoto.id == doc_id)
+            .first()
+        )
+        if doc is None or not doc.image:
             continue
         try:
             datos = bytes(doc.image)
@@ -126,21 +138,27 @@ def migrar_lote_storage(
                 doc.image = b""
             db.commit()
             migrados["document_evidence_photos"] += 1
-        except almacenamiento.AlmacenamientoError:
+        except (almacenamiento.AlmacenamientoError, SQLAlchemyError) as exc:
             db.rollback()
             migrados["errores"] += 1
+            print(f"[warn] document_evidence_photo id={doc_id} omitido: {type(exc).__name__}", file=sys.stderr)
 
     # 3. MarcaLogo.imagen (PNG no-PII, cacheable por hash inmutable).
     q_logos = (
-        db.query(MarcaLogo)
-        .options(undefer(MarcaLogo.imagen))
+        db.query(MarcaLogo.id)
         .filter(MarcaLogo.storage_key.is_(None), MarcaLogo.imagen.isnot(None))
     )
     if conjunto_id is not None:
         q_logos = q_logos.filter(MarcaLogo.conjunto_id == conjunto_id)
-    logos = q_logos.order_by(MarcaLogo.id).limit(lote).all()
-    for logo in logos:
-        if not logo.imagen:
+    logo_ids = [r[0] for r in q_logos.order_by(MarcaLogo.id).limit(lote).all()]
+    for logo_id in logo_ids:
+        logo = (
+            db.query(MarcaLogo)
+            .options(undefer(MarcaLogo.imagen))
+            .filter(MarcaLogo.id == logo_id)
+            .first()
+        )
+        if logo is None or not logo.imagen:
             continue
         sha = (logo.sha256 or "").strip().lower()
         if (
@@ -168,9 +186,10 @@ def migrar_lote_storage(
                 logo.imagen = b""
             db.commit()
             migrados["marca_logos"] += 1
-        except almacenamiento.AlmacenamientoError:
+        except (almacenamiento.AlmacenamientoError, SQLAlchemyError) as exc:
             db.rollback()
             migrados["errores"] += 1
+            print(f"[warn] marca_logo id={logo_id} omitido: {type(exc).__name__}", file=sys.stderr)
 
     return migrados
 
