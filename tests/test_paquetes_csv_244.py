@@ -264,7 +264,7 @@ def test_preview_valida_sin_crear_y_errores_por_fila(client):
         assert p.recibido_por == "CSV244 Guarda"
         assert p.importado_contingencia is True
         assert p.clave_contingencia.startswith("auto:")
-        assert p.short_code and len(p.short_code) == 6
+        assert p.short_code and len(p.short_code) == 8
         assert p.photo is None
 
 

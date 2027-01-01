@@ -414,13 +414,17 @@ def estado_admin_no_disponible(conjunto_id: int) -> dict:
     }
 
 
-def estado_admin_seguro(conjunto_id: int) -> dict:
-    """Lee el estado con sesión propia; nunca propaga SQLAlchemyError.
+def estado_admin_seguro(conjunto_id: int, db: Session | None = None) -> dict:
+    """Lee el estado sin propagar SQLAlchemyError.
 
-    Ante cualquier fallo devuelve el bloque de estado no disponible para que
-    las vistas puedan seguir renderizando sin 500.
+    Si recibe una sesión existente (`db`), la reutiliza dentro de un savepoint
+    para evitar abrir una segunda conexión del pool mientras la petición ya
+    retiene una (`Depends(get_db)`). Si no recibe sesión, abre una propia.
     """
     try:
+        if db is not None:
+            with db.begin_nested():
+                return estado_admin(db, conjunto_id)
         with SessionLocal() as db_propia:
             return estado_admin(db_propia, conjunto_id)
     except Exception as exc:

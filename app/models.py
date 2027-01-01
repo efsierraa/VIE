@@ -245,7 +245,7 @@ class MarcaLogo(Base):
     tamano = Column(Integer, nullable=False)
     imagen = deferred(Column(LargeBinary, nullable=False))
     creado_por_id = Column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     creado_at = Column(DateTime, default=utcnow, nullable=False)
 
@@ -271,7 +271,7 @@ class AuditoriaMarcaOrganizacion(Base):
         index=True,
     )
     actor_id = Column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     actor_username = Column(pii.PiiText, nullable=False)
     accion = Column(String(20), nullable=False)  # tema | logo | tema_y_logo
@@ -289,6 +289,15 @@ class User(Base):
     # La unicidad se define aquí para que una base nueva la cree con create_all.
     __table_args__ = (
         Index("uq_users_conjunto_username_hash", "conjunto_id", "username_hash", unique=True),
+        Index("ix_users_username_hash", "username_hash"),
+        Index("ix_users_conjunto_role_active", "conjunto_id", "role", "active"),
+        Index("ix_users_role_conjunto", "role", "conjunto_id"),
+        Index(
+            "ix_users_developer_mode",
+            "id",
+            sqlite_where=text("developer_mode = 1"),
+            postgresql_where=text("developer_mode IS TRUE"),
+        ),
         # Los NULL no colisionan en el índice compuesto: el superadministrador
         # (sin conjunto) necesita su propia unicidad de usuario.
         Index(
@@ -355,6 +364,15 @@ class Invitation(Base):
     distintos: solo `used_at` garantiza que la cuenta tenga una clave conocida."""
 
     __tablename__ = "invitations"
+    __table_args__ = (
+        Index(
+            "ix_invitations_vigentes",
+            "user_id",
+            "expires_at",
+            sqlite_where=text("used_at IS NULL AND revoked_at IS NULL"),
+            postgresql_where=text("used_at IS NULL AND revoked_at IS NULL"),
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
@@ -369,6 +387,16 @@ class Invitation(Base):
 
 class Visit(Base):
     __tablename__ = "visits"
+    __table_args__ = (
+        Index("ix_visits_resident_id_id", "resident_id", "id"),
+        Index("ix_visits_conjunto_status_expires", "conjunto_id", "status", "expires_at"),
+        Index("ix_visits_conjunto_entry_at", "conjunto_id", "entry_at"),
+        Index("ix_visits_conjunto_id_id", "conjunto_id", "id"),
+        Index("ix_visits_status_expires", "status", "expires_at"),
+        Index("ix_visits_status_created", "status", "created_at"),
+        Index("ix_visits_entry_guard_id", "entry_guard_id"),
+        Index("ix_visits_exit_guard_id", "exit_guard_id"),
+    )
 
     id = Column(Integer, primary_key=True)
     uuid = Column(String(36), unique=True, nullable=False, index=True)
@@ -459,6 +487,15 @@ class Package(Base):
         # uq_packages_contingencia_guia_porteria debe espejar la condición
         # declarada en _agregar_columnas_contingencia_paquetes (app/main.py).
         Index("ix_packages_conjunto_tercero_estado", "conjunto_id", "tercero", "status"),
+        Index("ix_packages_resident_id_id", "resident_id", "id"),
+        Index("ix_packages_resident_status_delivered", "resident_id", "status", "delivered_at"),
+        Index("ix_packages_conjunto_status_created", "conjunto_id", "status", "created_at"),
+        Index("ix_packages_conjunto_status_delivered", "conjunto_id", "status", "delivered_at"),
+        Index("ix_packages_conjunto_id_id", "conjunto_id", "id"),
+        Index("ix_packages_status_delivered", "status", "delivered_at"),
+        Index("ix_packages_status_created", "status", "created_at"),
+        Index("ix_packages_photo_delete_after", "photo_delete_after"),
+        Index("ix_packages_delivered_by", "delivered_by"),
         Index(
             "uq_packages_contingencia_guia_porteria",
             "conjunto_id",
@@ -481,7 +518,7 @@ class Package(Base):
     description = Column(pii.PiiDescripcion)
     description_hash = Column(String(64), index=True)
     numero_guia = Column(String(40), index=True)  # opcional: código de barras de la etiqueta
-    photo = Column(pii.PiiBinary)
+    photo = deferred(Column(pii.PiiBinary))
     photo_mime = Column(String(40))
     status = Column(String(20), default="en_porteria", nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
@@ -564,9 +601,11 @@ class DocumentEvidencePhoto(Base):
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id", ondelete="CASCADE"), nullable=False, index=True)
     entity_type = Column(String(10), nullable=False)  # visita | paquete
     entity_uuid = Column(String(36), nullable=False)
-    image = Column(LargeBinary, nullable=False)  # JPEG cifrado con Fernet
+    image = deferred(Column(LargeBinary, nullable=False))  # JPEG cifrado con Fernet
     mime = Column(String(40), nullable=False, default="image/jpeg")
-    created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at = Column(DateTime, default=utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=False, index=True)
 
@@ -586,7 +625,9 @@ class PackageDocumentCheck(Base):
         Integer, ForeignKey("packages.id", ondelete="CASCADE"), nullable=False, index=True
     )
     package_uuid = Column(String(36), nullable=False, index=True)
-    verifier_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    verifier_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     formato = Column(String(16))
     coincide = Column(Boolean, nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
@@ -613,6 +654,12 @@ class NotificationLog(Base):
             "canal",
             "estado",
         ),
+        Index(
+            "ix_notification_logs_pkg_estado_enviado",
+            "package_id",
+            "estado",
+            "enviado_at",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -634,6 +681,14 @@ class PoolAccess(Base):
     """
 
     __tablename__ = "pool_access"
+    __table_args__ = (
+        Index("ix_pool_access_conjunto_exit_at", "conjunto_id", "exit_at"),
+        Index("ix_pool_access_conjunto_entry_at", "conjunto_id", "entry_at"),
+        Index("ix_pool_access_acompanante_id", "acompanante_acceso_id"),
+        Index("ix_pool_access_resident_id", "resident_id"),
+        Index("ix_pool_access_entry_guard_id", "entry_guard_id"),
+        Index("ix_pool_access_exit_guard_id", "exit_guard_id"),
+    )
 
     id = Column(Integer, primary_key=True)
     persona_tipo = Column(String(10), nullable=False)  # adulto | nino | invitado
@@ -657,6 +712,10 @@ class EditLog(Base):
     """Control de ediciones: qué cambió, quién y cuándo, en datos manuales."""
 
     __tablename__ = "edit_logs"
+    __table_args__ = (
+        Index("ix_edit_logs_conjunto_id_id", "conjunto_id", "id"),
+        Index("ix_edit_logs_editor_id", "editor_id"),
+    )
 
     id = Column(Integer, primary_key=True)
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
@@ -798,6 +857,10 @@ class Feedback(Base):
     reporte se guarda siempre, aunque falle el issue."""
 
     __tablename__ = "feedback"
+    __table_args__ = (
+        Index("ix_feedback_user_created", "user_id", "created_at"),
+        Index("ix_feedback_created_id", "created_at", "id"),
+    )
 
     id = Column(Integer, primary_key=True)
     uuid = Column(String(36), unique=True, nullable=False, index=True)
@@ -1146,6 +1209,24 @@ class AsistenteUsoEvento(Base):
             "fecha_utc",
             "username_hash",
         ),
+        Index(
+            "ix_asistente_uso_conjunto_origen_fecha",
+            "conjunto_id",
+            "clave_origen",
+            "fecha_utc",
+        ),
+        Index(
+            "ix_asistente_uso_origen_fecha_estado",
+            "clave_origen",
+            "fecha_utc",
+            "estado",
+        ),
+        Index(
+            "ix_asistente_uso_origen_creado_id",
+            "clave_origen",
+            "created_at",
+            "id",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -1279,6 +1360,9 @@ class Suscripcion(Base):
             "proveedor IN ('mercadopago', 'manual')",
             name="ck_suscripcion_proveedor",
         ),
+        Index("ix_suscripciones_estado_periodo_fin", "estado", "periodo_fin"),
+        Index("ix_suscripciones_estado_gracia", "estado", "gracia_hasta"),
+        Index("ix_suscripciones_estado_cancelada", "estado", "cancelada_en"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -1302,6 +1386,10 @@ class Suscripcion(Base):
     gracia_hasta = Column(DateTime)
     cancelar_al_final = Column(Boolean, default=False, nullable=False)
     cancelada_en = Column(DateTime)
+    # Marca persistente de purga por retención de 6 meses (#466): evita
+    # re-escanear y re-purgar eternamente suscripciones ya vaciadas. Se limpia
+    # a NULL si el Conjunto reactiva su suscripción.
+    datos_purgados_en = Column(DateTime, nullable=True, index=True)
     # Primera vez que se sirvió la confirmación pública de compra a este
     # navegador; evita contar dos veces la conversión en Google Ads (#386).
     conversion_google_en = Column(DateTime)
@@ -1564,4 +1652,20 @@ class IntegrationSetting(Base):
     plantilla_paquete_sid = Column(String(100), default="", nullable=False)
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class SchemaMigrationState(Base):
+    """Marcadores persistentes de migraciones de datos idempotentes (#466).
+
+    Evita re-escanear tablas completas en cada arranque cuando la migración
+    (por ejemplo `_migrar_pii` para el esquema y clave vigentes) ya completó.
+    Solo almacena huellas HMAC con separación de dominio o versiones, nunca
+    claves ni PII.
+    """
+
+    __tablename__ = "schema_migration_state"
+
+    clave = Column(String(80), primary_key=True)
+    valor = Column(String(128), nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 

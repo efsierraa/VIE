@@ -77,8 +77,12 @@ traitement et enregistrement auprès de la SIC le cas échéant.
 3. Vérifiez que l’application démarre, permet la connexion et affiche un enregistrement
    avec PII ; retirez ensuite `VIE_PII_KEY_PREVIA`.
 
-Le script est idempotent et n’imprime ni PII ni clé. Conservez une copie de la clé hors
-de la base et des sauvegardes : sans elle, les données chiffrées ne sont pas récupérables.
+Le script est idempotent et n’imprime ni PII ni clé. Au démarrage normal,
+`_ensure_schema()` enregistre dans `schema_migration_state` une empreinte
+HMAC-SHA-256 du schéma PII et de la clé active pour éviter un balayage complet une
+fois migré ; définir `VIE_PII_KEY_PREVIA` ou `VIE_FORZAR_MIGRACION_PII=1` force
+toujours un passage complet. Conservez une copie de la clé hors de la base et des
+sauvegardes : sans elle, les données chiffrées ne sont pas récupérables.
 
 ## Inventaire des champs
 

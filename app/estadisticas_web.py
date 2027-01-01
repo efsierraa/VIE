@@ -386,12 +386,15 @@ def restablecer_buffer() -> None:
         _descartadas = 0
 
 
-def volcar_pendientes() -> int:
-    """Vuelca el búfer acotado en una sesión propia y upsert por lotes.
+_LOTE_VOLCADO = 200
 
-    Devuelve las visitas escritas. Ante un error de base descarta el lote y lo
-    registra (fail-open): un commit ambiguo no se reintenta para no duplicar
-    visitas. No guarda ni registra IP, ciudad ni ruta.
+
+def volcar_pendientes() -> int:
+    """Vuelca el búfer acotado en una sesión propia y upsert por lotes ordenados.
+
+    Devuelve las visitas escritas. Divide el volcado en tandas ordenadas por
+    clave para evitar deadlocks entre réplicas y timeouts en picos de tráfico.
+    Ante un error de base descarta solo las tandas pendientes (fail-open).
     """
     global _descartadas
     with _volcado_lock:
@@ -400,29 +403,35 @@ def volcar_pendientes() -> int:
                 return 0
             lote = list(_pendientes)
             _pendientes.clear()
-        agrupado = Counter(lote)
+        agrupado = sorted(Counter(lote).items())
+        escritas = 0
         with SessionLocal() as db:
-            try:
-                dialecto = db.get_bind().dialect.name
-                for clave, cantidad in agrupado.items():
-                    _insertar_por_dialecto(db, dialecto, clave, int(cantidad))
-                db.commit()
-            except Exception as error:
+            dialecto = db.get_bind().dialect.name
+            for inicio in range(0, len(agrupado), _LOTE_VOLCADO):
+                tanda = agrupado[inicio : inicio + _LOTE_VOLCADO]
+                visitas_tanda = sum(int(c) for _, c in tanda)
                 try:
-                    db.rollback()
-                except Exception:
-                    pass
-                with _pendientes_lock:
-                    _descartadas += len(lote)
-                    descartadas = _descartadas
-                _log.warning(
-                    "visita_web_volcado_error tipo=%s descartadas=%s total=%s",
-                    type(error).__name__,
-                    len(lote),
-                    descartadas,
-                )
-                return 0
-        return len(lote)
+                    for clave, cantidad in tanda:
+                        _insertar_por_dialecto(db, dialecto, clave, int(cantidad))
+                    db.commit()
+                    escritas += visitas_tanda
+                except Exception as error:
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
+                    restantes = len(lote) - escritas
+                    with _pendientes_lock:
+                        _descartadas += restantes
+                        descartadas = _descartadas
+                    _log.warning(
+                        "visita_web_volcado_error tipo=%s descartadas=%s total=%s",
+                        type(error).__name__,
+                        restantes,
+                        descartadas,
+                    )
+                    return escritas
+        return escritas
 
 
 async def bucle_volcado() -> None:

@@ -12,7 +12,7 @@ def test_codigo_corto_flujo_completo(client):
     assert r.status_code == 200
     j = r.json()
     code = j["visit"]["short_code"]
-    assert code is not None and len(code) == 6
+    assert code is not None and len(code) == 8
     assert code.isalnum() and code == code.upper()
 
     # el guarda digita el código corto (incluso en minúscula) en modo entrada
@@ -62,7 +62,7 @@ def test_entrada_manual_genera_codigo_para_salida(client):
     )
     assert r.status_code == 200
     code = r.json()["visit"]["short_code"]
-    assert code is not None and len(code) == 6
+    assert code is not None and len(code) == 8
 
     # la salida de una entrada manual también se marca digitando el código
     r = client.post("/api/scan", json={"code": code, "action": "salida"})

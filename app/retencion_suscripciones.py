@@ -15,7 +15,7 @@ import os
 from datetime import datetime
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models import (
     AsistenteConfigConjunto,
@@ -46,6 +46,7 @@ MESES_RETENCION_MAX = 120
 VARIABLE_MESES_ENTORNO = "VIE_RETENCION_VENCIDA_MESES"
 ESTADOS_RETENCION_TERMINALES = frozenset({"vencida", "cancelada"})
 _LOTE_IDS = 500
+_LIMITE_CANDIDATAS_BARRIDO = 500
 
 _CLAVES_RESUMEN = (
     "conjuntos",
@@ -115,6 +116,8 @@ def _fecha_fin_efectiva(suscripcion: Suscripcion) -> datetime | None:
 
 
 def _debe_purgarse(suscripcion: Suscripcion, momento: datetime, corte: datetime) -> bool:
+    if suscripcion.datos_purgados_en is not None:
+        return False
     fecha = _fecha_fin_efectiva(suscripcion)
     if fecha is None or fecha > corte:
         return False
@@ -125,25 +128,50 @@ def _debe_purgarse(suscripcion: Suscripcion, momento: datetime, corte: datetime)
 
 
 def suscripciones_candidatas(
-    db: Session, meses: int | None = None, ahora: datetime | None = None
+    db: Session,
+    meses: int | None = None,
+    ahora: datetime | None = None,
+    limite: int = _LIMITE_CANDIDATAS_BARRIDO,
 ) -> list[Suscripcion]:
-    """Suscripciones cuya retención ya expiró, listas para bloquear y re-verificar."""
+    """Suscripciones cuya retención ya expiró, paginadas por cursor hasta `limite`."""
     momento = ahora or utcnow()
     corte = restar_meses(momento, _meses_retencion(meses))
-    filas = (
-        db.query(Suscripcion)
-        .filter(
-            Suscripcion.estado.in_(("activa", "cancelada")),
-            or_(
-                Suscripcion.periodo_fin <= corte,
-                Suscripcion.gracia_hasta <= corte,
-                Suscripcion.cancelada_en <= corte,
-            ),
+    objetivo = int(limite) if limite and limite > 0 else 0
+    tamano_lote = min(objetivo, _LOTE_IDS) if objetivo else _LOTE_IDS
+    candidatas: list[Suscripcion] = []
+    ultimo_id = 0
+    while True:
+        lote = (
+            db.query(Suscripcion)
+            .options(joinedload(Suscripcion.prueba))
+            .filter(
+                Suscripcion.id > ultimo_id,
+                Suscripcion.datos_purgados_en.is_(None),
+                Suscripcion.estado.in_(("activa", "cancelada")),
+                or_(
+                    Suscripcion.periodo_fin <= corte,
+                    Suscripcion.gracia_hasta <= corte,
+                    Suscripcion.cancelada_en <= corte,
+                ),
+            )
+            .order_by(Suscripcion.id)
+            .limit(tamano_lote)
+            .all()
         )
-        .order_by(Suscripcion.id)
-        .all()
-    )
-    return [suscripcion for suscripcion in filas if _debe_purgarse(suscripcion, momento, corte)]
+        if not lote:
+            break
+        ultimo_id = lote[-1].id
+        for suscripcion in lote:
+            if _debe_purgarse(suscripcion, momento, corte):
+                candidatas.append(suscripcion)
+                if objetivo and len(candidatas) >= objetivo:
+                    log.info(
+                        "retencion_suscripciones_ventana_llena limite=%s", objetivo
+                    )
+                    return candidatas
+        if len(lote) < tamano_lote:
+            break
+    return candidatas
 
 
 def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
@@ -353,34 +381,52 @@ def purgar_conjuntos_vencidos(
     db: Session,
     meses: int | None = None,
     ahora: datetime | None = None,
+    limite: int = _LIMITE_CANDIDATAS_BARRIDO,
 ) -> dict[str, int]:
     """Purga los datos operativos de Conjuntos con suscripción vencida terminal.
 
     Cada Conjunto se procesa en su propio savepoint, con la fila de Suscripción
-    bloqueada (``FOR UPDATE``) y re-verificada contra el mismo ``ahora``/corte
-    antes de borrar; al completar se confirma la transacción. Un fallo en un
-    Conjunto revierte solo su savepoint y continúa con los demás.
+    bloqueada (``FOR UPDATE``; ``SKIP LOCKED`` en PostgreSQL para que varios
+    workers no se bloqueen entre sí, reintentando filas omitidas en el
+    siguiente barrido) y re-verificada contra el mismo ``ahora``/corte antes de
+    borrar. Un fallo en un Conjunto revierte solo su savepoint y continúa con
+    los demás.
     """
     momento = ahora or utcnow()
     meses_efectivos = _meses_retencion(meses)
     corte = restar_meses(momento, meses_efectivos)
-    candidatas = suscripciones_candidatas(db, meses=meses_efectivos, ahora=momento)
+    candidatas = suscripciones_candidatas(
+        db, meses=meses_efectivos, ahora=momento, limite=limite
+    )
     pares = [(s.id, s.conjunto_id) for s in candidatas]
 
+    usar_skip_locked = (
+        db.get_bind() is not None and db.get_bind().dialect.name == "postgresql"
+    )
     resumen = _resumen_vacio()
+    omitidos_bloqueo = 0
     for suscripcion_id, conjunto_id in pares:
         try:
             conteo: dict[str, int] | None = None
             with db.begin_nested():
-                bloqueada = (
+                consulta_bloqueo = (
                     db.query(Suscripcion)
+                    .options(selectinload(Suscripcion.prueba))
                     .filter(Suscripcion.id == suscripcion_id)
                     .populate_existing()
-                    .with_for_update()
-                    .one_or_none()
                 )
-                if bloqueada is not None and _debe_purgarse(bloqueada, momento, corte):
+                consulta_bloqueo = (
+                    consulta_bloqueo.with_for_update(skip_locked=True)
+                    if usar_skip_locked
+                    else consulta_bloqueo.with_for_update()
+                )
+                bloqueada = consulta_bloqueo.one_or_none()
+                if bloqueada is None:
+                    omitidos_bloqueo += 1
+                elif _debe_purgarse(bloqueada, momento, corte):
                     conteo = _purgar_conjunto(db, bloqueada.conjunto_id)
+                    bloqueada.datos_purgados_en = momento
+                    db.flush()
         except Exception as exc:  # un Conjunto fallido no bloquea a los demás
             if not db.is_active:
                 db.rollback()
@@ -404,14 +450,15 @@ def purgar_conjuntos_vencidos(
             for clave, valor in conteo.items():
                 resumen[clave] += valor
 
-    if resumen["conjuntos"]:
+    if resumen["conjuntos"] or omitidos_bloqueo:
         log.info(
             "retencion_suscripciones_purgadas conjuntos=%s usuarios=%s visitas=%s "
-            "paquetes=%s meses=%s corte=%s",
+            "paquetes=%s omitidos_bloqueo=%s meses=%s corte=%s",
             resumen["conjuntos"],
             resumen["usuarios"],
             resumen["visitas"],
             resumen["paquetes"],
+            omitidos_bloqueo,
             meses_efectivos,
             corte.isoformat(),
         )

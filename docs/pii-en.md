@@ -76,8 +76,12 @@ registration where applicable.
 3. Verify the app starts, allows login, and shows a record with PII; then remove
    `VIE_PII_KEY_PREVIA`.
 
-The script is idempotent and prints no PII or keys. Keep a copy of the key outside
-the database and backups: without it encrypted data cannot be recovered.
+The script is idempotent and prints no PII or keys. On normal startups,
+`_ensure_schema()` stores an HMAC-SHA-256 watermark of the PII schema and active
+key in `schema_migration_state` to skip full table scans once already migrated;
+setting `VIE_PII_KEY_PREVIA` or `VIE_FORZAR_MIGRACION_PII=1` always forces a full
+pass. Keep a copy of the key outside the database and backups: without it encrypted
+data cannot be recovered.
 
 ## Field inventory
 

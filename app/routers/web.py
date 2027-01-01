@@ -519,6 +519,27 @@ def editados_en(db: Session, uuids: set, conjunto_id: int) -> set:
     }
 
 
+_LOTE_IN_WEB = 500
+
+
+def _usuarios_en_lotes(
+    db: Session, ids: set[int] | list[int], conjunto_id: int
+) -> dict[int, User]:
+    lista = [uid for uid in ids if uid is not None]
+    if not lista:
+        return {}
+    resultado: dict[int, User] = {}
+    for inicio in range(0, len(lista), _LOTE_IN_WEB):
+        lote = lista[inicio : inicio + _LOTE_IN_WEB]
+        for u in (
+            db.query(User)
+            .filter(User.id.in_(lote), User.conjunto_id == conjunto_id)
+            .all()
+        ):
+            resultado[u.id] = u
+    return resultado
+
+
 def etiquetas_piscina(
     db: Session, filas: list, conjunto_id: int, *, historial: bool = False
 ) -> dict:
@@ -527,22 +548,19 @@ def etiquetas_piscina(
     ids = {f.resident_id for f in filas if f.resident_id}
     ids |= {f.entry_guard_id for f in filas if f.entry_guard_id}
     ids |= {f.exit_guard_id for f in filas if f.exit_guard_id}
-    usuarios = (
-        {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
-        if ids
-        else {}
+    usuarios = _usuarios_en_lotes(db, ids, conjunto_id)
+    acomp_ids = list(
+        {f.acompanante_acceso_id for f in filas if f.persona_tipo == "nino" and f.acompanante_acceso_id}
     )
-    acomp_ids = {f.acompanante_acceso_id for f in filas if f.persona_tipo == "nino" and f.acompanante_acceso_id}
-    acomp_filas = (
-        {
-            a.id: a
-            for a in db.query(PoolAccess)
-            .filter(PoolAccess.id.in_(acomp_ids), PoolAccess.conjunto_id == conjunto_id)
+    acomp_filas: dict[int, PoolAccess] = {}
+    for inicio in range(0, len(acomp_ids), _LOTE_IN_WEB):
+        lote = acomp_ids[inicio : inicio + _LOTE_IN_WEB]
+        for a in (
+            db.query(PoolAccess)
+            .filter(PoolAccess.id.in_(lote), PoolAccess.conjunto_id == conjunto_id)
             .all()
-        }
-        if acomp_ids
-        else {}
-    )
+        ):
+            acomp_filas[a.id] = a
 
     def _nombre_fila(a) -> str:
         if a is None:
@@ -617,8 +635,7 @@ def name_map(db: Session, visits: list[Visit], conjunto_id: int) -> dict[int, st
     ids.discard(None)
     if not ids:
         return {}
-    users = db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()
-    return {u.id: u.nombre_completo for u in users}
+    return {uid: u.nombre_completo for uid, u in _usuarios_en_lotes(db, ids, conjunto_id).items()}
 
 
 def day_window_utc(day, zona) -> tuple[datetime, datetime]:
@@ -3867,18 +3884,33 @@ def residente_page(
     db: Session = Depends(get_db),
 ):
     visits, v_ant, v_sig = paginar(
-        db.query(Visit).filter(Visit.resident_id == user.id).order_by(Visit.id.desc()),
+        db.query(Visit)
+        .filter(Visit.conjunto_id == user.conjunto_id, Visit.resident_id == user.id)
+        .order_by(Visit.id.desc()),
         _pagina(pagina_v),
         25,
     )
     pkgs, p_ant, p_sig = paginar(
-        db.query(Package).filter(Package.resident_id == user.id).order_by(Package.id.desc()),
+        db.query(Package)
+        .filter(Package.conjunto_id == user.conjunto_id, Package.resident_id == user.id)
+        .order_by(Package.id.desc()),
         _pagina(pagina_p),
         25,
     )
     asignados = asegurar_codigos_paquetes(db, pkgs)
     if asignados:
         db.commit()
+    ids_en_porteria = [p.id for p in pkgs if p.status == "en_porteria"]
+    fotos_en_porteria = (
+        {
+            pid: foto
+            for pid, foto in db.query(Package.id, Package.photo)
+            .filter(Package.id.in_(ids_en_porteria), Package.photo.isnot(None))
+            .all()
+        }
+        if ids_en_porteria
+        else {}
+    )
     paquetes = []
     ultimas_verificaciones, _ = obtener_ultimas_verificaciones(
         db, list(pkgs), user.conjunto_id
@@ -3892,12 +3924,13 @@ def residente_page(
             qr_uri, formato, codigo_error = imagen_paquete_residente(user, p, "residente")
         evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
         ultima = ultimas_verificaciones.get(p.id)
+        foto_bytes = fotos_en_porteria.get(p.id) if en_porteria else None
         paquetes.append(
             {
                 "p": p,
                 "photo": (
-                    f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-                    if en_porteria and p.photo
+                    f"data:{p.photo_mime};base64," + base64.b64encode(foto_bytes).decode()
+                    if isinstance(foto_bytes, (bytes, bytearray)) and foto_bytes
                     else None
                 ),
                 "qr": qr_uri,
@@ -3911,11 +3944,15 @@ def residente_page(
         )
     pendientes = (
         db.query(Package)
-        .filter(Package.resident_id == user.id, Package.status == "en_porteria")
+        .filter(
+            Package.conjunto_id == user.conjunto_id,
+            Package.resident_id == user.id,
+            Package.status == "en_porteria",
+        )
         .count()
     )
     # recordatorio en tiempo real: se calcula al cargar con lo que hay hoy
-    aviso = texto_recordatorio_paquetes(db, user.id)
+    aviso = texto_recordatorio_paquetes(db, user.id, conjunto_id=user.conjunto_id)
     return templates.TemplateResponse(
         request,
         "residente.html",
@@ -4264,10 +4301,12 @@ def piscina_page(
 # --- Admin · Inicio (dashboard) ----------------------------------------------
 
 
-def _estado_admin_asistente_seguro(cid: int, *, contexto: str) -> dict:
+def _estado_admin_asistente_seguro(
+    cid: int, *, contexto: str, db: Session | None = None
+) -> dict:
     """Estado del asistente tolerante a fallos: nunca rompe la página."""
     try:
-        return asistente_conjunto.estado_admin_seguro(cid)
+        return asistente_conjunto.estado_admin_seguro(cid, db=db)
     except SQLAlchemyError as exc:
         log.warning(
             "admin_asistente_estado_error contexto=%s tipo=%s",
@@ -4346,7 +4385,7 @@ def admin_page(
     )
     canales = integraciones.estado_admin(db)
     conjunto = user.conjunto
-    asistente_estado = _estado_admin_asistente_seguro(cid, contexto="admin")
+    asistente_estado = _estado_admin_asistente_seguro(cid, contexto="admin", db=db)
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
     zona_efectiva = zona_horaria_efectiva(conjunto).key
     zona_pais = zona_pais_de(conjunto).key
@@ -4492,7 +4531,7 @@ def admin_asistente_page(
 ):
     """Página Uso y costos del asistente y configuración propia por conjunto (#282)."""
     cid = exigir_conjunto(user)
-    estado = _estado_admin_asistente_seguro(cid, contexto="centro_costos")
+    estado = _estado_admin_asistente_seguro(cid, contexto="centro_costos", db=db)
     hoy = utcnow().date()
     desde_defecto = hoy.replace(day=1).isoformat()
     hasta_defecto = hoy.isoformat()
@@ -5359,7 +5398,10 @@ def admin_historial_page(
 
     # Control de ediciones: qué cambió, quién y cuándo
     logs, ed_ant, ed_sig = paginar(
-        db.query(EditLog).filter(EditLog.conjunto_id == user.conjunto_id).order_by(EditLog.id.desc()),
+        db.query(EditLog)
+        .options(joinedload(EditLog.editor))
+        .filter(EditLog.conjunto_id == user.conjunto_id)
+        .order_by(EditLog.id.desc()),
         _pagina(pagina_ed),
         25,
     )
@@ -5601,14 +5643,7 @@ def exportar_visitas(
             query_pkgs = query_pkgs.filter(Package.tercero.is_(True))
         pkgs = query_pkgs.order_by(Package.created_at).all()
         ids_pkg = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
-        usuarios_pkg = (
-            {
-                u.id: u
-                for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(ids_pkg)).all()
-            }
-            if ids_pkg
-            else {}
-        )
+        usuarios_pkg = _usuarios_en_lotes(db, ids_pkg, user.conjunto_id)
         _hoja_paquetes(
             wb,
             pkgs,
@@ -5633,14 +5668,10 @@ def exportar_visitas(
         )
         et = etiquetas_piscina(db, filas, user.conjunto_id, historial=True)
         ids_reg = {f.entry_guard_id for f in filas if f.entry_guard_id}
-        guardias = (
-            {
-                u.id: u.nombre_completo
-                for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(ids_reg)).all()
-            }
-            if ids_reg
-            else {}
-        )
+        guardias = {
+            uid: u.nombre_completo
+            for uid, u in _usuarios_en_lotes(db, ids_reg, user.conjunto_id).items()
+        }
         ws = wb.create_sheet(i18n.t("export.hoja_piscina"))
         ws.append(
             [
@@ -5742,12 +5773,7 @@ def _hoja_paquetes(
         if ids_verif:
             usuarios_hoja = {
                 **usuarios,
-                **{
-                    u.id: u
-                    for u in db.query(User)
-                    .filter(User.conjunto_id == conjunto_id, User.id.in_(ids_verif))
-                    .all()
-                },
+                **_usuarios_en_lotes(db, ids_verif, conjunto_id),
             }
     for p in pkgs:
         ultima = verificaciones.get(p.id)

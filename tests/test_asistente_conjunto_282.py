@@ -1533,7 +1533,7 @@ def test_admin_pages_toleran_fallo_de_estado_del_asistente(client, monkeypatch):
 
     from app import asistente_conjunto as conjunto_mod
 
-    def falla(cid):
+    def falla(cid, db=None):
         raise SQLAlchemyError("bd caida")
 
     monkeypatch.setattr(conjunto_mod, "estado_admin_seguro", falla)
