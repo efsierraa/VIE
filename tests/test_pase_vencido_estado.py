@@ -36,7 +36,7 @@ def _crear_visita_db(
         residente = db.query(User).filter(User.username == "residente1").one()
         visit = Visit(
             conjunto_id=residente.conjunto_id,
-            uuid=f"{PREFIJO}{uuid4()}",
+            uuid=f"{PREFIJO}{uuid4().hex}",
             short_code=f"P{uuid4().hex[:5].upper()}",
             visitor_name=nombre,
             visitor_nombres=nombre,
