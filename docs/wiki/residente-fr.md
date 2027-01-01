@@ -12,7 +12,7 @@ Le compte résident se connecte par `/login` avec le code de l’immeuble et son
 2. Choisissez la période de validité : de 1 à 24 heures (le rôle **Livreur ou messager** présélectionne `2` heures si vous ne l’avez pas modifiée), ou une visite prolongée de 2 à 30 jours pour de la famille en visite ou des rénovations.
 3. À l’enregistrement, vous recevez le laissez-passer avec un code QR ou un code à barres (l’image PNG inclut code court, destination et validité locale, sans PII), un code court de 6 caractères et les actions d’envoi. Si vous avez saisi un courriel et que le canal courriel de l’immeuble est actif, l’application met l’envoi SMTP en file en arrière-plan ; vous verrez l’état (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, si le quota est atteint à la création, `limitado`). **Programado** signifie mis en file, pas livré.
 4. Vous pouvez **Télécharger l’image** (télécharge le PNG depuis le serveur sur Android et ordinateur ; sur iPhone ouvre le menu de fichier natif pour choisir « Enregistrer l’image » dans Photos et la joindre dans les applis de livraison), **Partager le laissez-passer** (ouvre la feuille du système avec image et texte pour toute appli ; fait par le navigateur, pas par le serveur), **Copier le code** ou **Renvoyer par courriel** au courriel enregistré tant qu’il est `programado`. L’envoi par courriel est fait par le serveur et n’accepte pas d’autre adresse que l’enregistrée.
-5. Tant que la visite est `pendiente`, vous pouvez l’annuler. Dans **Mes visites** (en cartes sur mobile), vous pouvez utiliser **Voir le code** ou **Télécharger l’image** directement tant qu’elle reste `pendiente` ou `dentro`. Avec **Corriger le contact** sur la carte du laissez-passer, vous modifiez le courriel ou le cellulaire d’une visite active sans l’annuler ; l’aide visible et la marque **Facultatif** suivent le rôle enregistré de la visite. La correction n’envoie pas le laissez-passer automatiquement, et vous devez utiliser **Renvoyer par courriel** ensuite.
+5. Tant que la visite est `pendiente`, vous pouvez l’annuler. Dans **Mes visites** (en cartes sur mobile), vous pouvez utiliser **Voir le code** ou **Télécharger l’image** directement tant qu’elle reste `pendiente` ou `dentro` ; une visite `pendiente` dont le laissez-passer a expiré s’affiche comme `vencida` et ne propose ni action sur le laissez-passer ni annulation. Avec **Corriger le contact** sur la carte du laissez-passer, vous modifiez le courriel ou le cellulaire d’une visite active sans l’annuler ; l’aide visible et la marque **Facultatif** suivent le rôle enregistré de la visite. La correction n’envoie pas le laissez-passer automatiquement, et vous devez utiliser **Renvoyer par courriel** ensuite.
 6. Le laissez-passer est à usage unique pour l’entrée. Un deuxième scan marque la sortie; si personne ne la marque, l’application ferme la visite automatiquement à la fin de la période de validité.
 
 Le rôle du visiteur se choisit parmi Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux et **Autre** (avec un détail jusqu’à 60 caractères). Le rôle ne fait que classer la visite; il ne change pas les permissions ni le flux du laissez-passer. Détails dans [Visites](visitas-fr).
@@ -29,9 +29,9 @@ Dans une nouvelle visite, le numéro de pièce d’identité est facultatif et, 
 
 *Exemple de l’application : Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.*
 
-![Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.](residente-visitas-fr.webp)
+![Liste Mes visites avec une visite en attente valide et une visite expirée ; l’expirée ne propose aucune action.](residente-visitas-fr.webp)
 
-*Exemple de l’application : Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.*
+*Exemple de l’application : Liste Mes visites avec une visite en attente valide et une visite expirée ; l’expirée ne propose aucune action.*
 
 ## Colis
 

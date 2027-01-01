@@ -215,15 +215,15 @@ existente não reversível, **Exceção** documentada abaixo.
 ## Retenção
 
 Mantém-se o documentado em [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md):
-fotos de pacotes 30 dias após a entrega, visitas e pacotes terminais 12 meses, fotos
-de suporte de documento 12 meses, e `edit_logs`/contagens como evidência de auditoria
+fotos de pacotes 30 dias após a entrega, visitas terminais e visitas `pendiente`
+vencidas 12 meses, pacotes terminais 12 meses, fotos de suporte de documento 12 meses, e `edit_logs`/contagens como evidência de auditoria
 enquanto o condomínio opera. Para um condomínio com assinatura vencida ou cancelada, os
 dados operacionais e a PII (incluindo `edit_logs`) são purgados automaticamente 6 meses
 calendário após o fim efetivo do acesso; contagens e uso/auditoria do assistente são
 conservados. O e-mail opcional de um não registrado (`packages.tercero_email`) é apagado
 com o pacote aos 12 meses. O e-mail do visitante (`visits.visitor_email`) é apagado com a
-visita quando a limpeza de terminais aos 12 meses remove a linha; as visitas ativas e os
-dados da visita conservam a retenção existente. A cifra não altera prazos nem exclusão; ao apagar uma linha
+visita quando a limpeza aos 12 meses remove a linha (também em visitas `pendiente` vencidas
+que nunca entraram); as visitas ativas e os dados da visita conservam a retenção existente. A cifra não altera prazos nem exclusão; ao apagar uma linha
 apagam-se seus tokens e hashes.
 
 Os agregados `visitas_web_hora` são purgados aos 13 meses na limpeza diária e na

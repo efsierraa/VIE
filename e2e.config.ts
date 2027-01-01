@@ -12,7 +12,12 @@ export default {
   targets: [
     {
       name: "web",
-      engine: web({ browser: "chromium" }),
+      // Viewport de escritorio para que las tablas (p. ej. Mis visitas) rendericen
+      // como tabla y no como cartas apiladas en móvil.
+      engine: web({
+        browser: "chromium",
+        viewport: { width: 1440, height: 900 },
+      }),
       app: {
         url: "http://127.0.0.1:0",
         command: {

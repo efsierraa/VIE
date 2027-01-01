@@ -214,14 +214,14 @@ non-reversible hash, **Exception** documented below.
 ## Retention
 
 The rules in [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md)
-stand: package photos 30 days after delivery, terminal visits and packages 12 months,
+stand: package photos 30 days after delivery, terminal visits and expired `pendiente` visits 12 months, terminal packages 12 months,
 document support photos 12 months, and `edit_logs`/counts as audit evidence while the
 community operates. For a community with an expired or canceled subscription, operational
 and PII data (including `edit_logs`) is purged automatically 6 calendar months after
 effective access ends; counts and assistant usage/audit are retained. The optional email of an
 unregistered recipient (`packages.tercero_email`) is deleted with the package after 12
 months. The visitor email (`visits.visitor_email`) is deleted with the visit when the
-terminal 12-month purge removes the row; active visits and visit data keep the existing
+12-month purge removes the row (including expired `pendiente` visits that never entered); active visits and visit data keep the existing
 retention. Encryption does not change retention or deletion; deleting a row deletes its
 tokens and hashes.
 

@@ -31,15 +31,16 @@ sequenceDiagram
 | State | Meaning | How it is reached | What can be done |
 |---|---|---|---|
 | `pendiente` | Pass issued, not yet used for entry. | When the visit is created. | Enter before `expires_at`; cancel; reissue or show the pass again; edit if manual and under 1 hour old. |
+| `vencida` (effective) | Pass issued that expired before the visitor entered. | Derived when `status` is `pendiente` and `expires_at <= now`; it is not stored in the database. | View only; the pass cannot be used, cancelled, resent, contact-corrected, or edited. |
 | `dentro` | The visitor entered. | Entry recorded. | Mark exit; show or reissue the pass; edit if manual and under 1 hour old. |
 | `finalizada` | The visit ended. | Exit marked or automatic exit on expiry. | View only; frozen. |
 | `cancelada` | The visit was not used. | Cancelling a `pendiente` visit. | View only; frozen. |
 
-A visit that is `dentro` when its pass expires becomes `finalizada` automatically, with exit time equal to expiry and the note "salida automática". Terminal states (`finalizada` and `cancelada`) are purged after 12 months; `pendiente` and `dentro` are not purged.
+A visit that is `dentro` when its pass expires becomes `finalizada` automatically, with exit time equal to expiry and the note "salida automática". Terminal states (`finalizada` and `cancelada`) and expired `pendiente` visits (12 months after expiry) are purged after 12 months; active `pendiente` and `dentro` visits are not purged. An expired `pendiente` visit shows the effective state `vencida` for the resident and history, and administration can filter by `vencida`; the gate scan responds "Pass expired".
 
-![My visits list with status, validity and actions to view the code or cancel a pending visit.](residente-visitas-en.webp)
+![My visits list with a valid pending visit and an expired visit; the expired one offers no actions.](residente-visitas-en.webp)
 
-*App example: My visits list with status, validity and actions to view the code or cancel a pending visit.*
+*App example: My visits list with a valid pending visit and an expired visit; the expired one offers no actions.*
 
 ![Result after scanning a pass: the app confirms the visitor's entry and destination.](guarda-visita-resultado-en.webp)
 
@@ -55,7 +56,7 @@ The resident creates the visit in `/residente` with these requirements:
 - Validity: 1, 2, 4, 8, 12, or 24 hours (choosing **Delivery or courier** preselects `2` hours if untouched); extended visits of 2, 7, 15, or 30 days for visiting family or renovations.
 - Visitor email: optional, stored **encrypted as PII** with its hash. The owning resident sees and corrects it on their active visits; the guard or administration does so under the manual-entry editing rules.
 
-The pass includes a **6-character short code**, a QR code or barcode according to the building format, and a PNG image with a minimal non-PII caption (`Code`, `Destination`, and `Valid until` in the community's time zone). It can be viewed or downloaded while the visit is `pendiente` (valid) or `dentro`; an expired `pendiente` visit responds "Pass expired".
+The pass includes a **6-character short code**, a QR code or barcode according to the building format, and a PNG image with a minimal non-PII caption (`Code`, `Destination`, and `Valid until` in the community's time zone). It can be viewed or downloaded while the visit is `pendiente` (valid) or `dentro`; an expired `pendiente` visit is shown as `vencida` and responds "Pass expired".
 
 **Download, share, and email are separate channels.** The primary **Download image** button downloads the PNG from `GET /api/visits/{uuid}/pass/imagen` (no-store and rate-limited); on iPhone it opens the native file share sheet without text so you can choose "Save Image" straight to Photos and attach it in delivery apps. **Share pass** opens the browser share sheet with image and text for any app; **Copy code** copies the short code to the clipboard. Email is sent by the server through SMTP: when creating the visit or the manual entry, if a saved email exists and the email channel is active, the pass is queued in the background after saving the visit; an SMTP failure neither blocks nor reverts the record. **Resend by email** on the card repeats the send only to the saved email.
 

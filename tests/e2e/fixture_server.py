@@ -11,6 +11,7 @@ import sys
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 os.chdir(ROOT)
@@ -50,7 +51,7 @@ import uvicorn
 from app.auth import hash_password
 from app.database import Base, SessionLocal, engine
 from app.main import app
-from app.models import Conjunto, Organization, Suscripcion, User
+from app.models import Conjunto, Organization, Suscripcion, User, Visit
 from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
@@ -109,6 +110,27 @@ def preparar_datos() -> None:
         db.add_all([admin, guarda, residente])
         db.flush()
         ahora = utcnow()
+        # La visita vencida se guarda como pendiente con expires_at pasado:
+        # `vencida` es un estado derivado que la UI calcula al leerla.
+        db.add(
+            Visit(
+                conjunto_id=conjunto.id,
+                uuid=str(uuid4()),
+                # Código válido de 6 caracteres del alfabeto de producción; fixture aislado.
+                short_code="VENCAA",
+                visitor_name="Visita Vencida E2E",
+                visitor_nombres="Visita",
+                visitor_apellidos="Vencida",
+                subject="pase vencido de prueba",
+                visitor_role="visitante",
+                resident_id=residente.id,
+                tower="4",
+                apartment="1005",
+                status="pendiente",
+                created_at=ahora - timedelta(hours=3),
+                expires_at=ahora - timedelta(hours=1),
+            )
+        )
         db.add(
             Suscripcion(
                 conjunto_id=conjunto.id,

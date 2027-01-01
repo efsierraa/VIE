@@ -98,13 +98,13 @@ from app.paises import (
 )
 from app.models import (
     CODIGO_PLATAFORMA,
+    ESTADOS_VISITA_FILTRO,
     MINUTOS_GRACIA_EDICION,
     PACKAGE_STATUS,
     ROLE_ADMIN,
     ROLE_SUPERADMIN,
     ROLES,
     USUARIO_RE,
-    VISIT_STATUS,
     VISITOR_ROLES,
     Conjunto,
     DeveloperAccessAudit,
@@ -120,7 +120,9 @@ from app.models import (
     Suscripcion,
     User,
     Visit,
+    estado_efectivo_visita,
     etiqueta_rol_visitante,
+    filtro_estado_visita,
 )
 from app.routers.api import (
     asegurar_codigos_paquetes,
@@ -251,6 +253,8 @@ templates.env.globals["rol_visitante_label"] = etiqueta_rol_visitante
 templates.env.globals["etiqueta_documento"] = etiqueta_documento
 templates.env.globals["etiqueta_tipo"] = etiqueta_tipo
 templates.env.globals["estado_label"] = etiqueta_estado
+templates.env.globals["estado_efectivo_visita"] = estado_efectivo_visita
+templates.env.globals["estados_visita_filtro"] = ESTADOS_VISITA_FILTRO
 def etiqueta_rol(valor: str | None) -> str:
     if not valor:
         return "—"
@@ -479,7 +483,7 @@ def visita_editable(v) -> bool:
     """Solo una visita manual que no ha terminado se puede editar."""
     return bool(
         v.manual
-        and v.status in ("pendiente", "dentro")
+        and estado_efectivo_visita(v.status, v.expires_at) in ("pendiente", "dentro")
         and v.exit_at is None
     )
 
@@ -4220,7 +4224,9 @@ def admin_page(
         .filter(Visit.conjunto_id == cid, Visit.entry_at.isnot(None), Visit.entry_at >= start_utc)
         .count(),
         "dentro": db.query(Visit).filter(Visit.conjunto_id == cid, Visit.status == "dentro").count(),
-        "pendientes": db.query(Visit).filter(Visit.conjunto_id == cid, Visit.status == "pendiente").count(),
+        "pendientes": filtro_estado_visita(
+            db.query(Visit).filter(Visit.conjunto_id == cid), "pendiente"
+        ).count(),
         "paquetes": db.query(Package).filter(Package.conjunto_id == cid, Package.status == "en_porteria").count(),
         "sin_residente": db.query(Package)
         .filter(Package.conjunto_id == cid, Package.tercero.is_(True), Package.status == "en_porteria")
@@ -5059,11 +5065,14 @@ def admin_historial_page(
     ver_piscina = tipo == "piscina"
 
     # un estado pertenece a un solo dominio: si se filtra por él, el otro dominio no aplica
-    if estado:
-        if estado in VISIT_STATUS and estado not in PACKAGE_STATUS:
-            ver_paquetes = False
-        if estado in PACKAGE_STATUS and estado not in VISIT_STATUS:
-            ver_ingresos = False
+    es_estado_visita = bool(estado) and estado in ESTADOS_VISITA_FILTRO
+    es_estado_paquete = bool(estado) and estado in PACKAGE_STATUS
+    if tipo == "paquetes" and es_estado_visita:
+        tipo = "ambos"
+    if es_estado_visita and not es_estado_paquete:
+        ver_paquetes = False
+    if es_estado_paquete and not es_estado_visita:
+        ver_ingresos = False
     if not ver_paquetes:
         tercero = ""  # sin bloque de paquetes el filtro no aplica ni debe viajar en la URL
 
@@ -5078,11 +5087,17 @@ def admin_historial_page(
     pager_ingresos = pager(1, False, False, "/admin/historial", {}, "pagina_v")
     if ver_ingresos:
         query = db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id).order_by(Visit.id.desc())
+        if es_estado_visita:
+            query = filtro_estado_visita(query, estado)
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia, zona)
-            query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
-        if estado and estado in VISIT_STATUS:
-            query = query.filter(Visit.status == estado)
+            if estado == "vencida":
+                query = query.filter(
+                    Visit.expires_at >= start_utc,
+                    Visit.expires_at <= end_utc,
+                )
+            else:
+                query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
         filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
         if filtrar:
             if q and (q_corta or not tokens_q):
@@ -5457,6 +5472,7 @@ def exportar_visitas(
                 i18n.t("export.metodo_identificacion"),
             ]
         )
+        ahora_export = utcnow()
         for v in visits:
             entrada = v.entry_at.replace(tzinfo=timezone.utc).astimezone(zona)
             salida = v.exit_at.replace(tzinfo=timezone.utc).astimezone(zona) if v.exit_at else None
@@ -5474,7 +5490,10 @@ def exportar_visitas(
                     v.tower,
                     v.apartment,
                     names.get(v.resident_id, ""),
-                    etiqueta_estado(v.status, vacio=""),
+                    etiqueta_estado(
+                        estado_efectivo_visita(v.status, v.expires_at, ahora_export),
+                        vacio="",
+                    ),
                     salida.strftime("%H:%M") if salida else "",
                     dur,
                     names.get(v.entry_guard_id, ""),

@@ -12,7 +12,7 @@ La cuenta de residente entra por `/login` con el código del conjunto y su usuar
 2. Elige la vigencia: de 1 a 24 horas (si eliges **Domiciliario o mensajero** sin haber cambiado la vigencia, la pantalla sugiere `2` horas), o una visita extendida de 2 a 30 días para familia de visita o remodelaciones.
 3. Al guardar recibes el pase con un QR o código de barras (la imagen PNG incluye código corto, destino y vigencia local, sin datos personales), un código corto de 6 caracteres y las acciones de envío. Si indicaste correo y el canal de correo del conjunto está activo, la app encola el envío por correo SMTP en segundo plano; verás el estado (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` o, si se alcanzó el cupo al crear, `limitado`). **Programado** significa encolado, no entrega confirmada.
 4. Puedes **Descargar imagen** (descarga el PNG desde el servidor en Android y escritorio; en iPhone abre la hoja nativa de archivo para elegir «Guardar imagen» en Fotos y adjuntarla en apps de domicilios), **Compartir pase** (abre la hoja del sistema con imagen y texto para cualquier app; lo hace el navegador, no el servidor), **Copiar código** o **Reenviar por correo** al correo guardado mientras esté `programado`. El envío por correo es del servidor y no acepta otra dirección distinta de la guardada.
-5. Mientras la visita esté `pendiente` puedes cancelarla. En **Mis visitas** (en formato tarjetas en móvil) puedes usar **Ver código** o **Descargar imagen** directamente mientras siga `pendiente` o `dentro`. Con **Corregir contacto** en la tarjeta del pase cambias el correo o el celular de una visita activa sin cancelarla; la ayuda visible y la marca **Opcional** siguen el rol guardado de la visita. La corrección no envía el pase automáticamente y debes usar después **Reenviar por correo**.
+5. Mientras la visita esté `pendiente` puedes cancelarla. En **Mis visitas** (en formato tarjetas en móvil) puedes usar **Ver código** o **Descargar imagen** directamente mientras siga `pendiente` o `dentro`; una visita `pendiente` cuyo pase ya venció se muestra como `vencida` y no ofrece acciones de pase ni cancelar. Con **Corregir contacto** en la tarjeta del pase cambias el correo o el celular de una visita activa sin cancelarla; la ayuda visible y la marca **Opcional** siguen el rol guardado de la visita. La corrección no envía el pase automáticamente y debes usar después **Reenviar por correo**.
 6. El pase es de un solo uso para la entrada. Un segundo escaneo marca la salida; si nadie la marca, la app cierra la visita automáticamente al vencer la vigencia.
 
 El rol del visitante se elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas y **Otro** (con un detalle de hasta 60 caracteres). El rol solo clasifica la visita; no cambia permisos ni el flujo del pase. Detalle en [Visitas](visitas).
@@ -29,9 +29,9 @@ En la nueva visita el número de documento es opcional y, si lo escribes, queda 
 
 *Ejemplo de la app: Pase de visita listo con código QR o de barras, código corto, vigencia y acciones para compartir o reenviar.*
 
-![Lista Mis visitas con estado, vigencia y acciones para ver el código o cancelar una visita pendiente.](residente-visitas-es.webp)
+![Lista Mis visitas con una visita pendiente vigente y una visita vencida; la vencida no ofrece acciones.](residente-visitas-es.webp)
 
-*Ejemplo de la app: Lista Mis visitas con estado, vigencia y acciones para ver el código o cancelar una visita pendiente.*
+*Ejemplo de la app: Lista Mis visitas con una visita pendiente vigente y una visita vencida; la vencida no ofrece acciones.*
 
 ## Paquetes
 

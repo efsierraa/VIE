@@ -219,15 +219,15 @@ existant non réversible, **Exception** documentée ci-dessous.
 ## Rétention
 
 Les règles de [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md)
-restent applicables : photos de colis 30 jours après remise, visites et colis terminaux
-12 mois, photos justificatives d’identité 12 mois, et `edit_logs`/comptages comme preuve
+restent applicables : photos de colis 30 jours après remise, visites terminales
+12 mois, visites `pendiente` expirées 12 mois, colis terminaux 12 mois, photos justificatives d’identité 12 mois, et `edit_logs`/comptages comme preuve
 d’audit pendant l’exploitation de l’immeuble. Pour un immeuble dont l’abonnement est
 expiré ou annulé, les données opérationnelles et les PII (y compris les `edit_logs`)
 sont purgées automatiquement 6 mois calendaires après la fin effective de l’accès ; les
 comptages et l’usage/audit de l’assistant sont conservés. Le courriel facultatif d’un
 non-enregistré (`packages.tercero_email`) est supprimé avec le colis après 12 mois. Le
 courriel du visiteur (`visits.visitor_email`) est supprimé avec la visite lorsque la purge
-des terminaux à 12 mois supprime la ligne ; les visites actives et les données de la visite
+à 12 mois supprime la ligne (y compris les visites `pendiente` expirées qui ne sont jamais entrées) ; les visites actives et les données de la visite
 conservent la rétention existante. Le
 chiffrement ne modifie ni les délais ni la suppression ; supprimer une ligne supprime ses
 jetons et ses hash.

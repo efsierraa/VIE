@@ -457,7 +457,7 @@ especificações da câmera gravada são salvas nos metadados da captura. Detalh
    inspeciona os pendentes pelo dashboard e pelo histórico.
 6. As fotos de pacotes entregues são **apagadas sozinhas 30 dias depois** da entrega; as
    de pacotes pendentes são conservadas até serem entregues. Os **registros de pacotes
-   entregues, confirmados ou cancelados são purgados aos 12 meses**, assim como as visitas.
+   entregues, confirmados ou cancelados são purgados aos 12 meses**, assim como as visitas terminais e as visitas `pendiente` vencidas que nunca entraram. Uma visita `pendiente` com o passe vencido aparece como `vencida` e não oferece ações de passe nem cancelar.
 
 **Fotos dentro do app.** A miniatura de Minha residência, «Ver imagem» na portaria e no
 histórico, a foto da retirada e a pré-visualização antes de cadastrar são ampliadas no mesmo
@@ -911,7 +911,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PII_KEY` | Chave dedicada para cifrar em repouso a PII ([política](docs/pii-pt.md)); se faltar é derivada de `VIE_SECRET` com aviso | vazio |
 | `VIE_PII_KEY_PREVIA` | Chave anterior apenas durante uma rotação de `VIE_PII_KEY`; remova ao terminar | vazio |
 | `VIE_COOKIE_SECURE` | `1` para cookies só por HTTPS (produção) | `0` |
-| `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas e pacotes terminais | `12` |
+| `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas terminais ou `pendiente` vencidas e pacotes terminais | `12` |
 | `VIE_RETENCION_VENCIDA_MESES` | Meses antes de purgar dados operacionais de um condomínio com assinatura paga vencida ou cancelada (não se aplica à baixa do teste) | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Preço inicial do plano mensal por condomínio (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite inicial de contas por condomínio | `10000` |

@@ -134,6 +134,32 @@ test("un guarda busca un residente por la etiqueta configurada de bloque", async
   );
 });
 
+test("un residente ve vencida una visita con el pase expirado y sin acciones", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "residente");
+  await expect(browser).toHaveURL("/residente");
+  await browser.goto("/residente");
+  const fila = screen
+    .getByRole("row")
+    .filter({ hasText: "Visita Vencida E2E" });
+  await expect(fila).toBeVisible();
+  await expect(fila.getByText(/^(vencida|expired|expirée)$/i)).toBeVisible();
+  await expect(
+    fila.getByRole("button", { name: /Ver código|View code|Voir le code/ }),
+  ).toHaveCount(0);
+  await expect(
+    fila.getByRole("button", { name: /Cancelar|Cancel|Annuler/ }),
+  ).toHaveCount(0);
+  await expect(
+    fila.getByRole("link", {
+      name: /Descargar imagen|Download image|Download pass image|Baixar imagem|Télécharger l’image/i,
+    }),
+  ).toHaveCount(0);
+});
+
 test("un residente crea un pase de domiciliario sin contacto y descarga la imagen", async ({
   app,
   screen,

@@ -43,7 +43,7 @@ from app.codigos import formato_efectivo
 from app.configuracion_conjunto import texto_destino
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.database import SessionLocal
-from app.models import Conjunto, NotificationLog, Package, User, Visit
+from app.models import Conjunto, NotificationLog, Package, User, Visit, estado_efectivo_visita
 from app.paises import PerfilPais, perfil_seguro, zona_horaria_de, zona_horaria_efectiva
 from app.security import sign_visit
 from app.utils import BOGOTA, utcnow
@@ -1877,9 +1877,7 @@ async def notificar_pase_visita(
                 )
                 return
             visit_uuid = visit.uuid
-            if visit.status not in ("pendiente", "dentro") or (
-                visit.status == "pendiente" and visit.expires_at <= utcnow()
-            ):
+            if estado_efectivo_visita(visit.status, visit.expires_at) not in ("pendiente", "dentro"):
                 log.info(
                     "pase_visita_correo_omitido uuid=%s motivo=inactiva",
                     visit_uuid,
