@@ -4575,7 +4575,7 @@ def guarda_page(
                 h_pag > 1,
                 h_pag < h_pags,
                 "/guarda",
-                {"q_activas": q_a},
+                {},
                 "pagina_h",
                 total_paginas=h_pags,
                 total_items=h_total,

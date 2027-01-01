@@ -1269,11 +1269,15 @@ function pintarUsuariosUso(datos, filtros) {
     );
   }
 
-  if (paginador) paginador.hidden = total === 0;
+  if (paginador) paginador.hidden = paginas <= 1;
   if (botonAnterior) botonAnterior.disabled = pagina <= 1;
   if (botonSiguiente) botonSiguiente.disabled = pagina >= paginas;
+  const bloqueSalto = document.getElementById(
+    "asistente-uso-usuarios-salto-bloque",
+  );
   const campoPagina = document.getElementById("asistente-uso-usuarios-salto");
   const botonIr = document.getElementById("asistente-uso-usuarios-ir");
+  if (bloqueSalto) bloqueSalto.hidden = paginas <= 2;
   if (campoPagina) {
     campoPagina.max = String(paginas);
     campoPagina.value = String(pagina);

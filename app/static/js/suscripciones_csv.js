@@ -496,7 +496,7 @@
     boton,
     obtenerPaginas,
     ir,
-    { tope = true } = {},
+    { tope = true, obtenerPagina = null } = {},
   ) {
     if (!campo || !boton) return;
     const intentar = () => {
@@ -504,11 +504,12 @@
       if (!texto) return;
       const bruto = Number(texto);
       if (!Number.isFinite(bruto) || !Number.isInteger(bruto) || bruto < 1) {
-        campo.value = "1";
+        campo.value = String(obtenerPagina ? obtenerPagina() : 1);
         return;
       }
       const paginas = Math.max(1, Number(obtenerPaginas()) || 1);
       const valor = tope ? Math.min(bruto, paginas) : bruto;
+      if (!tope) campo.removeAttribute("max");
       campo.value = String(valor);
       ir(valor);
     };
@@ -902,6 +903,7 @@
       previewPagina = pagina;
       pintarPaginaPreview();
     },
+    { obtenerPagina: () => previewPagina },
   );
   conectarSaltoLocal(
     resultadoSalto,
@@ -912,6 +914,7 @@
       resultadoPagina = pagina;
       pintarPaginaResultado();
     },
+    { obtenerPagina: () => resultadoPagina },
   );
 
   if (form && selectOrg && inputFile && btnPreview && btnConfirm) {
@@ -1255,7 +1258,7 @@
         pagina,
       });
     },
-    { tope: false },
+    { tope: false, obtenerPagina: () => enlacesPagina },
   );
 
   document.addEventListener("click", async (evento) => {
