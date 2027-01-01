@@ -92,6 +92,8 @@ def opciones_pool(url: str, env=None) -> dict:
         "max_overflow": _entero_entorno(entorno, "VIE_DB_MAX_OVERFLOW", POOL_MAX_OVERFLOW_DEFECTO, minimo=0, maximo=200),
         "pool_recycle": _entero_entorno(entorno, "VIE_DB_POOL_RECYCLE", POOL_RECYCLE_SEGUNDOS_DEFECTO, minimo=30),
         "pool_timeout": _entero_entorno(entorno, "VIE_DB_POOL_TIMEOUT", POOL_TIMEOUT_SEGUNDOS_DEFECTO, minimo=1),
+        # LIFO reutiliza las conexiones más recientes y permite reciclar antes
+        # las ociosas tras picos de tráfico.
         "pool_use_lifo": True,
     }
 
@@ -111,8 +113,8 @@ def _configurar_eventos_conexion(motor_engine, url: str, env=None) -> None:
                 if not en_memoria:
                     cursor.execute("PRAGMA journal_mode=WAL")
                     cursor.execute("PRAGMA synchronous=NORMAL")
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warning("sqlite_pragma_error tipo=%s", type(exc).__name__)
             finally:
                 cursor.close()
     elif motor == "postgresql":
@@ -126,12 +128,15 @@ def _configurar_eventos_conexion(motor_engine, url: str, env=None) -> None:
                 cursor = dbapi_conn.cursor()
                 try:
                     cursor.execute(f"SET statement_timeout = {timeout_ms}")
+                except Exception as exc:
+                    log.warning("pg_statement_timeout_error tipo=%s", type(exc).__name__)
+                    return
                 finally:
                     cursor.close()
-                # En psycopg 3 un SET sobre conexión no-autocommit inicia
+                # En psycopg 3 un SET sobre conexión con autocommit=False inicia
                 # transacción (INTRANS); confirmar deja la conexión IDLE para
                 # que SQLAlchemy pueda activar isolation_level="AUTOCOMMIT".
-                if not getattr(dbapi_conn, "autocommit", False):
+                if getattr(dbapi_conn, "autocommit", None) is False:
                     dbapi_conn.commit()
 
 
@@ -181,8 +186,8 @@ def advisory_lock_pg(clave: int, *, motor=None):
                 )
         try:
             conn.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning("pg_advisory_close_error clave=%s tipo=%s", clave, type(exc).__name__)
 
 
 def desactivar_statement_timeout(conn) -> None:

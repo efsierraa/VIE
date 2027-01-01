@@ -381,6 +381,7 @@ def purgar_conjuntos_vencidos(
     db: Session,
     meses: int | None = None,
     ahora: datetime | None = None,
+    limite: int = _LIMITE_CANDIDATAS_BARRIDO,
 ) -> dict[str, int]:
     """Purga los datos operativos de Conjuntos con suscripción vencida terminal.
 
@@ -394,7 +395,9 @@ def purgar_conjuntos_vencidos(
     momento = ahora or utcnow()
     meses_efectivos = _meses_retencion(meses)
     corte = restar_meses(momento, meses_efectivos)
-    candidatas = suscripciones_candidatas(db, meses=meses_efectivos, ahora=momento)
+    candidatas = suscripciones_candidatas(
+        db, meses=meses_efectivos, ahora=momento, limite=limite
+    )
     pares = [(s.id, s.conjunto_id) for s in candidatas]
 
     usar_skip_locked = (
@@ -423,6 +426,7 @@ def purgar_conjuntos_vencidos(
                 elif _debe_purgarse(bloqueada, momento, corte):
                     conteo = _purgar_conjunto(db, bloqueada.conjunto_id)
                     bloqueada.datos_purgados_en = momento
+                    db.flush()
         except Exception as exc:  # un Conjunto fallido no bloquea a los demás
             if not db.is_active:
                 db.rollback()

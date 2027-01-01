@@ -292,7 +292,12 @@ class User(Base):
         Index("ix_users_username_hash", "username_hash"),
         Index("ix_users_conjunto_role_active", "conjunto_id", "role", "active"),
         Index("ix_users_role_conjunto", "role", "conjunto_id"),
-        Index("ix_users_developer_mode", "developer_mode"),
+        Index(
+            "ix_users_developer_mode",
+            "id",
+            sqlite_where=text("developer_mode = 1"),
+            postgresql_where=text("developer_mode IS TRUE"),
+        ),
         # Los NULL no colisionan en el índice compuesto: el superadministrador
         # (sin conjunto) necesita su propia unicidad de usuario.
         Index(

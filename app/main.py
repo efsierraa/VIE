@@ -2735,7 +2735,7 @@ _INDICES_ESCALA: tuple[tuple[str, str, str, str | None], ...] = (
     ("ix_users_username_hash", "users", "username_hash", None),
     ("ix_users_conjunto_role_active", "users", "conjunto_id, role, active", None),
     ("ix_users_role_conjunto", "users", "role, conjunto_id", None),
-    ("ix_users_developer_mode", "users", "developer_mode", None),
+    ("ix_users_developer_mode", "users", "id", "developer_mode IS TRUE"),
     (
         "ix_invitations_vigentes",
         "invitations",

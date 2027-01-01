@@ -231,6 +231,7 @@ def _conservar_si_igual(valor: str | None, original: str | None) -> tuple[bool, 
 SHORT_CODE_LEN = 8
 MAX_INTENTOS_CODIGO = 32
 _LOTE_MANTENIMIENTO = 500
+_MAX_LOTES_MANTENIMIENTO = 1000
 CSV_USUARIOS_MAX_FILAS = 2000
 
 
@@ -3096,21 +3097,27 @@ def asegurar_codigo_visita(db: Session, visit: Visit) -> bool:
 def auto_finalizar_visitas(db: Session) -> int:
     """Salida automática: una visita 'dentro' cuyo QR ya expiró se cierra sola.
 
-    Actualiza en lotes por ID sin hidratar objetos ORM ni descifrar PII.
+    Actualiza en lotes por cursor de ID sin hidratar objetos ORM ni descifrar PII.
     """
     ahora = utcnow()
     total = 0
-    while True:
+    ultimo_id = 0
+    for _ in range(_MAX_LOTES_MANTENIMIENTO):
         ids = [
-            fila[0]
+            int(fila[0])
             for fila in db.query(Visit.id)
-            .filter(Visit.status == "dentro", Visit.expires_at < ahora)
+            .filter(
+                Visit.id > ultimo_id,
+                Visit.status == "dentro",
+                Visit.expires_at < ahora,
+            )
             .order_by(Visit.id)
             .limit(_LOTE_MANTENIMIENTO)
             .all()
         ]
         if not ids:
             break
+        ultimo_id = ids[-1]
         n = (
             db.query(Visit)
             .filter(Visit.id.in_(ids), Visit.status == "dentro")
@@ -3124,10 +3131,7 @@ def auto_finalizar_visitas(db: Session) -> int:
             )
         )
         db.commit()
-        n_int = int(n or 0)
-        total += n_int
-        if n_int == 0:
-            break
+        total += int(n or 0)
     if total:
         log.info("salidas_automaticas=%s", total)
     return total
@@ -3137,11 +3141,13 @@ def limpiar_fotos_vencidas(db: Session) -> int:
     """Borra las fotos cuyo plazo (30 días tras entrega) venció sin cargar blobs."""
     ahora = utcnow()
     total = 0
-    while True:
+    ultimo_id = 0
+    for _ in range(_MAX_LOTES_MANTENIMIENTO):
         ids = [
-            fila[0]
+            int(fila[0])
             for fila in db.query(Package.id)
             .filter(
+                Package.id > ultimo_id,
                 Package.photo_delete_after.isnot(None),
                 Package.photo_delete_after < ahora,
                 Package.photo.isnot(None),
@@ -3152,6 +3158,7 @@ def limpiar_fotos_vencidas(db: Session) -> int:
         ]
         if not ids:
             break
+        ultimo_id = ids[-1]
         n = (
             db.query(Package)
             .filter(Package.id.in_(ids), Package.photo.isnot(None))
@@ -3161,10 +3168,7 @@ def limpiar_fotos_vencidas(db: Session) -> int:
             )
         )
         db.commit()
-        n_int = int(n or 0)
-        total += n_int
-        if n_int == 0:
-            break
+        total += int(n or 0)
     return total
 
 
@@ -3172,25 +3176,30 @@ def limpiar_fotos_documento_vencidas(db: Session, conjunto_id: int | None = None
     """Borra en lotes las fotos de soporte vencidas, sin cargar los blobs."""
     ahora = utcnow()
     total = 0
-    while True:
+    ultimo_id = 0
+    for _ in range(_MAX_LOTES_MANTENIMIENTO):
         query = db.query(DocumentEvidencePhoto.id).filter(
-            DocumentEvidencePhoto.expires_at < ahora
+            DocumentEvidencePhoto.id > ultimo_id,
+            DocumentEvidencePhoto.expires_at < ahora,
         )
         if conjunto_id is not None:
             query = query.filter(DocumentEvidencePhoto.conjunto_id == conjunto_id)
-        ids = [fila[0] for fila in query.order_by(DocumentEvidencePhoto.id).limit(_LOTE_MANTENIMIENTO).all()]
+        ids = [
+            int(fila[0])
+            for fila in query.order_by(DocumentEvidencePhoto.id)
+            .limit(_LOTE_MANTENIMIENTO)
+            .all()
+        ]
         if not ids:
             break
+        ultimo_id = ids[-1]
         n = (
             db.query(DocumentEvidencePhoto)
             .filter(DocumentEvidencePhoto.id.in_(ids))
             .delete(synchronize_session=False)
         )
         db.commit()
-        n_int = int(n or 0)
-        total += n_int
-        if n_int == 0:
-            break
+        total += int(n or 0)
     if total:
         log.info("fotos_documento_purgadas=%s", total)
     return total
@@ -3215,7 +3224,7 @@ def _borrar_fotos_documento_por_pares(
 def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
     """SOC2/CC + habeas data: purga visitas terminales y pendientes vencidas antiguas.
 
-    Procesa en lotes de IDs sin cargar objetos ORM ni descifrar PII.
+    Procesa en lotes por cursor de ID sin cargar objetos ORM ni descifrar PII.
     """
     import os as _os
 
@@ -3226,8 +3235,10 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
             meses = 12
     corte = utcnow() - timedelta(days=30 * meses)
     total = 0
-    while True:
+    ultimo_id = 0
+    for _ in range(_MAX_LOTES_MANTENIMIENTO):
         query = db.query(Visit.id, Visit.conjunto_id, Visit.uuid).filter(
+            Visit.id > ultimo_id,
             or_(
                 and_(Visit.status.in_(("finalizada", "cancelada")), Visit.created_at < corte),
                 and_(
@@ -3235,14 +3246,15 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
                     Visit.expires_at.isnot(None),
                     Visit.expires_at <= corte,
                 ),
-            )
+            ),
         )
         if conjunto_id is not None:
             query = query.filter(Visit.conjunto_id == conjunto_id)
         filas = query.order_by(Visit.id).limit(_LOTE_MANTENIMIENTO).all()
         if not filas:
             break
-        ids = [f[0] for f in filas]
+        ids = [int(f[0]) for f in filas]
+        ultimo_id = ids[-1]
         pares = [(f[1], f[2]) for f in filas]
         with db.begin_nested():
             _borrar_fotos_documento_por_pares(db, "visita", pares)
@@ -3252,10 +3264,7 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
                 .delete(synchronize_session=False)
             )
         db.commit()
-        n_int = int(n or 0)
-        total += n_int
-        if n_int == 0:
-            break
+        total += int(n or 0)
     if total:
         log.info("retencion_visitas_purgadas=%s meses=%s corte=%s", total, meses, corte.isoformat())
     return total
@@ -3272,8 +3281,10 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
             meses = 12
     corte = utcnow() - timedelta(days=30 * meses)
     total = 0
-    while True:
+    ultimo_id = 0
+    for _ in range(_MAX_LOTES_MANTENIMIENTO):
         query = db.query(Package.id, Package.conjunto_id, Package.uuid).filter(
+            Package.id > ultimo_id,
             Package.status.in_(("entregado", "confirmado", "cancelado")),
             Package.created_at < corte,
         )
@@ -3282,7 +3293,8 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         filas = query.order_by(Package.id).limit(_LOTE_MANTENIMIENTO).all()
         if not filas:
             break
-        ids = [f[0] for f in filas]
+        ids = [int(f[0]) for f in filas]
+        ultimo_id = ids[-1]
         pares = [(f[1], f[2]) for f in filas]
         with db.begin_nested():
             db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
@@ -3298,10 +3310,7 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
                 .delete(synchronize_session=False)
             )
         db.commit()
-        n_int = int(n or 0)
-        total += n_int
-        if n_int == 0:
-            break
+        total += int(n or 0)
     if total:
         log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", total, meses, corte.isoformat())
     return total
@@ -3312,11 +3321,13 @@ def autoconfirmar_paquetes(db: Session) -> int:
     ahora = utcnow()
     corte = ahora - timedelta(days=DIAS_AUTOCONFIRMACION)
     total = 0
-    while True:
+    ultimo_id = 0
+    for _ in range(_MAX_LOTES_MANTENIMIENTO):
         ids = [
-            fila[0]
+            int(fila[0])
             for fila in db.query(Package.id)
             .filter(
+                Package.id > ultimo_id,
                 Package.status == "entregado",
                 Package.delivered_at.isnot(None),
                 Package.delivered_at <= corte,
@@ -3327,6 +3338,7 @@ def autoconfirmar_paquetes(db: Session) -> int:
         ]
         if not ids:
             break
+        ultimo_id = ids[-1]
         n = (
             db.query(Package)
             .filter(Package.id.in_(ids), Package.status == "entregado")
@@ -3336,10 +3348,7 @@ def autoconfirmar_paquetes(db: Session) -> int:
             )
         )
         db.commit()
-        n_int = int(n or 0)
-        total += n_int
-        if n_int == 0:
-            break
+        total += int(n or 0)
     if total:
         log.info("paquetes_autoconfirmados=%s dias=%s", total, DIAS_AUTOCONFIRMACION)
     return total
@@ -3399,7 +3408,12 @@ def foto_paquete(
     db: Session = Depends(get_db),
 ):
     """La foto del paquete para cotejo. Se borra 30 días después de la entrega."""
-    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    pkg = (
+        db.query(Package)
+        .options(undefer(Package.photo))
+        .filter(Package.conjunto_id == exigir_conjunto(user), Package.uuid == package_uuid)
+        .first()
+    )
     if pkg is None:
         raise HTTPException(404, "Paquete no encontrado")
     if not pkg.photo:

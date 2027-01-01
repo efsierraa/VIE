@@ -2136,16 +2136,6 @@ async def enviar_recordatorios(
     enviados = 0
     ultimo_residente_id = 0
 
-    if propia:
-        with SessionLocal() as db_canales:
-            canales = (
-                adaptadores
-                if adaptadores is not None
-                else adaptadores_actuales(db_canales)
-            )
-    else:
-        canales = adaptadores if adaptadores is not None else adaptadores_actuales(db)
-
     while True:
         sesion = SessionLocal() if propia else db
         if propia:
@@ -2153,15 +2143,13 @@ async def enviar_recordatorios(
             # precargadas (User/Conjunto/Package) del lote en curso (N+1).
             sesion.expire_on_commit = False
         try:
+            canales = (
+                adaptadores
+                if adaptadores is not None
+                else adaptadores_actuales(sesion)
+            )
             residente_ids, residentes, por_residente, avisados = (
-                await asyncio.to_thread(
-                    _cargar_lote_barrido,
-                    sesion,
-                    ultimo_residente_id=ultimo_residente_id,
-                    corte=corte,
-                )
-                if propia
-                else _cargar_lote_barrido(
+                _cargar_lote_barrido(
                     sesion,
                     ultimo_residente_id=ultimo_residente_id,
                     corte=corte,
@@ -2189,8 +2177,7 @@ async def enviar_recordatorios(
                     log.exception(
                         "recordatorio_barrido_falló residente_id=%s", residente_id
                     )
-                if propia:
-                    await asyncio.sleep(0)
+                await asyncio.sleep(0)
         finally:
             if propia:
                 sesion.close()

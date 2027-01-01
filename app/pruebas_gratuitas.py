@@ -706,6 +706,10 @@ def _cancelar_preapprovals_pares(
             respuesta = mercadopago.cancelar_preapproval(preapproval_id)
         except mercadopago.MercadoPagoError as exc:
             if exc.status == 404:
+                log.info(
+                    "prueba_purga_preapproval_404 suscripcion_id=%s",
+                    suscripcion_id,
+                )
                 cancelados.add(preapproval_id)
                 continue
             log.warning(
@@ -754,6 +758,37 @@ def _cancelar_preapprovals(
     return exito
 
 
+def _es_prueba_purgable(
+    db: Session,
+    suscripcion: Suscripcion | None,
+    prueba: PruebaSuscripcion | None,
+    momento: datetime,
+) -> bool:
+    """Invariantes compartidas entre fase 1 y fase 2 de purga de prueba."""
+    if (
+        suscripcion is None
+        or suscripcion.estado != "pendiente"
+        or suscripcion.periodo_fin is not None
+    ):
+        return False
+    if (
+        db.query(PagoSuscripcion.id)
+        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+        .first()
+        is not None
+    ):
+        return False
+    if (
+        prueba is None
+        or prueba.suscripcion_id != suscripcion.id
+        or prueba.convertida_en is not None
+        or prueba.purgada_en is not None
+        or prueba.fin_en > momento
+    ):
+        return False
+    return True
+
+
 def _recoger_preapprovals_candidatos(
     db: Session,
     prueba_id: int,
@@ -762,27 +797,8 @@ def _recoger_preapprovals_candidatos(
 ) -> list[tuple[int, str]] | None:
     """Fase 1 sin `FOR UPDATE`: recoge preapprovals a cancelar antes de bloquear."""
     suscripcion = db.get(Suscripcion, suscripcion_id)
-    if (
-        suscripcion is None
-        or suscripcion.estado != "pendiente"
-        or suscripcion.periodo_fin is not None
-    ):
-        return None
-    if (
-        db.query(PagoSuscripcion.id)
-        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
-        .first()
-        is not None
-    ):
-        return None
     prueba = db.get(PruebaSuscripcion, prueba_id)
-    if (
-        prueba is None
-        or prueba.suscripcion_id != suscripcion.id
-        or prueba.convertida_en is not None
-        or prueba.purgada_en is not None
-        or prueba.fin_en > momento
-    ):
+    if not _es_prueba_purgable(db, suscripcion, prueba, momento):
         return None
     conjunto = db.get(Conjunto, suscripcion.conjunto_id)
     if conjunto is None:
@@ -1204,18 +1220,7 @@ def _purgar_una_prueba(
         .with_for_update()
         .one_or_none()
     )
-    if (
-        suscripcion is None
-        or suscripcion.estado != "pendiente"
-        or suscripcion.periodo_fin is not None
-    ):
-        return None
-    if (
-        db.query(PagoSuscripcion.id)
-        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
-        .first()
-        is not None
-    ):
+    if suscripcion is None:
         return None
     prueba = (
         db.query(PruebaSuscripcion)
@@ -1224,13 +1229,7 @@ def _purgar_una_prueba(
         .with_for_update()
         .one_or_none()
     )
-    if (
-        prueba is None
-        or prueba.suscripcion_id != suscripcion.id
-        or prueba.convertida_en is not None
-        or prueba.purgada_en is not None
-        or prueba.fin_en > momento
-    ):
+    if not _es_prueba_purgable(db, suscripcion, prueba, momento):
         return None
     conjunto = (
         db.query(Conjunto)
