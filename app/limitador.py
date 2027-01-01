@@ -429,18 +429,26 @@ def _obtener_cliente_redis() -> Any:
     with _redis_lock:
         if _redis_cliente is not None and (_redis_url_cliente == REDIS_URL or not REDIS_URL):
             return _redis_cliente
-        if not REDIS_URL:
-            return None
-        import redis
+        url_actual = REDIS_URL
+        timeout_actual = REDIS_TIMEOUT_SEG
+    if not url_actual:
+        return None
+    import redis
 
-        _redis_cliente = redis.Redis.from_url(
-            REDIS_URL,
-            socket_connect_timeout=REDIS_TIMEOUT_SEG,
-            socket_timeout=REDIS_TIMEOUT_SEG,
-            retry_on_timeout=False,
-            decode_responses=True,
-        )
-        _redis_url_cliente = REDIS_URL
+    # Construir fuera del lock evita bloquear peticiones concurrentes durante
+    # el parseo de URL o resolución inicial.
+    nuevo_cliente = redis.Redis.from_url(
+        url_actual,
+        socket_connect_timeout=timeout_actual,
+        socket_timeout=timeout_actual,
+        retry_on_timeout=False,
+        decode_responses=True,
+    )
+    with _redis_lock:
+        if _redis_cliente is not None and _redis_url_cliente == url_actual:
+            return _redis_cliente
+        _redis_cliente = nuevo_cliente
+        _redis_url_cliente = url_actual
         _redis_scripts = {}
         return _redis_cliente
 
@@ -961,6 +969,9 @@ def reservar_envio_correo(
     `claves` contiene `(clave, máximo, ventana_seg)` y se evalúan todas
     atómicamente (en memoria bajo `_lock` o en Redis con un solo script Lua)
     antes de registrar el envío: si una está llena no se consume ninguna.
+    Bajo `VIE_RATE_LIMIT_REDIS_POLICY=fail_closed`, un entero devuelto también
+    puede corresponder a `_RETRY_AFTER_REDIS_CAIDO` (30 s) si Redis no responde,
+    para retener envíos de correo de forma conservadora.
     """
     if not HABILITADO:
         return None

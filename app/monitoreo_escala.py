@@ -44,7 +44,9 @@ def clasificar_uso_secuencia(
     tipo = (tipo_columna or "").strip().lower()
     if tipo in ("bigint", "int8"):
         return 0.0, "migrada"
-    if ultimo_valor is None or ultimo_valor <= 0:
+    if ultimo_valor is None:
+        return 0.0, "sin_datos"
+    if ultimo_valor <= 0:
         return 0.0, "ok"
     pct = round((float(ultimo_valor) / float(INT4_MAX)) * 100.0, 4)
     if pct >= umbral_critico:
@@ -55,12 +57,15 @@ def clasificar_uso_secuencia(
 
 
 def _estado_global(estados: list[str]) -> str:
+    """Precedencia explícita: critico > advertencia > sin_datos > migrada > ok."""
     if not estados:
         return "ok"
     if "critico" in estados:
         return "critico"
     if "advertencia" in estados:
         return "advertencia"
+    if "sin_datos" in estados:
+        return "sin_datos"
     if all(e == "migrada" for e in estados):
         return "migrada"
     return "ok"
@@ -100,6 +105,7 @@ def dependencias_fk_tabla(db: Session, tabla: str, columna: str = "id") -> list[
              AND col.column_name = kcu.column_name
             WHERE tc.constraint_type = 'FOREIGN KEY'
               AND tc.table_schema = current_schema()
+              AND ccu.table_schema = current_schema()
               AND ccu.table_name = :tabla
               AND ccu.column_name = :columna
             ORDER BY kcu.table_name, kcu.column_name
@@ -168,7 +174,7 @@ def estado_secuencias_int4(
             "esquema": str(esquema),
             "secuencia": str(nombre_sec),
             "tipo_secuencia": str(tipo_sec),
-            "ultimo_valor": int(ultimo_val) if ultimo_val is not None else 0,
+            "ultimo_valor": int(ultimo_val) if ultimo_val is not None else None,
             "max_valor": int(max_val) if max_val is not None else INT4_MAX,
         }
         info_sec[str(nombre_sec)] = entrada
@@ -188,7 +194,7 @@ def estado_secuencias_int4(
         ).scalar()
         seq_nombre = str(seq_ref).replace('"', "") if seq_ref else f"{tabla}_{columna}_seq"
         datos_seq = info_sec.get(seq_nombre) or info_sec.get(seq_nombre.split(".")[-1])
-        ultimo_val = datos_seq["ultimo_valor"] if datos_seq else 0
+        ultimo_val = datos_seq["ultimo_valor"] if datos_seq else None
         pct, estado = clasificar_uso_secuencia(
             ultimo_val,
             tipo_columna=tipo_col,
@@ -198,6 +204,11 @@ def estado_secuencias_int4(
         estados.append(estado)
         if pct > max_pct:
             max_pct = pct
+        restantes = (
+            max(0, INT4_MAX - ultimo_val)
+            if estado != "migrada" and ultimo_val is not None
+            else None
+        )
         resultados.append(
             {
                 "tabla": tabla,
@@ -206,7 +217,7 @@ def estado_secuencias_int4(
                 "secuencia": datos_seq["secuencia"] if datos_seq else seq_nombre,
                 "tipo_secuencia": datos_seq["tipo_secuencia"] if datos_seq else tipo_col,
                 "ultimo_valor": ultimo_val,
-                "restantes_int4": max(0, INT4_MAX - ultimo_val) if estado != "migrada" else None,
+                "restantes_int4": restantes,
                 "porcentaje_int4": pct,
                 "estado": estado,
             }
@@ -245,6 +256,12 @@ def registrar_alerta_secuencias(db: Session) -> dict[str, Any]:
                 item["secuencia"],
                 item["ultimo_valor"],
                 item["porcentaje_int4"],
+            )
+        elif item["estado"] == "sin_datos":
+            _log.warning(
+                "secuencia_int4_sin_datos tabla=%s secuencia=%s",
+                item["tabla"],
+                item["secuencia"],
             )
     if informe["estado"] in ("ok", "migrada"):
         _log.info(

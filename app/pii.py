@@ -336,10 +336,10 @@ def redactar_pii(texto: str | None) -> str:
     if not texto:
         return ""
     salida = str(texto)
-    # Redacta credenciales embebidas en URLs (Redis, PostgreSQL, SMTP, HTTP) antes
-    # de que el patrón de correo las fragmente o deje el secreto expuesto.
+    # Redacta credenciales embebidas en cualquier URL con esquema válido
+    # (incluidos esquemas SQLAlchemy con driver como postgresql+psycopg://).
     salida = re.sub(
-        r"(?i)\b((?:rediss?|postgres(?:ql)?|amqps?|https?)://)([^/\s@]+)@",
+        r"(?i)\b([a-z][a-z0-9+.-]*://)([^/\s@]+)@",
         r"\1***@",
         salida,
     )

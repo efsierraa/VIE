@@ -219,6 +219,12 @@ def test_redactar_url_redis_y_pii_ocultan_credenciales():
     assert "claveSecreta99" not in redactada
     assert "rediss://***@cache.vie.co:6379/1" in redactada
 
+    linea_pg = "Error en postgresql+psycopg://vie_user:superClave88@db.vie.co:5432/vie"
+    redactada_pg = pii.redactar_pii(linea_pg)
+    assert "superClave88" not in redactada_pg
+    assert "vie_user" not in redactada_pg
+    assert "postgresql+psycopg://***@db.vie.co:5432/vie" in redactada_pg
+
 
 def test_validar_configuracion_redis_exige_tls_en_produccion():
     with pytest.raises(RuntimeError, match="TLS"):
@@ -413,6 +419,9 @@ def test_clasificar_uso_secuencia_int4_umbrales():
         3_000_000_000, tipo_columna="bigint"
     )
     assert est_mig == "migrada" and pct_mig == 0.0
+
+    pct_sd, est_sd = monitoreo_escala.clasificar_uso_secuencia(None)
+    assert est_sd == "sin_datos" and pct_sd == 0.0
 
 
 def test_estado_secuencias_int4_y_endpoint_plataforma_solo_superadmin(client):

@@ -65,6 +65,7 @@ def construir_plan_bigint(
         )
 
     plan: list[dict] = []
+    columnas_vistas: set[tuple[str, str]] = set()
     for item in informe["secuencias"]:
         tabla = item["tabla"]
         if tabla not in objetivos:
@@ -85,13 +86,20 @@ def construir_plan_bigint(
         seq = item["secuencia"]
         if seq and _IDENT_RE.fullmatch(seq):
             sentencias.append(f"ALTER SEQUENCE {_ident_seguro(seq)} AS bigint")
-        sentencias.append(
-            f"ALTER TABLE {_ident_seguro(tabla)} "
-            f"ALTER COLUMN {_ident_seguro(item['columna'])} TYPE bigint"
-        )
+        par_pk = (tabla, item["columna"])
+        if par_pk not in columnas_vistas:
+            columnas_vistas.add(par_pk)
+            sentencias.append(
+                f"ALTER TABLE {_ident_seguro(tabla)} "
+                f"ALTER COLUMN {_ident_seguro(item['columna'])} TYPE bigint"
+            )
         for fk in fks:
             if fk["tipo"].lower() in ("bigint", "int8"):
                 continue
+            par_fk = (fk["tabla"], fk["columna"])
+            if par_fk in columnas_vistas:
+                continue
+            columnas_vistas.add(par_fk)
             sentencias.append(
                 f"ALTER TABLE {_ident_seguro(fk['tabla'])} "
                 f"ALTER COLUMN {_ident_seguro(fk['columna'])} TYPE bigint"
@@ -136,6 +144,9 @@ def aplicar_plan_bigint(
     if lock_timeout_ms < 100 or lock_timeout_ms > 60000:
         raise ValueError("lock_timeout_ms debe estar entre 100 y 60000")
     ejecutadas: list[str] = []
+    # Cierra cualquier transacción de lectura previa (estado/plan) para que cada
+    # bloque arranque en una transacción limpia con SET LOCAL lock_timeout.
+    db.rollback()
     bind = db.get_bind()
     with advisory_lock_pg(LOCK_DDL_ESQUEMA, motor=bind) as obtenido:
         if not obtenido:
@@ -220,7 +231,18 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 0
-        plan = construir_plan_bigint(db, tablas=args.tablas)
+        try:
+            plan = construir_plan_bigint(db, tablas=args.tablas)
+        except ValueError as exc:
+            print(
+                json.dumps(
+                    {"modo": "error", "error": str(exc)},
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                file=sys.stderr,
+            )
+            return 2
         if not args.aplicar:
             print(
                 json.dumps(
@@ -246,6 +268,19 @@ def main(argv: list[str] | None = None) -> int:
                         "tabla_fallida": exc.tabla,
                         "error": f"{type(exc.causa).__name__}: {exc.causa}",
                         "sentencias_ejecutadas": exc.ejecutadas,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            return 1
+        except (RuntimeError, ValueError) as exc:
+            print(
+                json.dumps(
+                    {
+                        "modo": "error",
+                        "error": f"{type(exc).__name__}: {exc}",
+                        "sentencias_ejecutadas": [],
                     },
                     indent=2,
                     ensure_ascii=False,
