@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import hmac
 import html
 import json
 import logging
@@ -41,7 +43,16 @@ from app import (
 )
 from app.auth import SuscripcionVencida, current_user_or_none
 from app.contactos import ContactoInvalido
-from app.database import Base, SessionLocal, engine
+from app.database import (
+    LOCK_DDL_ESQUEMA,
+    LOCK_MANTENIMIENTO,
+    LOCK_RETENCION,
+    Base,
+    SessionLocal,
+    advisory_lock_pg,
+    desactivar_statement_timeout,
+    engine,
+)
 from app.models import ROLE_ADMIN, ROLE_SUPERADMIN, User
 from app.origen import exigir_origen
 from app.paises import PAIS_DEFECTO
@@ -1422,7 +1433,82 @@ _PII_TABLAS = {
 }
 
 
-def _migrar_pii() -> None:
+_CLAVE_MARCADOR_PII = "pii_migracion_huella"
+
+
+def _huella_migracion_pii() -> str:
+    """HMAC-SHA-256 con separación de dominio sobre `_PII_TABLAS` y clave PII vigente."""
+    canonico = json.dumps(
+        {
+            tabla: {
+                "texto": list(spec.get("texto", ())),
+                "binary": list(spec.get("binary", ())),
+                "hashes": [list(h) for h in spec.get("hashes", ())],
+            }
+            for tabla, spec in sorted(_PII_TABLAS.items())
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    clave = pii.clave_hmac_con_contexto("vie-migrar-pii-v1")
+    return hmac.new(clave, canonico, hashlib.sha256).hexdigest()
+
+
+def _leer_marcador_migracion(motor, clave: str) -> str | None:
+    insp = inspect(motor)
+    if "schema_migration_state" not in insp.get_table_names():
+        return None
+    with motor.begin() as conn:
+        return conn.execute(
+            text("SELECT valor FROM schema_migration_state WHERE clave = :clave"),
+            {"clave": clave},
+        ).scalar()
+
+
+def _guardar_marcador_migracion(motor, clave: str, valor: str) -> None:
+    insp = inspect(motor)
+    if "schema_migration_state" not in insp.get_table_names():
+        return
+    ahora = utcnow()
+    with motor.begin() as conn:
+        actualizado = conn.execute(
+            text(
+                "UPDATE schema_migration_state SET valor = :valor, updated_at = :ahora "
+                "WHERE clave = :clave"
+            ),
+            {"clave": clave, "valor": valor, "ahora": ahora},
+        ).rowcount
+        if not actualizado:
+            conn.execute(
+                text(
+                    "INSERT INTO schema_migration_state (clave, valor, updated_at) "
+                    "VALUES (:clave, :valor, :ahora)"
+                ),
+                {"clave": clave, "valor": valor, "ahora": ahora},
+            )
+
+
+def _debe_omitir_migracion_pii(motor, tablas: set[str], huella: str) -> bool:
+    """Omite `_migrar_pii` en O(1) solo si la huella coincide y no hay rotación."""
+    if (os.environ.get("VIE_PII_KEY_PREVIA") or "").strip():
+        return False
+    if (os.environ.get("VIE_FORZAR_MIGRACION_PII") or "").strip() == "1":
+        return False
+    guardada = _leer_marcador_migracion(motor, _CLAVE_MARCADOR_PII)
+    if not guardada or not hmac.compare_digest(guardada, huella):
+        return False
+    insp = inspect(motor)
+    for tabla, spec in _PII_TABLAS.items():
+        if tabla not in tablas:
+            continue
+        presentes = {c["name"] for c in insp.get_columns(tabla)}
+        for hash_col, _src, _campo in spec.get("hashes", ()):
+            if hash_col not in presentes:
+                return False
+    return True
+
+
+def _migrar_pii(*, usar_marcador: bool = False) -> None:
     """Cifra PII legada en sitio, calcula HMAC ciegos y crea índices auxiliares.
 
     Idempotente en SQLite y PostgreSQL: un valor con prefijo ``enc:v1:`` que ya
@@ -1430,11 +1516,18 @@ def _migrar_pii() -> None:
     cifra; un token de ``VIE_PII_KEY_PREVIA`` se re-cifra con la clave actual;
     una clave incorrecta aborta el arranque con un error explícito. Los hashes
     se recalculan siempre desde el valor descifrado, lo que también completa la
-    rotación de la clave HMAC.
+    rotación de la clave HMAC. Con ``usar_marcador=True`` (arranque normal),
+    omite el escaneo completo en O(1) si la huella HMAC-SHA-256 ya coincide y
+    no hay rotación activa (``VIE_PII_KEY_PREVIA``) ni forzado explícito
+    (``VIE_FORZAR_MIGRACION_PII=1``).
     """
     insp = inspect(engine)
     tablas = set(insp.get_table_names())
     postgres = engine.dialect.name == "postgresql"
+    huella = _huella_migracion_pii()
+    if usar_marcador and _debe_omitir_migracion_pii(engine, tablas, huella):
+        _vie_log.info("pii_migracion_omitida_por_marcador")
+        return
 
     for tabla, spec in _PII_TABLAS.items():
         if tabla not in tablas:
@@ -1741,6 +1834,9 @@ def _migrar_pii() -> None:
             resumen["hashes"],
             resumen["fotos"],
         )
+    # Persistir el marcador solo cuando el 100% de las tablas completó sin error.
+    if not (os.environ.get("VIE_PII_KEY_PREVIA") or "").strip():
+        _guardar_marcador_migracion(engine, _CLAVE_MARCADOR_PII, huella)
 
 
 def _agregar_idioma_usuario() -> None:
@@ -2491,7 +2587,7 @@ def _ensure_schema():
                         f"ALTER TABLE {tabla} ADD COLUMN {nombre} {columnas[nombre]}"
                     )
 
-    _migrar_pii()  # #263: cifra PII legada, HMAC ciego e índices auxiliares
+    _migrar_pii(usar_marcador=True)  # #263/#466: cifra PII legada (O(1) con marcador)
     # Piscina: un niño abierto no puede estar duplicado con el mismo acompañante
     # (reintentos/doble toque crearon filas gemelas y contaban doble en las salidas).
     # En cada arranque se cierran los gemelos históricos (queda el más viejo) y se
@@ -2603,6 +2699,173 @@ def _ensure_schema():
     # #248: formato efectivo por conjunto, después de rellenar users.conjunto_id
     # en bases anteriores a multi-conjunto.
     _agregar_formato_codigo_conjunto()
+    _asegurar_suscripciones_datos_purgados_en()
+    _asegurar_indices_escala()
+
+
+_INDICES_ESCALA: tuple[tuple[str, str, str, str | None], ...] = (
+    ("ix_visits_resident_id_id", "visits", "resident_id, id", None),
+    ("ix_visits_conjunto_status_expires", "visits", "conjunto_id, status, expires_at", None),
+    ("ix_visits_conjunto_entry_at", "visits", "conjunto_id, entry_at", None),
+    ("ix_visits_conjunto_id_id", "visits", "conjunto_id, id", None),
+    ("ix_visits_status_expires", "visits", "status, expires_at", None),
+    ("ix_visits_status_created", "visits", "status, created_at", None),
+    ("ix_visits_entry_guard_id", "visits", "entry_guard_id", None),
+    ("ix_visits_exit_guard_id", "visits", "exit_guard_id", None),
+    ("ix_packages_resident_id_id", "packages", "resident_id, id", None),
+    ("ix_packages_resident_status_delivered", "packages", "resident_id, status, delivered_at", None),
+    ("ix_packages_conjunto_status_created", "packages", "conjunto_id, status, created_at", None),
+    ("ix_packages_conjunto_status_delivered", "packages", "conjunto_id, status, delivered_at", None),
+    ("ix_packages_conjunto_id_id", "packages", "conjunto_id, id", None),
+    ("ix_packages_status_delivered", "packages", "status, delivered_at", None),
+    ("ix_packages_status_created", "packages", "status, created_at", None),
+    ("ix_packages_photo_delete_after", "packages", "photo_delete_after", None),
+    ("ix_packages_delivered_by", "packages", "delivered_by", None),
+    ("ix_pool_access_conjunto_exit_at", "pool_access", "conjunto_id, exit_at", None),
+    ("ix_pool_access_conjunto_entry_at", "pool_access", "conjunto_id, entry_at", None),
+    ("ix_pool_access_acompanante_id", "pool_access", "acompanante_acceso_id", None),
+    ("ix_pool_access_resident_id", "pool_access", "resident_id", None),
+    ("ix_pool_access_entry_guard_id", "pool_access", "entry_guard_id", None),
+    ("ix_pool_access_exit_guard_id", "pool_access", "exit_guard_id", None),
+    ("ix_users_username_hash", "users", "username_hash", None),
+    ("ix_users_conjunto_role_active", "users", "conjunto_id, role, active", None),
+    ("ix_users_role_conjunto", "users", "role, conjunto_id", None),
+    ("ix_users_developer_mode", "users", "developer_mode", None),
+    (
+        "ix_invitations_vigentes",
+        "invitations",
+        "user_id, expires_at",
+        "used_at IS NULL AND revoked_at IS NULL",
+    ),
+    ("ix_suscripciones_estado_periodo_fin", "suscripciones", "estado, periodo_fin", None),
+    ("ix_suscripciones_estado_gracia", "suscripciones", "estado, gracia_hasta", None),
+    ("ix_suscripciones_estado_cancelada", "suscripciones", "estado, cancelada_en", None),
+    ("ix_suscripciones_datos_purgados_en", "suscripciones", "datos_purgados_en", None),
+    (
+        "ix_asistente_uso_conjunto_origen_fecha",
+        "asistente_uso_evento",
+        "conjunto_id, clave_origen, fecha_utc",
+        None,
+    ),
+    (
+        "ix_asistente_uso_origen_fecha_estado",
+        "asistente_uso_evento",
+        "clave_origen, fecha_utc, estado",
+        None,
+    ),
+    (
+        "ix_asistente_uso_origen_creado_id",
+        "asistente_uso_evento",
+        "clave_origen, created_at, id",
+        None,
+    ),
+    ("ix_edit_logs_conjunto_id_id", "edit_logs", "conjunto_id, id", None),
+    ("ix_edit_logs_editor_id", "edit_logs", "editor_id", None),
+    ("ix_feedback_user_created", "feedback", "user_id, created_at", None),
+    ("ix_feedback_created_id", "feedback", "created_at, id", None),
+    (
+        "ix_notification_logs_pkg_estado_enviado",
+        "notification_logs",
+        "package_id, estado, enviado_at",
+        None,
+    ),
+    ("ix_document_evidence_photos_created_by_id", "document_evidence_photos", "created_by_id", None),
+    ("ix_package_document_checks_verifier_id", "package_document_checks", "verifier_id", None),
+    ("ix_marca_logos_creado_por_id", "marca_logos", "creado_por_id", None),
+    ("ix_auditoria_marca_organizacion_actor_id", "auditoria_marca_organizacion", "actor_id", None),
+)
+
+
+def _asegurar_suscripciones_datos_purgados_en() -> None:
+    """Agrega `suscripciones.datos_purgados_en` nullable si falta (#466)."""
+    insp = inspect(engine)
+    if "suscripciones" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("suscripciones")}
+    if "datos_purgados_en" in cols:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    )
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"ALTER TABLE suscripciones {agregar} datos_purgados_en TIMESTAMP"
+        )
+
+
+def _crear_indice_seguro(
+    conn_autocommit,
+    nombre: str,
+    tabla: str,
+    expresion: str,
+    donde: str | None = None,
+) -> None:
+    """Crea un índice de forma segura en PostgreSQL (`CONCURRENTLY`) o SQLite.
+
+    En PostgreSQL detecta índices previamente interrumpidos (`indisvalid = false`),
+    ejecuta `DROP INDEX CONCURRENTLY IF EXISTS` y recrea fuera de transacción.
+    """
+    clausula_where = f" WHERE {donde}" if donde else ""
+    if conn_autocommit.dialect.name == "postgresql":
+        fila = conn_autocommit.execute(
+            text(
+                "SELECT i.indisvalid FROM pg_class c "
+                "JOIN pg_index i ON i.indexrelid = c.oid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE c.relname = :nombre AND n.nspname = current_schema()"
+            ),
+            {"nombre": nombre},
+        ).first()
+        if fila is not None:
+            if bool(fila[0]):
+                return
+            _vie_log.warning("indice_invalido_recreando nombre=%s", nombre)
+            conn_autocommit.exec_driver_sql(
+                f'DROP INDEX CONCURRENTLY IF EXISTS "{nombre}"'
+            )
+        conn_autocommit.exec_driver_sql(
+            f'CREATE INDEX CONCURRENTLY IF NOT EXISTS "{nombre}" '
+            f'ON "{tabla}" ({expresion}){clausula_where}'
+        )
+        return
+    conn_autocommit.exec_driver_sql(
+        f'CREATE INDEX IF NOT EXISTS "{nombre}" '
+        f'ON "{tabla}" ({expresion}){clausula_where}'
+    )
+
+
+def _asegurar_indices_escala() -> None:
+    """Asegura los índices P0/P1 de escalabilidad sin bloquear escrituras en PG."""
+    insp = inspect(engine)
+    tablas = set(insp.get_table_names())
+    cols_por_tabla: dict[str, set[str]] = {}
+    postgres = engine.dialect.name == "postgresql"
+
+    def _correr(conn) -> None:
+        if postgres:
+            desactivar_statement_timeout(conn)
+        for nombre, tabla, expresion, donde in _INDICES_ESCALA:
+            if tabla not in tablas:
+                continue
+            if tabla not in cols_por_tabla:
+                cols_por_tabla[tabla] = {
+                    c["name"] for c in inspect(engine).get_columns(tabla)
+                }
+            req = {c.strip().split()[0] for c in expresion.split(",")}
+            if not (req <= cols_por_tabla[tabla]):
+                continue
+            _crear_indice_seguro(conn, nombre, tabla, expresion, donde)
+
+    if postgres:
+        with advisory_lock_pg(LOCK_DDL_ESQUEMA, motor=engine) as obtenido:
+            if not obtenido:
+                _vie_log.info("indices_escala_otro_worker_activo")
+                return
+            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+                _correr(conn)
+    else:
+        with engine.begin() as conn:
+            _correr(conn)
 
 
 def preparar_esquema() -> None:
@@ -2632,17 +2895,104 @@ def _verificar_secreto() -> None:
     )
 
 
-async def _bucle_retencion_suscripciones() -> None:
-    """Ejecuta la retención y la baja de pruebas al arrancar y luego una vez al día."""
+INTERVALO_MANTENIMIENTO_SEGUNDOS = 6 * 60 * 60
+
+
+def _ejecutar_mantenimiento_operativo() -> None:
+    """Ejecuta limpiezas operativas por lotes fuera del camino crítico de arranque."""
+    with advisory_lock_pg(LOCK_MANTENIMIENTO, motor=engine) as obtenido:
+        if not obtenido:
+            return
+        limpiezas = (
+            ("limpiar_fotos_vencidas", api.limpiar_fotos_vencidas),
+            ("auto_finalizar_visitas", api.auto_finalizar_visitas),
+            ("asignar_codigos_faltantes", api.asignar_codigos_faltantes),
+            ("purgar_visitas_antiguas", api.purgar_visitas_antiguas),
+            ("purgar_paquetes_antiguos", api.purgar_paquetes_antiguos),
+            ("autoconfirmar_paquetes", api.autoconfirmar_paquetes),
+            (
+                "limpiar_fotos_documento_vencidas",
+                api.limpiar_fotos_documento_vencidas,
+            ),
+        )
+        for nombre, limpieza in limpiezas:
+            with SessionLocal() as db:
+                try:
+                    limpieza(db)
+                except Exception as exc:
+                    _vie_log.warning(
+                        "mantenimiento_error tarea=%s tipo=%s",
+                        nombre,
+                        type(exc).__name__,
+                    )
+                    _rollback_barrido(db, nombre)
+
+
+async def _bucle_mantenimiento(
+    app: FastAPI,
+) -> None:
+    """Corre limpiezas operativas periódicas tras quedar listo el esquema."""
+    evento = getattr(app.state, "arranque_terminado", None)
+    if evento is not None:
+        await evento.wait()
+        if not getattr(app.state, "arranque_ok", False):
+            return
+    while True:
+        try:
+            await asyncio.to_thread(_ejecutar_mantenimiento_operativo)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_mantenimiento_error tipo=%s",
+                type(exc).__name__,
+            )
+        await asyncio.sleep(INTERVALO_MANTENIMIENTO_SEGUNDOS)
+
+
+async def _bucle_retencion_suscripciones(
+    app: FastAPI | None = None,
+) -> None:
+    """Ejecuta la retención y la baja de pruebas tras el arranque y cada 24 h."""
+    if app is not None:
+        evento = getattr(app.state, "arranque_terminado", None)
+        if evento is not None:
+            await evento.wait()
+            if not getattr(app.state, "arranque_ok", False):
+                return
     while True:
         try:
             await asyncio.to_thread(_ejecutar_retencion_suscripciones)
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
             _vie_log.warning(
                 "barrido_retencion_suscripciones_error tipo=%s",
                 type(exc).__name__,
             )
         await asyncio.sleep(24 * 60 * 60)
+
+
+async def _bucle_recordatorios_tras_arranque(
+    app: FastAPI,
+) -> None:
+    evento = getattr(app.state, "arranque_terminado", None)
+    if evento is not None:
+        await evento.wait()
+        if not getattr(app.state, "arranque_ok", False):
+            return
+    await recordatorios.bucle_recordatorios()
+
+
+async def _bucle_volcado_tras_arranque(
+    app: FastAPI,
+) -> None:
+    evento = getattr(app.state, "arranque_terminado", None)
+    if evento is not None:
+        await evento.wait()
+        if not getattr(app.state, "arranque_ok", False):
+            return
+    await estadisticas_web.bucle_volcado()
 
 
 def _rollback_barrido(db, nombre: str) -> None:
@@ -2668,48 +3018,51 @@ def _purgar_pruebas_vencidas_seguro(db) -> None:
 
 
 def _ejecutar_retencion_suscripciones() -> None:
-    # Cada limpieza vive en su propia sesión y try/except: un fallo de la
-    # retención de 6 meses no debe impedir la baja de pruebas gratuitas.
-    with SessionLocal() as db:
-        try:
-            retencion_suscripciones.purgar_conjuntos_vencidos(db)
-        except Exception as exc:
-            _vie_log.warning(
-                "barrido_retencion_suscripciones_error tipo=%s detalle=%s",
-                type(exc).__name__,
-                _sin_credenciales(str(exc))[:200],
-            )
-            _rollback_barrido(db, "barrido_retencion_suscripciones")
-    with SessionLocal() as db:
-        _purgar_pruebas_vencidas_seguro(db)
-        try:
-            pruebas_gratuitas.limpiar_solicitudes_prueba_vencidas(db)
-        except Exception as exc:
-            _vie_log.warning(
-                "barrido_solicitudes_prueba_error tipo=%s detalle=%s",
-                type(exc).__name__,
-                _sin_credenciales(str(exc))[:200],
-            )
-            _rollback_barrido(db, "barrido_solicitudes_prueba")
-        try:
-            pruebas_gratuitas.enviar_recordatorios_prueba(db)
-        except Exception as exc:
-            _vie_log.warning(
-                "barrido_recordatorios_prueba_error tipo=%s detalle=%s",
-                type(exc).__name__,
-                _sin_credenciales(str(exc))[:200],
-            )
-            _rollback_barrido(db, "barrido_recordatorios_prueba")
-    with SessionLocal() as db:
-        try:
-            estadisticas_web.purgar_visitas_antiguas(db)
-        except Exception as exc:
-            _vie_log.warning(
-                "barrido_visitas_web_error tipo=%s detalle=%s",
-                type(exc).__name__,
-                _sin_credenciales(str(exc))[:200],
-            )
-            _rollback_barrido(db, "barrido_visitas_web")
+    with advisory_lock_pg(LOCK_RETENCION, motor=engine) as obtenido:
+        if not obtenido:
+            return
+        # Cada limpieza vive en su propia sesión y try/except: un fallo de la
+        # retención de 6 meses no debe impedir la baja de pruebas gratuitas.
+        with SessionLocal() as db:
+            try:
+                retencion_suscripciones.purgar_conjuntos_vencidos(db)
+            except Exception as exc:
+                _vie_log.warning(
+                    "barrido_retencion_suscripciones_error tipo=%s detalle=%s",
+                    type(exc).__name__,
+                    _sin_credenciales(str(exc))[:200],
+                )
+                _rollback_barrido(db, "barrido_retencion_suscripciones")
+        with SessionLocal() as db:
+            _purgar_pruebas_vencidas_seguro(db)
+            try:
+                pruebas_gratuitas.limpiar_solicitudes_prueba_vencidas(db)
+            except Exception as exc:
+                _vie_log.warning(
+                    "barrido_solicitudes_prueba_error tipo=%s detalle=%s",
+                    type(exc).__name__,
+                    _sin_credenciales(str(exc))[:200],
+                )
+                _rollback_barrido(db, "barrido_solicitudes_prueba")
+            try:
+                pruebas_gratuitas.enviar_recordatorios_prueba(db)
+            except Exception as exc:
+                _vie_log.warning(
+                    "barrido_recordatorios_prueba_error tipo=%s detalle=%s",
+                    type(exc).__name__,
+                    _sin_credenciales(str(exc))[:200],
+                )
+                _rollback_barrido(db, "barrido_recordatorios_prueba")
+        with SessionLocal() as db:
+            try:
+                estadisticas_web.purgar_visitas_antiguas(db)
+            except Exception as exc:
+                _vie_log.warning(
+                    "barrido_visitas_web_error tipo=%s detalle=%s",
+                    type(exc).__name__,
+                    _sin_credenciales(str(exc))[:200],
+                )
+                _rollback_barrido(db, "barrido_visitas_web")
 
 
 def _reportar_barrido(tarea: asyncio.Task, nombre: str = "barrido_recordatorios") -> None:
@@ -2757,45 +3110,19 @@ def _error_de_conexion(error: Exception) -> bool:
 
 
 def _trabajo_arranque(parada: threading.Event | None = None) -> None:
-    """Migra el esquema y hace las limpiezas iniciales (bloqueante, va en un hilo).
+    """Migra el esquema e importa credenciales heredadas (bloqueante, va en hilo).
 
-    `parada` se consulta entre limpiezas para abandonar un apagado sin empezar
-    más trabajo; `_ensure_schema` no se interrumpe a mitad de una migración.
+    Las purgas y limpiezas operativas corren en segundo plano tras abrir el
+    tráfico (`_bucle_mantenimiento` y `_bucle_retencion_suscripciones`) para
+    evitar 503 durante despliegues en bases con cientos de miles de conjuntos.
     """
     detener = parada.is_set if parada is not None else lambda: False
     if detener():
         return
     _ensure_schema()
+    if detener():
+        return
     integraciones.importar_credenciales_heredadas()
-    with SessionLocal() as db:
-        limpiezas = (
-            api.limpiar_fotos_vencidas,
-            api.auto_finalizar_visitas,  # salida automática de visitas cuyo QR ya expiró
-            api.asignar_codigos_faltantes,  # paquetes viejos sin código (tercero pre-QR)
-            api.purgar_visitas_antiguas,  # SOC2/CC + habeas data: retención 12 meses
-            api.purgar_paquetes_antiguos,  # misma retención para paquetes terminales
-            api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
-            api.limpiar_fotos_documento_vencidas,  # retención de 12 meses de fotos de soporte
-            retencion_suscripciones.purgar_conjuntos_vencidos,  # 6 meses tras vencer
-        )
-        for limpieza in limpiezas:
-            if detener():
-                return
-            limpieza(db)
-    # La retención de agregados web vive en su propia sesión y try/except para
-    # que un fallo no aborte las demás limpiezas del arranque.
-    if not detener():
-        with SessionLocal() as db:
-            try:
-                estadisticas_web.purgar_visitas_antiguas(db)
-            except Exception as exc:
-                _vie_log.warning(
-                    "barrido_visitas_web_error tipo=%s", type(exc).__name__
-                )
-                try:
-                    db.rollback()
-                except Exception:
-                    pass
 
 
 def _lanzar_trabajo_arranque(
@@ -3036,15 +3363,26 @@ async def lifespan(app: FastAPI):
     preparacion = asyncio.create_task(_preparar_arranque(app))
     app.state.preparacion = preparacion
     preparacion.add_done_callback(_reportar_arranque)
-    barrido = asyncio.create_task(recordatorios.bucle_recordatorios())
+    mantenimiento = asyncio.create_task(_bucle_mantenimiento(app))
+    app.state.barrido_mantenimiento = mantenimiento
+    mantenimiento.add_done_callback(
+        lambda tarea: _reportar_barrido(tarea, "barrido_mantenimiento")
+    )
+    barrido = asyncio.create_task(
+        _bucle_recordatorios_tras_arranque(app)
+    )
     app.state.barrido_recordatorios = barrido
     barrido.add_done_callback(_reportar_barrido)
-    retencion = asyncio.create_task(_bucle_retencion_suscripciones())
+    retencion = asyncio.create_task(
+        _bucle_retencion_suscripciones(app)
+    )
     app.state.barrido_retencion = retencion
     retencion.add_done_callback(
         lambda tarea: _reportar_barrido(tarea, "barrido_retencion_suscripciones")
     )
-    volcado_web = asyncio.create_task(estadisticas_web.bucle_volcado())
+    volcado_web = asyncio.create_task(
+        _bucle_volcado_tras_arranque(app)
+    )
     volcado_web.add_done_callback(
         lambda tarea: _reportar_barrido(tarea, "bucle_volcado_estadisticas_web")
     )
@@ -3053,10 +3391,13 @@ async def lifespan(app: FastAPI):
     finally:
         app.state.cerrando = True
         app.state.parada_arranque.set()
+        mantenimiento.cancel()
         barrido.cancel()
         retencion.cancel()
         volcado_web.cancel()
         preparacion.cancel()
+        with suppress(asyncio.CancelledError):
+            await mantenimiento
         with suppress(asyncio.CancelledError):
             await barrido
         with suppress(asyncio.CancelledError):
@@ -3085,6 +3426,7 @@ async def lifespan(app: FastAPI):
         app.state.arranque_timeout = False
         app.state.cerrando = False
         app.state.parada_arranque = None
+        app.state.barrido_mantenimiento = None
         app.state.barrido_retencion = None
         try:
             mercadopago.cerrar_cliente()

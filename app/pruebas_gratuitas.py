@@ -30,7 +30,7 @@ from pathlib import Path
 
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app import mercadopago, pii
 from app.contactos import ContactoInvalido, normalizar_email
@@ -393,94 +393,121 @@ def enviar_recordatorios_prueba(
     resumen = {"recordatorio_aviso": 0, "recordatorio_final": 0, "errores": 0}
     cfg = suscripciones.config_lectura(db)
     aviso_dias = max(1, int(cfg.prueba_dias_aviso))
-    pruebas = (
-        db.query(PruebaSuscripcion)
-        .join(Suscripcion, Suscripcion.id == PruebaSuscripcion.suscripcion_id)
-        .filter(
-            PruebaSuscripcion.inicio_en <= momento,
-            PruebaSuscripcion.fin_en > momento,
-            PruebaSuscripcion.convertida_en.is_(None),
-            PruebaSuscripcion.purgada_en.is_(None),
-            Suscripcion.estado == "pendiente",
-        )
-        .all()
-    )
-    for prueba in pruebas:
-        prueba_id = prueba.id
-        suscripcion = db.get(Suscripcion, prueba.suscripcion_id)
-        if suscripcion is None:
-            continue
-        admin = db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None
-        correo = suscripcion.payer_email or (admin.email if admin is not None else None)
-        if not correo:
-            continue
-        restante = prueba.fin_en - momento
-        dias = max(
-            0,
-            restante.days + (1 if restante.seconds or restante.microseconds else 0),
-        )
-        final = dias <= 1 and prueba.recordatorio_final_enviado_en is None
-        aviso = (
-            not final
-            and dias <= aviso_dias
-            and prueba.recordatorio_aviso_enviado_en is None
-        )
-        if not final and not aviso:
-            continue
-        conjunto = suscripcion.conjunto
-        nombre = conjunto.name if conjunto is not None else ""
-        fecha = prueba.fin_en.date().isoformat()
-        idioma = prueba.idioma or "es"
-        campo = (
-            "recordatorio_final_enviado_en"
-            if final
-            else "recordatorio_aviso_enviado_en"
-        )
-        # Persistir la marca antes de enviar evita reenviar el mismo correo
-        # si falla el commit posterior; si el envío falla se revierte la marca.
-        setattr(prueba, campo, momento)
-        try:
-            db.commit()
-        except Exception:
-            db.rollback()
-            resumen["errores"] += 1
-            continue
-        try:
-            prueba_correo.enviar_recordatorio(
-                db,
-                destinatario=correo,
-                conjunto=nombre,
-                dias=dias,
-                fecha=fecha,
-                idioma=idioma,
-                email_soporte=cfg.email_soporte,
-                final=final,
-                adaptadores=adaptadores,
+    ultimo_id = 0
+    lote_pruebas = 200
+    while True:
+        pruebas = (
+            db.query(PruebaSuscripcion)
+            .options(
+                joinedload(PruebaSuscripcion.suscripcion).joinedload(
+                    Suscripcion.conjunto
+                ),
+                joinedload(PruebaSuscripcion.suscripcion).joinedload(
+                    Suscripcion.admin
+                ),
             )
-        except Exception as exc:
-            log.warning(
-                "prueba_recordatorio_error prueba_id=%s tipo=%s",
-                prueba_id,
-                type(exc).__name__,
+            .join(Suscripcion, Suscripcion.id == PruebaSuscripcion.suscripcion_id)
+            .filter(
+                PruebaSuscripcion.id > ultimo_id,
+                PruebaSuscripcion.inicio_en <= momento,
+                PruebaSuscripcion.fin_en > momento,
+                PruebaSuscripcion.convertida_en.is_(None),
+                PruebaSuscripcion.purgada_en.is_(None),
+                Suscripcion.estado == "pendiente",
             )
+            .order_by(PruebaSuscripcion.id)
+            .limit(lote_pruebas)
+            .all()
+        )
+        if not pruebas:
+            break
+        ultimo_id = pruebas[-1].id
+        for prueba in pruebas:
+            prueba_id = prueba.id
+            suscripcion = prueba.suscripcion
+            if suscripcion is None:
+                continue
+            admin = suscripcion.admin
+            correo = suscripcion.payer_email or (
+                admin.email if admin is not None else None
+            )
+            if not correo:
+                continue
+            restante = prueba.fin_en - momento
+            dias = max(
+                0,
+                restante.days
+                + (1 if restante.seconds or restante.microseconds else 0),
+            )
+            final = dias <= 1 and prueba.recordatorio_final_enviado_en is None
+            aviso = (
+                not final
+                and dias <= aviso_dias
+                and prueba.recordatorio_aviso_enviado_en is None
+            )
+            if not final and not aviso:
+                continue
+            conjunto = suscripcion.conjunto
+            nombre = conjunto.name if conjunto is not None else ""
+            fecha = prueba.fin_en.date().isoformat()
+            idioma = prueba.idioma or "es"
+            campo = (
+                "recordatorio_final_enviado_en"
+                if final
+                else "recordatorio_aviso_enviado_en"
+            )
+            columna = getattr(PruebaSuscripcion, campo)
+            # Reclamo atómico condicional: evita envíos duplicados si varios
+            # workers ejecutan el barrido al mismo tiempo.
             try:
-                fila = db.get(PruebaSuscripcion, prueba_id)
-                if fila is not None:
-                    setattr(fila, campo, None)
-                    db.commit()
-            except Exception as reset_exc:
+                reclamado = (
+                    db.query(PruebaSuscripcion)
+                    .filter(PruebaSuscripcion.id == prueba_id, columna.is_(None))
+                    .update({columna: momento}, synchronize_session=False)
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                resumen["errores"] += 1
+                continue
+            if not reclamado:
+                continue
+            try:
+                prueba_correo.enviar_recordatorio(
+                    db,
+                    destinatario=correo,
+                    conjunto=nombre,
+                    dias=dias,
+                    fecha=fecha,
+                    idioma=idioma,
+                    email_soporte=cfg.email_soporte,
+                    final=final,
+                    adaptadores=adaptadores,
+                )
+            except Exception as exc:
                 log.warning(
-                    "prueba_recordatorio_reset_error prueba_id=%s tipo=%s",
+                    "prueba_recordatorio_error prueba_id=%s tipo=%s",
                     prueba_id,
-                    type(reset_exc).__name__,
+                    type(exc).__name__,
                 )
                 try:
-                    db.rollback()
-                except Exception:
-                    pass
-            resumen["errores"] += 1
-            continue
-        resumen["recordatorio_final" if final else "recordatorio_aviso"] += 1
+                    db.query(PruebaSuscripcion).filter(
+                        PruebaSuscripcion.id == prueba_id
+                    ).update({columna: None}, synchronize_session=False)
+                    db.commit()
+                except Exception as reset_exc:
+                    log.warning(
+                        "prueba_recordatorio_reset_error prueba_id=%s tipo=%s",
+                        prueba_id,
+                        type(reset_exc).__name__,
+                    )
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
+                resumen["errores"] += 1
+                continue
+            resumen["recordatorio_final" if final else "recordatorio_aviso"] += 1
     return resumen
 
 
@@ -663,47 +690,119 @@ def _preapproval_ids_de(suscripcion: Suscripcion) -> list[str]:
     return ids
 
 
+def _cancelar_preapprovals_pares(
+    pares: list[tuple[int, str]],
+) -> tuple[bool, set[str]]:
+    """Cancela una lista de `(suscripcion_id, preapproval_id)` fuera de locks DB."""
+    exito = True
+    cancelados: set[str] = set()
+    vistos: set[str] = set()
+    for suscripcion_id, preapproval_id in pares:
+        if preapproval_id in vistos:
+            continue
+        vistos.add(preapproval_id)
+        try:
+            respuesta = mercadopago.cancelar_preapproval(preapproval_id)
+        except mercadopago.MercadoPagoError as exc:
+            if exc.status == 404:
+                cancelados.add(preapproval_id)
+                continue
+            log.warning(
+                "prueba_purga_preapproval_fallo suscripcion_id=%s tipo=%s status=%s",
+                suscripcion_id,
+                type(exc).__name__,
+                exc.status,
+            )
+            exito = False
+            continue
+        except Exception as exc:
+            log.warning(
+                "prueba_purga_preapproval_fallo suscripcion_id=%s tipo=%s",
+                suscripcion_id,
+                type(exc).__name__,
+            )
+            exito = False
+            continue
+        estado = (
+            str(respuesta.get("status", "")).lower()
+            if isinstance(respuesta, dict)
+            else ""
+        )
+        if estado != "cancelled":
+            log.warning(
+                "prueba_purga_preapproval_sin_cancelar suscripcion_id=%s estado=%s",
+                suscripcion_id,
+                estado or "desconocido",
+            )
+            exito = False
+        else:
+            cancelados.add(preapproval_id)
+    return exito, cancelados
+
+
 def _cancelar_preapprovals(
     suscripciones: list[Suscripcion],
 ) -> bool:
     """Cancela todos los preapprovals pendientes; False si hay que posponer."""
-    exito = True
-    for suscripcion in suscripciones:
-        for preapproval_id in _preapproval_ids_de(suscripcion):
-            try:
-                respuesta = mercadopago.cancelar_preapproval(preapproval_id)
-            except mercadopago.MercadoPagoError as exc:
-                if exc.status == 404:
-                    continue
-                log.warning(
-                    "prueba_purga_preapproval_fallo suscripcion_id=%s tipo=%s status=%s",
-                    suscripcion.id,
-                    type(exc).__name__,
-                    exc.status,
-                )
-                exito = False
-                continue
-            except Exception as exc:
-                log.warning(
-                    "prueba_purga_preapproval_fallo suscripcion_id=%s tipo=%s",
-                    suscripcion.id,
-                    type(exc).__name__,
-                )
-                exito = False
-                continue
-            estado = (
-                str(respuesta.get("status", "")).lower()
-                if isinstance(respuesta, dict)
-                else ""
-            )
-            if estado != "cancelled":
-                log.warning(
-                    "prueba_purga_preapproval_sin_cancelar suscripcion_id=%s estado=%s",
-                    suscripcion.id,
-                    estado or "desconocido",
-                )
-                exito = False
+    pares = [
+        (int(s.id), pid)
+        for s in suscripciones
+        for pid in _preapproval_ids_de(s)
+    ]
+    exito, _ = _cancelar_preapprovals_pares(pares)
     return exito
+
+
+def _recoger_preapprovals_candidatos(
+    db: Session,
+    prueba_id: int,
+    suscripcion_id: int,
+    momento: datetime,
+) -> list[tuple[int, str]] | None:
+    """Fase 1 sin `FOR UPDATE`: recoge preapprovals a cancelar antes de bloquear."""
+    suscripcion = db.get(Suscripcion, suscripcion_id)
+    if (
+        suscripcion is None
+        or suscripcion.estado != "pendiente"
+        or suscripcion.periodo_fin is not None
+    ):
+        return None
+    if (
+        db.query(PagoSuscripcion.id)
+        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+        .first()
+        is not None
+    ):
+        return None
+    prueba = db.get(PruebaSuscripcion, prueba_id)
+    if (
+        prueba is None
+        or prueba.suscripcion_id != suscripcion.id
+        or prueba.convertida_en is not None
+        or prueba.purgada_en is not None
+        or prueba.fin_en > momento
+    ):
+        return None
+    conjunto = db.get(Conjunto, suscripcion.conjunto_id)
+    if conjunto is None:
+        return None
+    target_ids = [int(conjunto.id)]
+    target_ids.extend(
+        _extras_a_purgar(db, prueba.id, int(conjunto.organization_id), conjunto.id)
+    )
+    suscripciones = (
+        db.query(Suscripcion)
+        .filter(Suscripcion.conjunto_id.in_(target_ids))
+        .order_by(Suscripcion.id)
+        .all()
+    )
+    pares: list[tuple[int, str]] = []
+    for susc in suscripciones:
+        if susc.estado != "pendiente" or susc.periodo_fin is not None:
+            continue
+        for pid in _preapproval_ids_de(susc):
+            pares.append((int(susc.id), pid))
+    return pares
 
 
 def _hash_elegibilidad_de_suscripcion(
@@ -768,17 +867,21 @@ def _purgar_datos_de_conjuntos(
             .all()
         ]
     paquetes_ajenos: set[int] = set()
-    if user_ids and otros_conjuntos:
-        for lote in _lotes(user_ids):
-            paquetes_ajenos.update(
-                fila[0]
-                for fila in db.query(Package.id)
-                .filter(
-                    Package.conjunto_id.in_(otros_conjuntos),
-                    Package.resident_id.in_(lote),
+    lotes_otros = [
+        otros_conjuntos[i : i + 400] for i in range(0, len(otros_conjuntos), 400)
+    ]
+    if user_ids and lotes_otros:
+        for lote in _lotes(user_ids, 400):
+            for lote_otros in lotes_otros:
+                paquetes_ajenos.update(
+                    fila[0]
+                    for fila in db.query(Package.id)
+                    .filter(
+                        Package.conjunto_id.in_(lote_otros),
+                        Package.resident_id.in_(lote),
+                    )
+                    .all()
                 )
-                .all()
-            )
     todos_paquetes = list(dict.fromkeys(paquetes_propios + sorted(paquetes_ajenos)))
     for lote in _lotes(todos_paquetes):
         conteo["notificaciones"] += (
@@ -798,54 +901,57 @@ def _purgar_datos_de_conjuntos(
             .filter(PackageDocumentCheck.package_id.in_(lote))
             .delete(synchronize_session=False)
         )
-    if user_ids:
-        for lote in _lotes(user_ids):
-            db.query(PackageDocumentCheck).filter(
-                PackageDocumentCheck.conjunto_id.in_(otros_conjuntos),
-                PackageDocumentCheck.verifier_id.in_(lote),
-            ).update(
-                {PackageDocumentCheck.verifier_id: None},
-                synchronize_session=False,
-            )
+    if user_ids and lotes_otros:
+        for lote in _lotes(user_ids, 400):
+            for lote_otros in lotes_otros:
+                db.query(PackageDocumentCheck).filter(
+                    PackageDocumentCheck.conjunto_id.in_(lote_otros),
+                    PackageDocumentCheck.verifier_id.in_(lote),
+                ).update(
+                    {PackageDocumentCheck.verifier_id: None},
+                    synchronize_session=False,
+                )
 
     conteo["fotos_documento"] += (
         db.query(DocumentEvidencePhoto)
         .filter(DocumentEvidencePhoto.conjunto_id.in_(conjunto_ids))
         .delete(synchronize_session=False)
     )
-    if user_ids:
-        for lote in _lotes(user_ids):
-            db.query(DocumentEvidencePhoto).filter(
-                DocumentEvidencePhoto.conjunto_id.in_(otros_conjuntos),
-                DocumentEvidencePhoto.created_by_id.in_(lote),
-            ).update(
-                {DocumentEvidencePhoto.created_by_id: None},
-                synchronize_session=False,
-            )
+    if user_ids and lotes_otros:
+        for lote in _lotes(user_ids, 400):
+            for lote_otros in lotes_otros:
+                db.query(DocumentEvidencePhoto).filter(
+                    DocumentEvidencePhoto.conjunto_id.in_(lote_otros),
+                    DocumentEvidencePhoto.created_by_id.in_(lote),
+                ).update(
+                    {DocumentEvidencePhoto.created_by_id: None},
+                    synchronize_session=False,
+                )
 
     conteo["visitas"] += (
         db.query(Visit)
         .filter(Visit.conjunto_id.in_(conjunto_ids))
         .delete(synchronize_session=False)
     )
-    if user_ids:
-        for lote in _lotes(user_ids):
-            conteo["visitas"] += (
-                db.query(Visit)
-                .filter(
-                    Visit.conjunto_id.in_(otros_conjuntos),
-                    Visit.resident_id.in_(lote),
+    if user_ids and lotes_otros:
+        for lote in _lotes(user_ids, 400):
+            for lote_otros in lotes_otros:
+                conteo["visitas"] += (
+                    db.query(Visit)
+                    .filter(
+                        Visit.conjunto_id.in_(lote_otros),
+                        Visit.resident_id.in_(lote),
+                    )
+                    .delete(synchronize_session=False)
                 )
-                .delete(synchronize_session=False)
-            )
-            db.query(Visit).filter(
-                Visit.conjunto_id.in_(otros_conjuntos),
-                Visit.entry_guard_id.in_(lote),
-            ).update({Visit.entry_guard_id: None}, synchronize_session=False)
-            db.query(Visit).filter(
-                Visit.conjunto_id.in_(otros_conjuntos),
-                Visit.exit_guard_id.in_(lote),
-            ).update({Visit.exit_guard_id: None}, synchronize_session=False)
+                db.query(Visit).filter(
+                    Visit.conjunto_id.in_(lote_otros),
+                    Visit.entry_guard_id.in_(lote),
+                ).update({Visit.entry_guard_id: None}, synchronize_session=False)
+                db.query(Visit).filter(
+                    Visit.conjunto_id.in_(lote_otros),
+                    Visit.exit_guard_id.in_(lote),
+                ).update({Visit.exit_guard_id: None}, synchronize_session=False)
 
     conteo["paquetes"] += (
         db.query(Package)
@@ -858,12 +964,13 @@ def _purgar_datos_de_conjuntos(
             .filter(Package.id.in_(lote))
             .delete(synchronize_session=False)
         )
-    if user_ids:
-        for lote in _lotes(user_ids):
-            db.query(Package).filter(
-                Package.conjunto_id.in_(otros_conjuntos),
-                Package.delivered_by.in_(lote),
-            ).update({Package.delivered_by: None}, synchronize_session=False)
+    if user_ids and lotes_otros:
+        for lote in _lotes(user_ids, 400):
+            for lote_otros in lotes_otros:
+                db.query(Package).filter(
+                    Package.conjunto_id.in_(lote_otros),
+                    Package.delivered_by.in_(lote),
+                ).update({Package.delivered_by: None}, synchronize_session=False)
 
     pool_ids = [
         fila[0]
@@ -880,17 +987,18 @@ def _purgar_datos_de_conjuntos(
         .filter(PoolAccess.conjunto_id.in_(conjunto_ids))
         .delete(synchronize_session=False)
     )
-    if user_ids:
-        for lote in _lotes(user_ids):
-            for campo in (
-                PoolAccess.resident_id,
-                PoolAccess.entry_guard_id,
-                PoolAccess.exit_guard_id,
-            ):
-                db.query(PoolAccess).filter(
-                    PoolAccess.conjunto_id.in_(otros_conjuntos),
-                    campo.in_(lote),
-                ).update({campo: None}, synchronize_session=False)
+    if user_ids and lotes_otros:
+        for lote in _lotes(user_ids, 400):
+            for lote_otros in lotes_otros:
+                for campo in (
+                    PoolAccess.resident_id,
+                    PoolAccess.entry_guard_id,
+                    PoolAccess.exit_guard_id,
+                ):
+                    db.query(PoolAccess).filter(
+                        PoolAccess.conjunto_id.in_(lote_otros),
+                        campo.in_(lote),
+                    ).update({campo: None}, synchronize_session=False)
 
     conteo["ediciones"] += (
         db.query(EditLog)
@@ -903,16 +1011,17 @@ def _purgar_datos_de_conjuntos(
             .filter(MarcaLogo.conjunto_id.in_(conjunto_ids))
             .delete(synchronize_session=False)
         )
-    if user_ids:
-        for lote in _lotes(user_ids):
-            conteo["ediciones"] += (
-                db.query(EditLog)
-                .filter(
-                    EditLog.conjunto_id.in_(otros_conjuntos),
-                    EditLog.editor_id.in_(lote),
+    if user_ids and lotes_otros:
+        for lote in _lotes(user_ids, 400):
+            for lote_otros in lotes_otros:
+                conteo["ediciones"] += (
+                    db.query(EditLog)
+                    .filter(
+                        EditLog.conjunto_id.in_(lote_otros),
+                        EditLog.editor_id.in_(lote),
+                    )
+                    .delete(synchronize_session=False)
                 )
-                .delete(synchronize_session=False)
-            )
 
     conteo["config_asistente_conjunto"] += (
         db.query(AsistenteConfigConjunto)
@@ -937,7 +1046,7 @@ def _purgar_datos_de_conjuntos(
     )
 
     if user_ids:
-        for lote in _lotes(user_ids):
+        for lote in _lotes(user_ids, 400):
             conteo["politicas_asistente"] += (
                 db.query(AsistenteUsuarioPolitica)
                 .filter(AsistenteUsuarioPolitica.user_id.in_(lote))
@@ -958,10 +1067,11 @@ def _purgar_datos_de_conjuntos(
                 .filter(AsistenteAuditoria.actor_id.in_(lote))
                 .delete(synchronize_session=False)
             )
-            db.query(Suscripcion).filter(
-                Suscripcion.conjunto_id.in_(otros_conjuntos),
-                Suscripcion.admin_id.in_(lote),
-            ).update({Suscripcion.admin_id: None}, synchronize_session=False)
+            for lote_otros in lotes_otros:
+                db.query(Suscripcion).filter(
+                    Suscripcion.conjunto_id.in_(lote_otros),
+                    Suscripcion.admin_id.in_(lote),
+                ).update({Suscripcion.admin_id: None}, synchronize_session=False)
 
     feedback_ids = {
         fila[0]
@@ -1074,6 +1184,8 @@ def _purgar_una_prueba(
     prueba_id: int,
     suscripcion_id: int,
     momento: datetime,
+    *,
+    preapprovals_cancelados: set[str] | None = None,
 ) -> dict | None:
     """Purga un alta de prueba dentro del savepoint del llamador.
 
@@ -1177,8 +1289,20 @@ def _purgar_una_prueba(
         ids_finales.append(int(cid))
         suscripciones_finales.append(susc)
 
-    if not _cancelar_preapprovals(suscripciones_finales):
-        return {"pospuesta": True}
+    if preapprovals_cancelados is None:
+        if not _cancelar_preapprovals(suscripciones_finales):
+            return {"pospuesta": True}
+    else:
+        faltantes = [
+            pid
+            for s in suscripciones_finales
+            for pid in _preapproval_ids_de(s)
+            if pid not in preapprovals_cancelados
+        ]
+        if faltantes:
+            # Apareció un preapproval nuevo entre la fase 1 y el bloqueo:
+            # se pospone para cancelarlo fuera de locks en el siguiente barrido.
+            return {"pospuesta": True}
 
     suscripcion_ids = [int(s.id) for s in suscripciones_finales]
     organizaciones_afectadas = sorted(
@@ -1355,11 +1479,41 @@ def purgar_pruebas_vencidas(
     resumen = _resumen_vacio()
 
     for prueba_id, suscripcion_id, conjunto_id in candidatas:
+        # Fase 1 sin locks: recoger y cancelar preapprovals en Mercado Pago
+        # fuera de la transacción FOR UPDATE; fase 2 re-verifica todas las
+        # invariantes bajo bloqueo antes de borrar (evita TOCTOU y retención
+        # de locks durante HTTP externo).
+        try:
+            pares_mp = _recoger_preapprovals_candidatos(
+                db, prueba_id, suscripcion_id, momento
+            )
+        except Exception as exc:
+            log.warning(
+                "prueba_purga_prefase_error conjunto_id=%s prueba_id=%s tipo=%s",
+                conjunto_id,
+                prueba_id,
+                type(exc).__name__,
+            )
+            if not db.is_active:
+                db.rollback()
+            resumen["errores"] += 1
+            continue
+        if pares_mp is None:
+            continue
+        exito_mp, cancelados_mp = _cancelar_preapprovals_pares(pares_mp)
+        if not exito_mp:
+            resumen["pruebas_pospuestas"] += 1
+            continue
+
         resultado: dict | None = None
         try:
             with db.begin_nested():
                 resultado = _purgar_una_prueba(
-                    db, prueba_id, suscripcion_id, momento
+                    db,
+                    prueba_id,
+                    suscripcion_id,
+                    momento,
+                    preapprovals_cancelados=cancelados_mp,
                 )
         except Exception as exc:  # un alta fallida no bloquea a las demás
             log.warning(

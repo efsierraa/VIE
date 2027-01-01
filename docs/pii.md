@@ -78,8 +78,13 @@ encargo y registro ante la SIC cuando corresponda.
 3. Comprueba que la app arranca, permite login y muestra un registro con PII; después
    retira `VIE_PII_KEY_PREVIA`.
 
-El script es idempotente y no imprime PII ni claves. Guarda una copia de la clave
-fuera de la base y de los respaldos: sin ella los datos cifrados no se recuperan.
+El script es idempotente y no imprime PII ni claves. En arranques normales,
+`_ensure_schema()` guarda en `schema_migration_state` una huella HMAC-SHA-256 del
+esquema PII y la clave vigente para omitir el escaneo completo cuando ya no hay
+cambios pendientes; si `VIE_PII_KEY_PREVIA` está definida o se fija
+`VIE_FORZAR_MIGRACION_PII=1`, la migración vuelve a recorrer todas las tablas.
+Guarda una copia de la clave fuera de la base y de los respaldos: sin ella los
+datos cifrados no se recuperan.
 
 ## Inventario de campos
 

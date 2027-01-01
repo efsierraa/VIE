@@ -2046,93 +2046,166 @@ async def notificar_paquete_correo_manual(
         )
 
 
+_LOTE_RESIDENTES_BARRIDO = 200
+_LOTE_IN_RECORDATORIOS = 500
+
+
+def _cargar_lote_barrido(
+    db: Session,
+    *,
+    ultimo_residente_id: int,
+    corte: datetime,
+) -> tuple[list[int], dict[int, User], dict[int, list[Package]], set[tuple[int, str]]]:
+    """Carga un lote acotado de residentes con paquetes pendientes y avisos."""
+    residente_ids = [
+        int(fila[0])
+        for fila in (
+            db.query(Package.resident_id)
+            .join(User, User.id == Package.resident_id)
+            .filter(
+                Package.resident_id > ultimo_residente_id,
+                Package.status == "en_porteria",
+                Package.tercero.is_(False),
+                Package.importado_contingencia.is_(False),
+                User.active.is_(True),
+            )
+            .distinct()
+            .order_by(Package.resident_id)
+            .limit(_LOTE_RESIDENTES_BARRIDO)
+            .all()
+        )
+    ]
+    if not residente_ids:
+        return [], {}, {}, set()
+    residentes = {
+        usuario.id: usuario
+        for usuario in db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.id.in_(residente_ids))
+        .all()
+    }
+    pendientes = (
+        db.query(Package)
+        .filter(
+            Package.resident_id.in_(residente_ids),
+            Package.status == "en_porteria",
+            Package.tercero.is_(False),
+            Package.importado_contingencia.is_(False),
+        )
+        .order_by(Package.id)
+        .all()
+    )
+    ids_paquetes = [p.id for p in pendientes]
+    avisados: set[tuple[int, str]] = set()
+    for inicio in range(0, len(ids_paquetes), _LOTE_IN_RECORDATORIOS):
+        lote_pkg = ids_paquetes[inicio : inicio + _LOTE_IN_RECORDATORIOS]
+        avisados.update(
+            (paquete_id, canal)
+            for paquete_id, canal in db.query(
+                NotificationLog.package_id, NotificationLog.canal
+            )
+            .filter(
+                NotificationLog.package_id.in_(lote_pkg),
+                NotificationLog.estado == ESTADO_ENVIADO,
+                NotificationLog.enviado_at > corte,
+            )
+            .all()
+        )
+    por_residente: dict[int, list[Package]] = {}
+    for paquete in pendientes:
+        por_residente.setdefault(paquete.resident_id, []).append(paquete)
+    return residente_ids, residentes, por_residente, avisados
+
+
 async def enviar_recordatorios(
     *,
     ahora: datetime | None = None,
     adaptadores: dict[str, Adaptador] | None = None,
     db: Session | None = None,
 ) -> int:
-    """Un barrido completo: agrupa por residente y envía un mensaje por canal.
+    """Barrido paginado por cursor de residentes (`LOTE_RESIDENTES_BARRIDO`).
 
-    Precarga paquetes, residentes y avisos recientes en tres consultas; los
-    commits de reclamo por residente quedan acotados y el event loop no paga
-    una consulta por cada paquete en portería. Cada residente se confirma
-    antes de pasar al siguiente: el rollback de uno no descarta el trabajo ya
-    confirmado de los anteriores.
+    Evita cargar todos los paquetes de la plataforma en RAM y trocea las
+    cláusulas `IN` (<=500) para SQLite y PostgreSQL. Cuando el barrido abre su
+    propia sesión (`db is None`), renueva la sesión entre lotes y libera el
+    event loop entre residentes.
     """
     propia = db is None
+    momento = ahora or utcnow()
+    corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
+    enviados = 0
+    ultimo_residente_id = 0
+
     if propia:
-        db = SessionLocal()
-    try:
-        momento = ahora or utcnow()
+        with SessionLocal() as db_canales:
+            canales = (
+                adaptadores
+                if adaptadores is not None
+                else adaptadores_actuales(db_canales)
+            )
+    else:
         canales = adaptadores if adaptadores is not None else adaptadores_actuales(db)
-        pendientes = (
-            db.query(Package)
-            .join(User, User.id == Package.resident_id)
-            .filter(
-                Package.status == "en_porteria",
-                Package.tercero.is_(False),
-                Package.importado_contingencia.is_(False),
-                User.active.is_(True),
-            )
-            .order_by(Package.id)
-            .all()
-        )
-        if not pendientes:
-            return 0
-        ids = [p.id for p in pendientes]
-        ids_residentes = sorted({p.resident_id for p in pendientes})
-        residentes = {
-            usuario.id: usuario
-            for usuario in db.query(User)
-            .options(joinedload(User.conjunto))
-            .filter(User.id.in_(ids_residentes))
-            .all()
-        }
-        corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
-        avisados = {
-            (paquete_id, canal)
-            for paquete_id, canal in db.query(NotificationLog.package_id, NotificationLog.canal)
-            .filter(
-                NotificationLog.package_id.in_(ids),
-                NotificationLog.estado == ESTADO_ENVIADO,
-                NotificationLog.enviado_at > corte,
-            )
-            .all()
-        }
-        # Cada residente se procesa una sola vez en este barrido: el snapshot
-        # de `avisados` no puede quedar viejo dentro del bucle.
-        por_residente: dict[int, list[Package]] = {}
-        for paquete in pendientes:
-            por_residente.setdefault(paquete.resident_id, []).append(paquete)
-        enviados = 0
-        for residente_id, paquetes in por_residente.items():
-            residente = residentes.get(residente_id)
-            if residente is None:
-                continue
-            try:
-                enviados += await enviar_a_residente(
-                    db,
-                    residente,
-                    ahora=momento,
-                    adaptadores=canales,
-                    paquetes=paquetes,
-                    avisados=avisados,
+
+    while True:
+        sesion = SessionLocal() if propia else db
+        try:
+            residente_ids, residentes, por_residente, avisados = (
+                await asyncio.to_thread(
+                    _cargar_lote_barrido,
+                    sesion,
+                    ultimo_residente_id=ultimo_residente_id,
+                    corte=corte,
                 )
-            except Exception:
-                db.rollback()
-                log.exception("recordatorio_barrido_falló residente_id=%s", residente_id)
-        return enviados
-    finally:
-        if propia:
-            db.close()
+                if propia
+                else _cargar_lote_barrido(
+                    sesion,
+                    ultimo_residente_id=ultimo_residente_id,
+                    corte=corte,
+                )
+            )
+            if not residente_ids:
+                break
+            ultimo_residente_id = residente_ids[-1]
+            for residente_id in residente_ids:
+                residente = residentes.get(residente_id)
+                paquetes = por_residente.get(residente_id)
+                if residente is None or not paquetes:
+                    continue
+                try:
+                    enviados += await enviar_a_residente(
+                        sesion,
+                        residente,
+                        ahora=momento,
+                        adaptadores=canales,
+                        paquetes=paquetes,
+                        avisados=avisados,
+                    )
+                except Exception:
+                    sesion.rollback()
+                    log.exception(
+                        "recordatorio_barrido_falló residente_id=%s", residente_id
+                    )
+                if propia:
+                    await asyncio.sleep(0)
+        finally:
+            if propia:
+                sesion.close()
+    return enviados
 
 
-async def bucle_recordatorios() -> None:
-    """Barrido periódico del lifespan; cancelar la tarea detiene el bucle."""
+async def bucle_recordatorios(
+    arranque_terminado: asyncio.Event | None = None,
+) -> None:
+    """Barrido periódico del lifespan; espera el arranque y coordina lock PG."""
+    from app.database import LOCK_RECORDATORIOS, advisory_lock_pg
+
+    if arranque_terminado is not None:
+        await arranque_terminado.wait()
     while True:
         try:
-            await enviar_recordatorios()
+            with advisory_lock_pg(LOCK_RECORDATORIOS) as obtenido:
+                if obtenido:
+                    await enviar_recordatorios()
         except asyncio.CancelledError:
             raise
         except Exception:

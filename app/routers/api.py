@@ -228,21 +228,31 @@ def _conservar_si_igual(valor: str | None, original: str | None) -> tuple[bool, 
     return False, None
 
 
+SHORT_CODE_LEN = 8
+MAX_INTENTOS_CODIGO = 32
+_LOTE_MANTENIMIENTO = 500
+CSV_USUARIOS_MAX_FILAS = 2000
+
+
 def _codigo_unico(db: Session, modelo) -> str:
-    while True:
-        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
-        usado = db.query(modelo).filter(modelo.short_code == code).first() is not None
+    for _ in range(MAX_INTENTOS_CODIGO):
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(SHORT_CODE_LEN))
         if modelo in (Visit, Package):
             # Los códigos cortos de visitas y paquetes comparten el espacio de
             # escaneo del guarda: no deben colisionar entre tablas.
-            usado = usado or db.query(Visit).filter(Visit.short_code == code).first() is not None
-            usado = usado or db.query(Package).filter(Package.short_code == code).first() is not None
+            usado = (
+                db.query(Visit.id).filter(Visit.short_code == code).first() is not None
+                or db.query(Package.id).filter(Package.short_code == code).first() is not None
+            )
+        else:
+            usado = db.query(modelo.id).filter(modelo.short_code == code).first() is not None
         if not usado:
             return code
+    raise RuntimeError("No se pudo generar un código corto único tras varios intentos")
 
 
 def new_short_code(db: Session) -> str:
-    """Código corto de 6 caracteres, único, para digitar en portería."""
+    """Código corto de 8 caracteres, único, para digitar en portería."""
     return _codigo_unico(db, Visit)
 
 
@@ -1043,7 +1053,7 @@ def create_visit(
 def my_visits(user: User = Depends(require_api("residente")), db: Session = Depends(get_db)):
     visits = (
         db.query(Visit)
-        .filter(Visit.resident_id == user.id)
+        .filter(Visit.conjunto_id == user.conjunto_id, Visit.resident_id == user.id)
         .order_by(Visit.id.desc())
         .limit(20)
         .all()
@@ -1974,43 +1984,51 @@ async def create_user(
     # la misma convención que crear_admin en plataforma.
     pais = _pais_de_conjunto_id(db, conjunto_id)
     celular, email = _contactos_invitacion(data.celular, data.email, pais=pais)
-    try:
-        suscripciones.verificar_cupo_usuarios(db, conjunto_id)
-    except suscripciones.SuscripcionInvalida as exc:
-        raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
-    try:
-        user = _crear_usuario(
-            db,
-            nombres=data.nombres,
-            apellidos=data.apellidos,
-            username=data.username,
-            password=secrets.token_urlsafe(32),
-            role=data.role,
-            conjunto_id=conjunto_id,
-            tower=data.tower,
-            apartment=data.apartment,
-            celular=celular,
-            email=email,
-            creado_por=admin.username,
-            active=False,
-            commit=False,
-            pais=pais,
-        )
+    def _crear_en_hilo() -> tuple[User, str]:
         try:
-            token = invitaciones.nueva_invitacion(db, user)
+            suscripciones.verificar_cupo_usuarios(db, conjunto_id)
+        except suscripciones.SuscripcionInvalida as exc:
+            raise HTTPException(
+                400, i18n.tr(request, exc.clave, **exc.parametros)
+            ) from exc
+        try:
+            nuevo = _crear_usuario(
+                db,
+                nombres=data.nombres,
+                apellidos=data.apellidos,
+                username=data.username,
+                password=secrets.token_urlsafe(32),
+                role=data.role,
+                conjunto_id=conjunto_id,
+                tower=data.tower,
+                apartment=data.apartment,
+                celular=celular,
+                email=email,
+                creado_por=admin.username,
+                active=False,
+                commit=False,
+                pais=pais,
+            )
+            try:
+                tok = invitaciones.nueva_invitacion(db, nuevo)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            db.commit()
+            db.refresh(nuevo)
+            return nuevo, tok
+        except HTTPException:
+            db.rollback()
+            raise
         except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        db.commit()
-        db.refresh(user)
-    except HTTPException:
-        db.rollback()
-        raise
-    except ValueError as exc:
-        db.rollback()
-        raise HTTPException(400, _mensaje_error_usuario(exc, data.username, admin)) from exc
-    except Exception:
-        db.rollback()
-        raise
+            db.rollback()
+            raise HTTPException(
+                400, _mensaje_error_usuario(exc, data.username, admin)
+            ) from exc
+        except Exception:
+            db.rollback()
+            raise
+
+    user, token = await run_in_threadpool(_crear_en_hilo)
     resultado = await invitaciones.enviar_invitacion(
         db, user, token, base_peticion=str(request.base_url)
     )
@@ -2234,82 +2252,100 @@ async def import_users_csv(
         )
     con_celular = len(encabezado) >= 8
     con_email = len(encabezado) == 9
-    conjunto_id = exigir_conjunto(admin)
-    pais = _pais_de_conjunto_id(db, conjunto_id)
-    limite_cuentas = suscripciones.limite_efectivo_conjunto(db, conjunto_id)
-    actuales = suscripciones.contar_usuarios_conjunto(db, conjunto_id)
-    disponibles = max(0, limite_cuentas - actuales)
-    if disponibles <= 0:
+    filas_datos = [
+        (num, fila)
+        for num, fila in enumerate(filas[1:], start=2)
+        if any(c.strip() for c in fila)
+    ]
+    if len(filas_datos) > CSV_USUARIOS_MAX_FILAS:
         raise HTTPException(
             400,
-            i18n.tr(
-                request,
-                "suscripcion.error.limite_usuarios",
-                limite=limite_cuentas,
-            ),
+            f"El CSV no puede superar {CSV_USUARIOS_MAX_FILAS} filas por importación",
         )
+    conjunto_id = exigir_conjunto(admin)
 
-    creados, errores, omitidas = 0, [], 0
-    for num, fila in enumerate(filas[1:], start=2):
-        if not any(c.strip() for c in fila):
-            continue
-        if len(fila) < 7:
-            errores.append(f"línea {num}: faltan columnas")
-            continue
-        nombres, apellidos, username, clave, rol, torre, apto = (c.strip() for c in fila[:7])
-        celular = fila[7].strip() if con_celular and len(fila) > 7 else None
-        email = fila[8].strip() if con_email and len(fila) > 8 else None
-        # Se revalida con lock por fila para que importaciones concurrentes no
-        # superen el cupo calculado antes de entrar al bucle.
-        try:
-            suscripciones.verificar_cupo_usuarios(db, conjunto_id)
-        except suscripciones.SuscripcionInvalida as exc:
-            errores.append(
-                f"línea {num}: " + i18n.tr(request, exc.clave, **exc.parametros)
+    def _procesar_csv() -> dict:
+        pais = _pais_de_conjunto_id(db, conjunto_id)
+        limite_cuentas = suscripciones.limite_efectivo_conjunto(db, conjunto_id)
+        actuales = suscripciones.contar_usuarios_conjunto(db, conjunto_id)
+        disponibles = max(0, limite_cuentas - actuales)
+        if disponibles <= 0:
+            raise HTTPException(
+                400,
+                i18n.tr(
+                    request,
+                    "suscripcion.error.limite_usuarios",
+                    limite=limite_cuentas,
+                ),
             )
-            # `num` es la línea 1-based de la fila actual; `filas[num:]`
-            # empieza en la fila siguiente y cuenta las que quedan sin procesar.
-            omitidas = sum(
-                1
-                for fila_restante in filas[num:]
-                if any(c.strip() for c in fila_restante)
+
+        creados, errores, omitidas = 0, [], 0
+        for idx, (num, fila) in enumerate(filas_datos):
+            if len(fila) < 7:
+                errores.append(f"línea {num}: faltan columnas")
+                continue
+            nombres, apellidos, username, clave, rol, torre, apto = (
+                c.strip() for c in fila[:7]
             )
-            break
-        try:
-            _crear_usuario(
-                db,
-                nombres=nombres,
-                apellidos=apellidos,
-                username=username,
-                password=clave,
-                role=rol,
-                conjunto_id=conjunto_id,
-                tower=torre,
-                apartment=apto,
-                celular=celular,
-                email=email,
-                creado_por=f"{admin.username} (csv)",
-                pais=pais,
-            )
-            creados += 1
-        except ValueError as exc:
-            codigo = getattr(exc, "codigo", None)
-            if codigo is not None:
-                log.info("csv_fila_invalida linea=%s por=%s codigo=%s", num, admin.username, codigo)
-            else:
-                log.warning(
-                    "csv_fila_invalida linea=%s por=%s tipo=%s detalle=%s",
-                    num,
-                    admin.username,
-                    type(exc).__name__,
-                    exc,
+            celular = fila[7].strip() if con_celular and len(fila) > 7 else None
+            email = fila[8].strip() if con_email and len(fila) > 8 else None
+            # Se revalida con lock por fila para que importaciones concurrentes no
+            # superen el cupo calculado antes de entrar al bucle.
+            try:
+                suscripciones.verificar_cupo_usuarios(db, conjunto_id)
+            except suscripciones.SuscripcionInvalida as exc:
+                errores.append(
+                    f"línea {num}: " + i18n.tr(request, exc.clave, **exc.parametros)
                 )
-            errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username, admin)}")
-    log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
-    resultado = {"ok": True, "creados": creados, "errores": errores}
-    if omitidas:
-        resultado["omitidas"] = omitidas
-    return resultado
+                omitidas = len(filas_datos) - idx - 1
+                break
+            try:
+                _crear_usuario(
+                    db,
+                    nombres=nombres,
+                    apellidos=apellidos,
+                    username=username,
+                    password=clave,
+                    role=rol,
+                    conjunto_id=conjunto_id,
+                    tower=torre,
+                    apartment=apto,
+                    celular=celular,
+                    email=email,
+                    creado_por=f"{admin.username} (csv)",
+                    pais=pais,
+                )
+                creados += 1
+            except ValueError as exc:
+                codigo = getattr(exc, "codigo", None)
+                if codigo is not None:
+                    log.info(
+                        "csv_fila_invalida linea=%s por=%s codigo=%s",
+                        num,
+                        admin.username,
+                        codigo,
+                    )
+                else:
+                    log.warning(
+                        "csv_fila_invalida linea=%s por=%s tipo=%s detalle=%s",
+                        num,
+                        admin.username,
+                        type(exc).__name__,
+                        exc,
+                    )
+                errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username, admin)}")
+        log.info(
+            "csv_importado por=%s creados=%s errores=%s",
+            admin.username,
+            creados,
+            len(errores),
+        )
+        resultado = {"ok": True, "creados": creados, "errores": errores}
+        if omitidas:
+            resultado["omitidas"] = omitidas
+        return resultado
+
+    return await run_in_threadpool(_procesar_csv)
 
 
 async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
@@ -3059,62 +3095,110 @@ def asegurar_codigo_visita(db: Session, visit: Visit) -> bool:
 def auto_finalizar_visitas(db: Session) -> int:
     """Salida automática: una visita 'dentro' cuyo QR ya expiró se cierra sola.
 
-    La hora de salida es la hora de expiración y queda la marca salida_auto
-    para distinguirla de una salida marcada por el guarda.
+    Actualiza en lotes por ID sin hidratar objetos ORM ni descifrar PII.
     """
-    vencidas = (
-        db.query(Visit)
-        .filter(Visit.status == "dentro", Visit.expires_at < utcnow())
-        .all()
-    )
-    for v in vencidas:
-        v.status = "finalizada"
-        v.exit_at = v.expires_at
-        v.salida_auto = True
-    if vencidas:
+    ahora = utcnow()
+    total = 0
+    while True:
+        ids = [
+            fila[0]
+            for fila in db.query(Visit.id)
+            .filter(Visit.status == "dentro", Visit.expires_at < ahora)
+            .order_by(Visit.id)
+            .limit(_LOTE_MANTENIMIENTO)
+            .all()
+        ]
+        if not ids:
+            break
+        n = (
+            db.query(Visit)
+            .filter(Visit.id.in_(ids), Visit.status == "dentro")
+            .update(
+                {
+                    Visit.status: "finalizada",
+                    Visit.exit_at: Visit.expires_at,
+                    Visit.salida_auto: True,
+                },
+                synchronize_session=False,
+            )
+        )
         db.commit()
-        log.info("salidas_automaticas=%s", len(vencidas))
-    return len(vencidas)
+        total += int(n or 0)
+        if len(ids) < _LOTE_MANTENIMIENTO:
+            break
+    if total:
+        log.info("salidas_automaticas=%s", total)
+    return total
 
 
 def limpiar_fotos_vencidas(db: Session) -> int:
-    """Borra las fotos cuyo plazo (30 días tras entrega) venció; el registro queda."""
-    vencidos = (
-        db.query(Package)
-        .filter(
-            Package.photo_delete_after.isnot(None),
-            Package.photo_delete_after < utcnow(),
-            Package.photo.isnot(None),
+    """Borra las fotos cuyo plazo (30 días tras entrega) venció sin cargar blobs."""
+    ahora = utcnow()
+    total = 0
+    while True:
+        ids = [
+            fila[0]
+            for fila in db.query(Package.id)
+            .filter(
+                Package.photo_delete_after.isnot(None),
+                Package.photo_delete_after < ahora,
+                Package.photo.isnot(None),
+            )
+            .order_by(Package.id)
+            .limit(_LOTE_MANTENIMIENTO)
+            .all()
+        ]
+        if not ids:
+            break
+        n = (
+            db.query(Package)
+            .filter(Package.id.in_(ids), Package.photo.isnot(None))
+            .update(
+                {Package.photo: None, Package.photo_mime: None},
+                synchronize_session=False,
+            )
         )
-        .all()
-    )
-    for p in vencidos:
-        p.photo = None
-        p.photo_mime = None
-    if vencidos:
         db.commit()
-    return len(vencidos)
+        total += int(n or 0)
+        if len(ids) < _LOTE_MANTENIMIENTO:
+            break
+    return total
 
 
 def limpiar_fotos_documento_vencidas(db: Session, conjunto_id: int | None = None) -> int:
-    """Borra en bloque las fotos de soporte vencidas, sin cargar los blobs."""
-    query = db.query(DocumentEvidencePhoto).filter(
-        DocumentEvidencePhoto.expires_at < utcnow()
-    )
-    if conjunto_id is not None:
-        query = query.filter(DocumentEvidencePhoto.conjunto_id == conjunto_id)
-    n = query.delete(synchronize_session=False)
-    if n:
+    """Borra en lotes las fotos de soporte vencidas, sin cargar los blobs."""
+    ahora = utcnow()
+    total = 0
+    while True:
+        query = db.query(DocumentEvidencePhoto.id).filter(
+            DocumentEvidencePhoto.expires_at < ahora
+        )
+        if conjunto_id is not None:
+            query = query.filter(DocumentEvidencePhoto.conjunto_id == conjunto_id)
+        ids = [fila[0] for fila in query.order_by(DocumentEvidencePhoto.id).limit(_LOTE_MANTENIMIENTO).all()]
+        if not ids:
+            break
+        n = (
+            db.query(DocumentEvidencePhoto)
+            .filter(DocumentEvidencePhoto.id.in_(ids))
+            .delete(synchronize_session=False)
+        )
         db.commit()
-        log.info("fotos_documento_purgadas=%s", n)
-    return n
+        total += int(n or 0)
+        if len(ids) < _LOTE_MANTENIMIENTO:
+            break
+    if total:
+        log.info("fotos_documento_purgadas=%s", total)
+    return total
 
 
-def _borrar_fotos_documento_por_registros(db: Session, tipo: str, registros: list) -> None:
-    """Borra fotos correlacionando (conjunto_id, uuid) de cada registro purgado."""
+def _borrar_fotos_documento_por_pares(
+    db: Session, tipo: str, pares: list[tuple[int, str]]
+) -> None:
+    """Borra fotos correlacionando `(conjunto_id, uuid)` de cada registro purgado."""
     por_conjunto: dict[int, list[str]] = {}
-    for r in registros:
-        por_conjunto.setdefault(r.conjunto_id, []).append(r.uuid)
+    for cid, reg_uuid in pares:
+        por_conjunto.setdefault(cid, []).append(reg_uuid)
     for cid, uuids in por_conjunto.items():
         for inicio in range(0, len(uuids), 400):
             db.query(DocumentEvidencePhoto).filter(
@@ -3127,16 +3211,7 @@ def _borrar_fotos_documento_por_registros(db: Session, tipo: str, registros: lis
 def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
     """SOC2/CC + habeas data: purga visitas terminales y pendientes vencidas antiguas.
 
-    Incluye finalizadas/canceladas por `created_at` y pendientes con el pase
-    vencido hace más de N meses (misma definición que `estado_efectivo_visita`:
-    `status == 'pendiente'` y `expires_at <= ahora`, sin depender de `entry_at`).
-    Para las pendientes la antigüedad se mide desde `expires_at` (no desde
-    `created_at`) para no borrar un pase extendido antes de que venza; las
-    terminales conservan el corte por `created_at`. Las vigentes y las que están
-    `dentro` no se purgan.
-    Los EditLog se conservan como evidencia de auditoría.
-    Con `conjunto_id` purga solo ese conjunto; sin él, todos (arranque).
-    Retorna el número de visitas eliminadas.
+    Procesa en lotes de IDs sin cargar objetos ORM ni descifrar PII.
     """
     import os as _os
 
@@ -3146,35 +3221,43 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
         except ValueError:
             meses = 12
     corte = utcnow() - timedelta(days=30 * meses)
-    query = db.query(Visit).filter(
-        or_(
-            and_(Visit.status.in_(("finalizada", "cancelada")), Visit.created_at < corte),
-            and_(
-                Visit.status == "pendiente",
-                Visit.expires_at.isnot(None),
-                Visit.expires_at <= corte,
-            ),
+    total = 0
+    while True:
+        query = db.query(Visit.id, Visit.conjunto_id, Visit.uuid).filter(
+            or_(
+                and_(Visit.status.in_(("finalizada", "cancelada")), Visit.created_at < corte),
+                and_(
+                    Visit.status == "pendiente",
+                    Visit.expires_at.isnot(None),
+                    Visit.expires_at <= corte,
+                ),
+            )
         )
-    )
-    if conjunto_id is not None:
-        query = query.filter(Visit.conjunto_id == conjunto_id)
-    viejas = query.all()
-    n = len(viejas)
-    _borrar_fotos_documento_por_registros(db, "visita", viejas)
-    for v in viejas:
-        db.delete(v)
-    if n:
+        if conjunto_id is not None:
+            query = query.filter(Visit.conjunto_id == conjunto_id)
+        filas = query.order_by(Visit.id).limit(_LOTE_MANTENIMIENTO).all()
+        if not filas:
+            break
+        ids = [f[0] for f in filas]
+        pares = [(f[1], f[2]) for f in filas]
+        with db.begin_nested():
+            _borrar_fotos_documento_por_pares(db, "visita", pares)
+            n = (
+                db.query(Visit)
+                .filter(Visit.id.in_(ids))
+                .delete(synchronize_session=False)
+            )
         db.commit()
-        log.info("retencion_visitas_purgadas=%s meses=%s corte=%s", n, meses, corte.isoformat())
-    return n
+        total += int(n or 0)
+        if len(filas) < _LOTE_MANTENIMIENTO:
+            break
+    if total:
+        log.info("retencion_visitas_purgadas=%s meses=%s corte=%s", total, meses, corte.isoformat())
+    return total
 
 
 def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
-    """Habeas data: purga paquetes terminales con más de N meses.
-
-    Solo estados terminales (entregado/confirmado/cancelado); en_porteria y
-    disputa se conservan. La foto ya se borra a los 30 días de la entrega.
-    """
+    """Habeas data: purga paquetes terminales con más de N meses en lotes SQL."""
     import os as _os
 
     if meses is None:
@@ -3183,76 +3266,96 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         except ValueError:
             meses = 12
     corte = utcnow() - timedelta(days=30 * meses)
-    query = db.query(Package).filter(
-        Package.status.in_(("entregado", "confirmado", "cancelado")),
-        Package.created_at < corte,
-    )
-    if conjunto_id is not None:
-        query = query.filter(Package.conjunto_id == conjunto_id)
-    viejos = query.all()
-    n = len(viejos)
-    # Savepoint: si la purga falla, no revierte cambios ajenos que compartan
-    # la sesión (por ejemplo, visitas purgadas antes en el mismo request).
-    with db.begin_nested():
-        # El log de avisos guarda el destinatario: se borra antes que su
-        # paquete, en lotes para no superar el límite de parámetros de SQLite.
-        # El orden deja la purga correcta aunque el FK con CASCADE no esté
-        # activo.
-        for inicio in range(0, len(viejos), 500):
-            ids = [p.id for p in viejos[inicio : inicio + 500]]
+    total = 0
+    while True:
+        query = db.query(Package.id, Package.conjunto_id, Package.uuid).filter(
+            Package.status.in_(("entregado", "confirmado", "cancelado")),
+            Package.created_at < corte,
+        )
+        if conjunto_id is not None:
+            query = query.filter(Package.conjunto_id == conjunto_id)
+        filas = query.order_by(Package.id).limit(_LOTE_MANTENIMIENTO).all()
+        if not filas:
+            break
+        ids = [f[0] for f in filas]
+        pares = [(f[1], f[2]) for f in filas]
+        with db.begin_nested():
             db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
                 synchronize_session=False
             )
             db.query(PackageDocumentCheck).filter(PackageDocumentCheck.package_id.in_(ids)).delete(
                 synchronize_session=False
             )
-        _borrar_fotos_documento_por_registros(db, "paquete", viejos)
-        for p in viejos:
-            db.delete(p)
-    if n:
+            _borrar_fotos_documento_por_pares(db, "paquete", pares)
+            n = (
+                db.query(Package)
+                .filter(Package.id.in_(ids))
+                .delete(synchronize_session=False)
+            )
         db.commit()
-        log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", n, meses, corte.isoformat())
-    return n
+        total += int(n or 0)
+        if len(filas) < _LOTE_MANTENIMIENTO:
+            break
+    if total:
+        log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", total, meses, corte.isoformat())
+    return total
 
 
 def autoconfirmar_paquetes(db: Session) -> int:
-    """Regla de autoconfirmación: un paquete 'entregado' que el residente no
-    confirma en DIAS_AUTOCONFIRMACION días se confirma solo (confirmed_at = ahora).
-
-    Solo toca entregados: disputa, en_porteria y cancelado no participan.
-    Corre al arrancar y justo antes del weeksletter de los lunes.
-    """
-    corte = utcnow() - timedelta(days=DIAS_AUTOCONFIRMACION)
-    vencidos = (
-        db.query(Package)
-        .filter(Package.status == "entregado", Package.delivered_at.isnot(None), Package.delivered_at <= corte)
-        .all()
-    )
-    for p in vencidos:
-        p.status = "confirmado"
-        p.confirmed_at = utcnow()
-    if vencidos:
+    """Regla de autoconfirmación en lotes SQL sin hidratar objetos ni fotos."""
+    ahora = utcnow()
+    corte = ahora - timedelta(days=DIAS_AUTOCONFIRMACION)
+    total = 0
+    while True:
+        ids = [
+            fila[0]
+            for fila in db.query(Package.id)
+            .filter(
+                Package.status == "entregado",
+                Package.delivered_at.isnot(None),
+                Package.delivered_at <= corte,
+            )
+            .order_by(Package.id)
+            .limit(_LOTE_MANTENIMIENTO)
+            .all()
+        ]
+        if not ids:
+            break
+        n = (
+            db.query(Package)
+            .filter(Package.id.in_(ids), Package.status == "entregado")
+            .update(
+                {Package.status: "confirmado", Package.confirmed_at: ahora},
+                synchronize_session=False,
+            )
+        )
         db.commit()
-        log.info("paquetes_autoconfirmados=%s dias=%s", len(vencidos), DIAS_AUTOCONFIRMACION)
-    return len(vencidos)
+        total += int(n or 0)
+        if len(ids) < _LOTE_MANTENIMIENTO:
+            break
+    if total:
+        log.info("paquetes_autoconfirmados=%s dias=%s", total, DIAS_AUTOCONFIRMACION)
+    return total
 
 
-def texto_recordatorio_paquetes(db: Session, resident_id: int) -> str | None:
-    """Recordatorio en tiempo real para el residente: se calcula al cargar su
-    página con lo que hay hoy en la BD (sin tabla de avisos ni horarios).
-
-    Devuelve None si no tiene entregados sin confirmar; si tiene, el texto
-    indica cuántos son y cuántos días quedan para la autoconfirmación.
-    """
-    entregados = (
-        db.query(Package)
-        .filter(Package.resident_id == resident_id, Package.status == "entregado", Package.delivered_at.isnot(None))
-        .all()
+def texto_recordatorio_paquetes(
+    db: Session, resident_id: int, conjunto_id: int | None = None
+) -> str | None:
+    """Recordatorio en tiempo real calculado con agregación SQL (COUNT/MIN)."""
+    query = db.query(
+        func.count(Package.id),
+        func.min(Package.delivered_at),
+    ).filter(
+        Package.resident_id == resident_id,
+        Package.status == "entregado",
+        Package.delivered_at.isnot(None),
     )
-    if not entregados:
+    if conjunto_id is not None:
+        query = query.filter(Package.conjunto_id == conjunto_id)
+    n, primera_entrega = query.one()
+    if not n or primera_entrega is None:
         return None
-    n = len(entregados)
-    dias_transcurridos = max((utcnow() - min(p.delivered_at for p in entregados)).days, 0)
+    dias_transcurridos = max((utcnow() - primera_entrega).days, 0)
     dias_restantes = max(DIAS_AUTOCONFIRMACION - dias_transcurridos, 0)
     if n == 1:
         clave = "api.msg.recordatorio_1_1" if dias_restantes == 1 else "api.msg.recordatorio_1_n"
@@ -4609,7 +4712,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
     """
     pkgs = (
         db.query(Package)
-        .filter(Package.resident_id == user.id)
+        .filter(Package.conjunto_id == user.conjunto_id, Package.resident_id == user.id)
         .order_by(Package.id.desc())
         .limit(20)
         .all()
@@ -4617,6 +4720,17 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
     asignados = asegurar_codigos_paquetes(db, pkgs)
     if asignados:
         db.commit()
+    ids_en_porteria = [p.id for p in pkgs if p.status == "en_porteria"]
+    fotos_en_porteria = (
+        {
+            pid: foto
+            for pid, foto in db.query(Package.id, Package.photo)
+            .filter(Package.id.in_(ids_en_porteria), Package.photo.isnot(None))
+            .all()
+        }
+        if ids_en_porteria
+        else {}
+    )
     out = []
     pendientes = 0
     for p in pkgs:
@@ -4624,8 +4738,9 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         d["codigo_error"] = None
         if p.status == "en_porteria":
             pendientes += 1
-            if p.photo:
-                d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+            foto_bytes = fotos_en_porteria.get(p.id)
+            if foto_bytes:
+                d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(foto_bytes).decode()
             codigo_uri, formato, codigo_error = imagen_paquete_residente(user, p, "lista")
             d["qr_data_uri"] = codigo_uri
             d["formato_codigo"] = formato
@@ -5404,49 +5519,53 @@ async def crear_admin(
         username = validar_usuario(data.username)
     except ValueError as error:
         raise HTTPException(400, _mensaje_error_usuario(error, data.username, conjunto)) from error
-    if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
-        raise HTTPException(
-            400, i18n.t("error.api.username_duplicado", username=username)
-        )
-    try:
-        suscripciones.verificar_cupo_usuarios(db, conjunto.id)
-    except suscripciones.SuscripcionInvalida as exc:
-        raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
-    user = User(
-        username=username,
-        # Nadie conoce esta clave: el invitado define la suya con el enlace.
-        password_hash=hash_password(secrets.token_urlsafe(32)),
-        nombres=nombres,
-        apellidos=apellidos,
-        role="admin",
-        conjunto_id=conjunto.id,
-        celular=celular,
-        email=email,
-        active=False,
-    )
-    db.add(user)
-    try:
-        db.flush()
-        token = invitaciones.nueva_invitacion(db, user)
-        _registrar_edicion(
-            db,
-            "usuario",
-            username,
-            admin,
-            [f"administrador invitado: {nombres} {apellidos}"],
+    def _crear_admin_en_hilo() -> tuple[User, str]:
+        if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
+            raise HTTPException(
+                400, i18n.t("error.api.username_duplicado", username=username)
+            )
+        try:
+            suscripciones.verificar_cupo_usuarios(db, conjunto.id)
+        except suscripciones.SuscripcionInvalida as exc:
+            raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
+        nuevo = User(
+            username=username,
+            # Nadie conoce esta clave: el invitado define la suya con el enlace.
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            nombres=nombres,
+            apellidos=apellidos,
+            role="admin",
             conjunto_id=conjunto.id,
+            celular=celular,
+            email=email,
+            active=False,
         )
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            400, i18n.t("error.api.username_duplicado", username=username)
-        )
-    except Exception:
-        db.rollback()
-        log.exception("plataforma_admin_creacion_error conjunto=%s", conjunto_id)
-        raise
-    db.refresh(user)
+        db.add(nuevo)
+        try:
+            db.flush()
+            tok = invitaciones.nueva_invitacion(db, nuevo)
+            _registrar_edicion(
+                db,
+                "usuario",
+                username,
+                admin,
+                [f"administrador invitado: {nombres} {apellidos}"],
+                conjunto_id=conjunto.id,
+            )
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                400, i18n.t("error.api.username_duplicado", username=username)
+            )
+        except Exception:
+            db.rollback()
+            log.exception("plataforma_admin_creacion_error conjunto=%s", conjunto_id)
+            raise
+        db.refresh(nuevo)
+        return nuevo, tok
+
+    user, token = await run_in_threadpool(_crear_admin_en_hilo)
     resultado = await invitaciones.enviar_invitacion(
         db, user, token, base_peticion=str(request.base_url)
     )

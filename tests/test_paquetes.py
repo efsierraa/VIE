@@ -31,7 +31,7 @@ def test_flujo_completo_paquete(client):
     pkg = _registrar_paquete(client)
     assert pkg["status"] == "en_porteria"
     code = pkg["short_code"]
-    assert len(code) == 6
+    assert len(code) == 8
 
     # el residente lo ve con foto y QR (el servidor re-codifica todo a JPEG)
     login(client, "residente1")

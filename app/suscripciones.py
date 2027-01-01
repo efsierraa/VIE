@@ -1516,6 +1516,7 @@ def registrar_pago_aprobado(
             suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
             suscripcion.gracia_hasta = None
             suscripcion.ultimo_error = None
+            suscripcion.datos_purgados_en = None
             if convirtiendo:
                 suscripcion.cancelar_al_final = False
                 suscripcion.cancelada_en = None
@@ -2192,6 +2193,7 @@ def activar_manual(
     suscripcion.cancelar_al_final = False
     suscripcion.cancelada_en = None
     suscripcion.ultimo_error = None
+    suscripcion.datos_purgados_en = None
     if convirtiendo:
         prueba.convertida_en = ahora
     _activar_cuenta_si_pendiente(db, suscripcion, True if convirtiendo else primera)

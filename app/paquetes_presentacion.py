@@ -22,22 +22,34 @@ from app.models import (
 from app.utils import utcnow
 
 
+_LOTE_IN = 500
+
+
+def _lotes(valores: list | set, tamano: int = _LOTE_IN):
+    lista = list(valores)
+    for inicio in range(0, len(lista), tamano):
+        yield lista[inicio : inicio + tamano]
+
+
 def fotos_documento_presentes(
     db: Session, entity_type: str, uuids: list[str], conjunto_id: int
 ) -> set[str]:
     """UUIDs con foto de soporte, sin cargar ni descifrar las imágenes."""
     if not uuids:
         return set()
-    filas = (
-        db.query(DocumentEvidencePhoto.entity_uuid)
-        .filter(
-            DocumentEvidencePhoto.conjunto_id == conjunto_id,
-            DocumentEvidencePhoto.entity_type == entity_type,
-            DocumentEvidencePhoto.entity_uuid.in_(uuids),
+    encontrados: set[str] = set()
+    for lote in _lotes(uuids):
+        filas = (
+            db.query(DocumentEvidencePhoto.entity_uuid)
+            .filter(
+                DocumentEvidencePhoto.conjunto_id == conjunto_id,
+                DocumentEvidencePhoto.entity_type == entity_type,
+                DocumentEvidencePhoto.entity_uuid.in_(lote),
+            )
+            .all()
         )
-        .all()
-    )
-    return {fila[0] for fila in filas}
+        encontrados.update(fila[0] for fila in filas)
+    return encontrados
 
 
 def ultimas_verificaciones(
@@ -47,32 +59,40 @@ def ultimas_verificaciones(
     ids = [p.id for p in pkgs]
     if not ids:
         return {}, {}
-    resumen = (
-        db.query(
-            PackageDocumentCheck.package_id,
-            func.max(PackageDocumentCheck.id).label("ultimo"),
-            func.count(PackageDocumentCheck.id).label("total"),
+    ultimos_ids: list[int] = []
+    conteo: dict[int, int] = {}
+    for lote in _lotes(ids):
+        resumen = (
+            db.query(
+                PackageDocumentCheck.package_id,
+                func.max(PackageDocumentCheck.id).label("ultimo"),
+                func.count(PackageDocumentCheck.id).label("total"),
+            )
+            .filter(
+                PackageDocumentCheck.conjunto_id == conjunto_id,
+                PackageDocumentCheck.package_id.in_(lote),
+            )
+            .group_by(PackageDocumentCheck.package_id)
+            .all()
         )
-        .filter(
-            PackageDocumentCheck.conjunto_id == conjunto_id,
-            PackageDocumentCheck.package_id.in_(ids),
-        )
-        .group_by(PackageDocumentCheck.package_id)
-        .all()
-    )
-    if not resumen:
+        for fila in resumen:
+            ultimos_ids.append(fila.ultimo)
+            conteo[fila.package_id] = fila.total
+    if not ultimos_ids:
         return {}, {}
-    ultimos_ids = [fila.ultimo for fila in resumen]
-    conteo = {fila.package_id: fila.total for fila in resumen}
-    filas = (
-        db.query(PackageDocumentCheck)
-        .filter(
-            PackageDocumentCheck.conjunto_id == conjunto_id,
-            PackageDocumentCheck.id.in_(ultimos_ids),
+    ultimas: dict[int, PackageDocumentCheck] = {}
+    for lote in _lotes(ultimos_ids):
+        filas = (
+            db.query(PackageDocumentCheck)
+            .filter(
+                PackageDocumentCheck.conjunto_id == conjunto_id,
+                PackageDocumentCheck.id.in_(lote),
+            )
+            .all()
         )
-        .all()
-    )
-    return {fila.package_id: fila for fila in filas}, conteo
+        for fila in filas:
+            ultimas[fila.package_id] = fila
+    return ultimas, conteo
 
 
 def contexto_paquetes(
@@ -84,16 +104,14 @@ def contexto_paquetes(
         p.delivered_by for p in pkgs if p.delivered_by
     }
     ids |= {c.verifier_id for c in ultimas.values() if c.verifier_id}
-    usuarios = (
-        {
-            u.id: u
-            for u in db.query(User)
-            .filter(User.id.in_(ids), User.conjunto_id == conjunto_id)
+    usuarios: dict[int, User] = {}
+    for lote in _lotes(ids):
+        for u in (
+            db.query(User)
+            .filter(User.conjunto_id == conjunto_id, User.id.in_(lote))
             .all()
-        }
-        if ids
-        else {}
-    )
+        ):
+            usuarios[u.id] = u
     fotos = fotos_documento_presentes(
         db, "paquete", [p.uuid for p in pkgs], conjunto_id
     )

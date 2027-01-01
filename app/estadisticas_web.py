@@ -404,7 +404,9 @@ def volcar_pendientes() -> int:
         with SessionLocal() as db:
             try:
                 dialecto = db.get_bind().dialect.name
-                for clave, cantidad in agrupado.items():
+                # Orden determinista por clave para evitar deadlocks en upsert
+                # concurrente entre múltiples réplicas en PostgreSQL.
+                for clave, cantidad in sorted(agrupado.items()):
                     _insertar_por_dialecto(db, dialecto, clave, int(cantidad))
                 db.commit()
             except Exception as error:
