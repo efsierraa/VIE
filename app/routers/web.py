@@ -5065,11 +5065,14 @@ def admin_historial_page(
     ver_piscina = tipo == "piscina"
 
     # un estado pertenece a un solo dominio: si se filtra por él, el otro dominio no aplica
-    if estado:
-        if estado in ESTADOS_VISITA_FILTRO and estado not in PACKAGE_STATUS:
-            ver_paquetes = False
-        if estado in PACKAGE_STATUS and estado not in ESTADOS_VISITA_FILTRO:
-            ver_ingresos = False
+    es_estado_visita = bool(estado) and estado in ESTADOS_VISITA_FILTRO
+    es_estado_paquete = bool(estado) and estado in PACKAGE_STATUS
+    if tipo == "paquetes" and es_estado_visita:
+        tipo = "ambos"
+    if es_estado_visita and not es_estado_paquete:
+        ver_paquetes = False
+    if es_estado_paquete and not es_estado_visita:
+        ver_ingresos = False
     if not ver_paquetes:
         tercero = ""  # sin bloque de paquetes el filtro no aplica ni debe viajar en la URL
 
@@ -5084,7 +5087,7 @@ def admin_historial_page(
     pager_ingresos = pager(1, False, False, "/admin/historial", {}, "pagina_v")
     if ver_ingresos:
         query = db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id).order_by(Visit.id.desc())
-        if estado and estado in ESTADOS_VISITA_FILTRO:
+        if es_estado_visita:
             query = filtro_estado_visita(query, estado)
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia, zona)

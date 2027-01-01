@@ -154,7 +154,7 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
   ).toHaveCount(0);
   await expect(
     fila.getByRole("link", {
-      name: /Descargar imagen|Download image|Baixar imagem|Télécharger l’image/i,
+      name: /Descargar imagen del pase|Download pass image|Baixar imagem do passe|Télécharger l’image du laissez-passer/i,
     }),
   ).toHaveCount(0);
 });

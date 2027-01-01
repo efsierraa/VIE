@@ -23,7 +23,7 @@
   <form method="get" action="/admin/historial" class="form filters filtros-historial">
     <input type="hidden" name="tipo" value="{{ tipo }}">
     <div class="row">
-      <label>{% if f_estado == "vencida" %}{{ t('historial.fecha_vencimiento') }}{% else %}{{ t('historial.fecha_entrada') if tipo != "paquetes" else t('historial.fecha_registro') }}{% endif %}
+      <label>{% if tipo != "paquetes" and f_estado == "vencida" %}{{ t('historial.fecha_vencimiento') }}{% else %}{{ t('historial.fecha_entrada') if tipo != "paquetes" else t('historial.fecha_registro') }}{% endif %}
         <input type="date" name="fecha" value="{{ f_fecha }}">
       </label>
       {% if cfg.usa_torre %}
