@@ -1727,10 +1727,18 @@ dialog::backdrop {
   border: 1px solid var(--gris-borde);
   border-radius: var(--radio);
 }
-/* /plataforma y las barras de admin/asistente envuelven si no caben en una fila. */
+/* /plataforma y las barras de admin/asistente envuelven si no caben en una fila.
+   Las barras de admin alinean arriba y permiten partir una etiqueta larga en
+   varias líneas para que ningún chip desborde la caja blanca (#492). */
 .plataforma-saltos,
 .seccion-anclas { flex-wrap: wrap; }
-.seccion-anclas a { flex: 0 0 auto; }
+.seccion-anclas { align-items: flex-start; }
+.seccion-anclas a {
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .plataforma-saltos a.small,
 .seccion-anclas a {
   margin: 0;
@@ -1942,7 +1950,6 @@ details.card summary:focus-visible,
   }
   .seccion-anclas a {
     flex: 0 0 auto;
-    white-space: nowrap;
     min-height: 44px;
   }
   #plataforma-busqueda,
@@ -3456,6 +3463,7 @@ dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
   background: none;
   border: 0;
   border-radius: 0;
+  overflow-x: visible;
 }
 @media (max-width: 700px) {
   .indice-secciones {
