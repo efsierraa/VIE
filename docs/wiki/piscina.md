@@ -97,9 +97,9 @@ En **Admin → Historial → Piscina** administración ve todas las filas con fi
 
 La exportación a Excel agrega una hoja **Piscina** con las mismas columnas y «Registró» (quién registró la entrada). El dashboard de administración muestra el contador de personas actualmente en piscina.
 
-![Pestaña Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.](admin-historial-piscina-es.webp)
+![Sección Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.](admin-historial-piscina-es.webp)
 
-*Ejemplo de la app: Pestaña Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.*
+*Ejemplo de la app: Sección Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.*
 
 ## Cuenta del rol
 

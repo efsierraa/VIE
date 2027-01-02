@@ -97,9 +97,9 @@ Em **Admin → Histórico → Piscina** a administração vê todas as linhas co
 
 A exportação para Excel adiciona uma planilha **Piscina** com as mesmas colunas e «Registrou» (quem registrou a entrada). O dashboard da administração mostra o contador de pessoas atualmente na piscina.
 
-![Aba Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.](admin-historial-piscina-pt.webp)
+![Seção Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.](admin-historial-piscina-pt.webp)
 
-*Exemplo do app: Aba Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.*
+*Exemplo do app: Seção Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.*
 
 ## Conta do papel
 

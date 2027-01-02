@@ -163,9 +163,9 @@ Visit forms, passes, filters, and exports use the configured tower and apartment
 
 Technical details for development: [`docs/roles-visitante-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/roles-visitante-en.md), [`docs/codigos-generados-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/codigos-generados-en.md), [`docs/escaneo-barras.md`](https://github.com/mapacho314/VIE/blob/main/docs/escaneo-barras.md), and [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
-![Admin history with Visits/Entries, Packages and Pool tabs, filters and Excel export.](admin-historial-en.webp)
+![Admin history with Entries, Packages, and Pool selector with all three sections active, filters and Excel export.](admin-historial-en.webp)
 
-*App example: Admin history with Visits/Entries, Packages and Pool tabs, filters and Excel export.*
+*App example: Admin history with Entries, Packages, and Pool selector with all three sections active, filters and Excel export.*
 
 ![Pass reissued from admin history with code, WhatsApp link, download and email resend.](admin-pase-en.webp)
 

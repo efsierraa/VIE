@@ -125,7 +125,7 @@ Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again do
 
 **Long lists and pagination:** the **History** (Entries, Packages, Pool, and Edit log), **Accounts**, **Disputes**, **Assistant usage and costs**, and **Support reports** lists show the total number of results (on Accounts, Disputes, and Support reports, the screen's own counter, without duplicating it), "Page X of Y," and a direct page jump; changing pages keeps filters and returns to that list's section instead of the top. An out-of-range page number is clamped to the last valid page. On `/admin/historial` and `/guarda/paquetes`, a top index ("Sections on this page") links to the page's visible sections; in History only the sections kept by the filters appear, and the Edit control link jumps directly to that section. The index and the links to the sections of **Assistant usage and costs** use the same white bar with soft green buttons as the Platform sections.
 
-- In `/admin/historial` you can filter **Entries**, **Packages**, and **Pool** by type, date, status, text, or tower (when the building uses towers), and export filtered rows to Excel with **Export to Excel**. The visit status filter includes the effective state `vencida` for a `pendiente` visit whose pass has expired; exports keep each record's historical tower when present.
+- In `/admin/historial` you can turn one, two, or all three sections —**Entries**, **Packages**, and **Pool**— on with the filter chips; Entries and Packages are on by default, and the selection is kept while filtering, paging, and exporting. You can also filter by date, status, text, or tower (when the building uses towers) and export the visible rows to Excel with **Export to Excel**. A status applies only to its domain (visits or packages): when it hides an active section, a notice explains it and lets you clear it without losing the selection; **Pool** has no status. The visit status filter includes the effective state `vencida` for a `pendiente` visit whose pass has expired; exports keep each record's historical tower when present.
 - **Document supporting photo:** in `/admin/historial`, the identification field uses the same camera capture as the gate (preview dialog on desktop, native camera on mobile, and file choice). On desktop the dialog requests the camera chosen in **Camera settings** (the dialog exists in `/guarda`, `/guarda/paquetes`, `/admin/historial` via the floating menu, and `/developer`; on `/soporte` it is an inline button next to the photo controls, and this screen has no floating menu or assistant; `/admin/soporte` has no camera settings; the preference is shared in this browser) and, if it is not available, uses the automatic camera with a warning and keeps the preference; on mobile the native picker does not accept `deviceId`.
 
 - **Reissue passes:** for visits in `pendiente` or `dentro` status and packages in `en_porteria`, the card lets you reissue or show the code (QR or barcode according to the building format), share it by WhatsApp, download it, and resend it by email to the saved contact. Email resending does not accept an address other than the saved one and shows the notice status (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` or, when creating a visit, `limitado`); **programado** is queued in the background, not confirmed delivery.
@@ -139,9 +139,9 @@ Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again do
 
 States and rules for each module are in [Visits](visitas-en), [Packages](paquetes-en), and [Pool](piscina-en).
 
-![Admin history with section index, Visits/Entries, Packages and Pool tabs, filters and Excel export.](admin-historial-en.webp)
+![Admin history with section index, Entries, Packages, and Pool selector with all three sections active, filters and Excel export.](admin-historial-en.webp)
 
-*App example: Admin history with section index, Visits/Entries, Packages and Pool tabs, filters and Excel export.*
+*App example: Admin history with section index, Entries, Packages, and Pool selector with all three sections active, filters and Excel export.*
 
 ![Pass reissued from admin history with code, WhatsApp link, download and email resend.](admin-pase-en.webp)
 
@@ -151,9 +151,9 @@ States and rules for each module are in [Visits](visitas-en), [Packages](paquete
 
 *App example: Package claim pass reissued from history with code, share and download.*
 
-![Pool tab of the history with person, type, link, destination, entry, exit and duration.](admin-historial-piscina-en.webp)
+![Pool section of the history with person, type, link, destination, entry, exit and duration.](admin-historial-piscina-en.webp)
 
-*App example: Pool tab of the history with person, type, link, destination, entry, exit and duration.*
+*App example: Pool section of the history with person, type, link, destination, entry, exit and duration.*
 
 ![Entries list footer with total results, Page X of Y, and direct page jump.](admin-historial-paginacion-en.webp)
 

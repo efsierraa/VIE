@@ -125,7 +125,7 @@ Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le m�
 
 **Listes longues et pagination :** les listes de **l’historique** (Entrées, Colis, Piscine et Journal des modifications), **Comptes**, **Litiges**, **Utilisation et coûts de l’assistant** et **Signalements d’assistance** affichent le total des résultats (pour Comptes, Litiges et Signalements d’assistance, le compteur propre à l’écran, sans le dupliquer), « Page X sur Y » et un saut direct à la page ; le changement de page conserve les filtres et revient à la section de cette liste, pas en haut de la page. Un numéro de page hors plage est ramené à la dernière page valide. Dans `/admin/historial` et `/guarda/paquetes`, un index en haut (« Sections de cette page ») renvoie aux sections visibles de la page ; dans l’historique, seules les sections conservées par le filtre apparaissent et le lien Contrôle des modifications descend directement à cette section. L’index et les liens vers les sections d’**Utilisation et coûts de l’assistant** utilisent la même barre blanche à boutons vert doux que les sections de la Plateforme.
 
-- Dans `/admin/historial` vous pouvez filtrer **Entrées**, **Colis** et **Piscine** par type, date, statut, texte ou tour (lorsque l’immeuble utilise des tours) et exporter les lignes filtrées vers Excel avec **Exporter en Excel**. Le filtre de statut des visites inclut l’état effectif `vencida` pour une visite `pendiente` dont le laissez-passer a expiré ; les exportations conservent la tour historique de chaque registre lorsqu’elle est présente.
+- Dans `/admin/historial` vous pouvez activer une, deux ou les trois sections —**Entrées**, **Colis** et **Piscine**— avec les pastilles du filtre ; par défaut, Entrées et Colis sont actives, et la sélection est conservée lors du filtrage, de la pagination et de l’export. Vous pouvez aussi filtrer par type, date, statut, texte ou tour (lorsque l’immeuble utilise des tours) et exporter les lignes visibles vers Excel avec **Exporter en Excel**. Un statut ne s’applique qu’à son domaine (visites ou colis) : lorsqu’il masque une section active, un avis l’explique et permet de le retirer sans perdre la sélection ; **Piscine** n’a pas de statut. Le filtre de statut des visites inclut l’état effectif `vencida` pour une visite `pendiente` dont le laissez-passer a expiré ; les exportations conservent la tour historique de chaque registre lorsqu’elle est présente.
 - **Photo justificative de la pièce :** dans `/admin/historial`, le champ d’identification utilise la même capture caméra que la guérite (dialogue avec aperçu sur bureau, caméra native sur mobile et choix de fichier). Sur bureau, le dialogue demande la caméra choisie dans **Paramètres de la caméra** (le dialogue existe dans `/guarda`, `/guarda/paquetes`, `/admin/historial` par le menu flottant et `/developer`; dans `/soporte`, il s’agit d’un bouton en ligne à côté des contrôles de photo, et cet écran n’a ni menu flottant ni assistant; `/admin/soporte` n’a pas de paramètres de caméra; la préférence est partagée dans ce navigateur) et, si elle n’est pas disponible, utilise la caméra automatique avec un avertissement et conserve la préférence; sur mobile, le sélecteur natif n’accepte pas `deviceId`.
 - **Réémettre des laissez-passer :** pour les visites en statut `pendiente` ou `dentro` et les colis en `en_porteria`, la carte permet de réémettre ou de montrer le code (QR ou code à barres selon le format de l’immeuble), de le partager par WhatsApp, de le télécharger et de le renvoyer par courriel au contact enregistré. Le renvoi par courriel n’accepte pas une adresse différente de celle enregistrée et affiche l’état de l’avis (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, à la création d’une visite, `limitado`) ; **programado** est mis en file en arrière-plan, pas livré.
 - **Courriel du visiteur :** l’administration le voit dans les tableaux et cartes et peut renvoyer le laissez-passer au courriel enregistré, mais ne modifie pas le courriel d’une visite créée par un résident : seul son propriétaire le fait. Pour les entrées manuelles, les règles de modification de l’administration s’appliquent. Le contrôle des modifications consigne « courriel mis à jour » ou « courriel supprimé » sans enregistrer l’adresse. Le garde ne voit pas l’adresse des visites créées par des résidents.
@@ -138,9 +138,9 @@ Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le m�
 
 Les statuts et règles de chaque module sont dans [Visites](visitas-fr), [Colis](paquetes-fr) et [Piscine](piscina-fr).
 
-![Historique d’administration avec index des sections, onglets Entrées, Colis et Piscine, filtres et export Excel.](admin-historial-fr.webp)
+![Historique d’administration avec index des sections, sélecteur Entrées, Colis et Piscine avec les trois sections actives, filtres et export Excel.](admin-historial-fr.webp)
 
-*Exemple de l’application : Historique d’administration avec index des sections, onglets Entrées, Colis et Piscine, filtres et export Excel.*
+*Exemple de l’application : Historique d’administration avec index des sections, sélecteur Entrées, Colis et Piscine avec les trois sections actives, filtres et export Excel.*
 
 ![Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.](admin-pase-fr.webp)
 
@@ -150,9 +150,9 @@ Les statuts et règles de chaque module sont dans [Visites](visitas-fr), [Colis]
 
 *Exemple de l’application : Laissez-passer de retrait d’un colis réémis depuis l’historique avec code, partage et téléchargement.*
 
-![Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.](admin-historial-piscina-fr.webp)
+![Section Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.](admin-historial-piscina-fr.webp)
 
-*Exemple de l’application : Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.*
+*Exemple de l’application : Section Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.*
 
 ![Pied de la liste des entrées avec total des résultats, Page X sur Y et saut direct à la page.](admin-historial-paginacion-fr.webp)
 

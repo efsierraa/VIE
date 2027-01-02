@@ -125,7 +125,7 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 
 **Listas largas y paginación:** las listas de **Historial** (Ingresos, Paquetes, Piscina y Control de ediciones), **Cuentas**, **Disputas**, **Uso y costos del asistente** y **Reportes de soporte** muestran el total de resultados (en Cuentas, Disputas y Reportes de soporte, el contador propio de la pantalla, sin duplicarlo), «Página X de Y» y un salto directo a la página; al cambiar de página se conservan los filtros y la vista vuelve a la sección de esa lista, no al inicio. Un número de página fuera de rango se acota a la última válida. En `/admin/historial` y `/guarda/paquetes` un índice superior («Secciones de esta página») enlaza a las secciones visibles de la página; en Historial solo aparecen las secciones que el filtro mantiene visibles, y el enlace de Control de ediciones baja directamente a esa sección. El índice y los enlaces a las secciones de **Uso y costos del asistente** usan la misma barra blanca con botones verde suave que las secciones de Plataforma.
 
-- En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre (cuando el conjunto usa torre), y exportar las filas filtradas a Excel con **Exportar a Excel**. El filtro de estados de visitas incluye el estado efectivo `vencida` para una visita `pendiente` con el pase vencido; la exportación conserva la torre histórica de cada registro cuando existe.
+- En `/admin/historial` puedes activar una, dos o las tres secciones —**Ingresos**, **Paquetes** y **Piscina**— con las pastillas del filtro; por defecto se muestran Ingresos y Paquetes, y la selección se conserva al filtrar, paginar y exportar. También puedes filtrar por fecha, estado, texto o torre (cuando el conjunto usa torre) y exportar las filas visibles a Excel con **Exportar a Excel**. El estado aplica solo a su dominio (visitas o paquetes): si oculta una sección activa, un aviso lo explica y permite quitarlo sin perder la selección; **Piscina** no tiene estado. El filtro de estados de visitas incluye el estado efectivo `vencida` para una visita `pendiente` con el pase vencido; la exportación conserva la torre histórica de cada registro cuando existe.
 - **Foto de soporte del documento:** en `/admin/historial`, el campo de identificación usa la misma captura de cámara que portería (diálogo con vista previa en escritorio, cámara nativa en móvil y elección de archivo). En escritorio el diálogo pide la cámara elegida en **Configuración de cámara** (el diálogo está en `/guarda`, `/guarda/paquetes`, `/admin/historial` por el menú flotante y `/developer`; en `/soporte` es un botón en línea junto a los controles de foto, y esta pantalla no tiene menú flotante ni asistente; `/admin/soporte` no tiene configuración de cámara; la preferencia se comparte en este navegador) y, si no está disponible, usa la automática con aviso y conserva la preferencia; en móvil el selector nativo no admite `deviceId`.
 
 - **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir o mostrar el código (QR o código de barras según el formato del conjunto), compartirlo por WhatsApp, descargarlo y reenviarlo por correo al contacto guardado. El reenvío por correo no acepta una dirección distinta de la guardada y muestra el estado del aviso (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` o, al crear una visita, `limitado`); **programado** es encolado en segundo plano, no entrega confirmada.
@@ -139,9 +139,9 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 
 Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](paquetes) y [Piscina](piscina).
 
-![Historial de administración con índice de secciones, pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.](admin-historial-es.webp)
+![Historial de administración con índice de secciones, selector de Ingresos, Paquetes y Piscina con las tres secciones activas, filtros y exportación a Excel.](admin-historial-es.webp)
 
-*Ejemplo de la app: Historial de administración con índice de secciones, pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.*
+*Ejemplo de la app: Historial de administración con índice de secciones, selector de Ingresos, Paquetes y Piscina con las tres secciones activas, filtros y exportación a Excel.*
 
 ![Pase reemitido desde el historial de administración con código, enlace de WhatsApp, descarga y reenvío por correo.](admin-pase-es.webp)
 
@@ -151,9 +151,9 @@ Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](pa
 
 *Ejemplo de la app: Pase de reclamo de un paquete reemitido desde el historial con código, compartir y descargar.*
 
-![Pestaña Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.](admin-historial-piscina-es.webp)
+![Sección Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.](admin-historial-piscina-es.webp)
 
-*Ejemplo de la app: Pestaña Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.*
+*Ejemplo de la app: Sección Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.*
 
 ![Pie de la lista de ingresos con total de resultados, Página X de Y y salto directo a la página.](admin-historial-paginacion-es.webp)
 

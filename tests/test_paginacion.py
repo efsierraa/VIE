@@ -264,7 +264,7 @@ def test_paginacion_admin_total_anclas_y_pagina_acotada(client):
         assert "pagina_ed=2" in texto and "#historial-ediciones-titulo" in texto
         # El enlace Siguiente de Control de ediciones vuelve a su sección, no al inicio.
         assert (
-            "/admin/historial?tipo=ambos&amp;pagina_ed=2#historial-ediciones-titulo"
+            "/admin/historial?tipo=ingresos%2Cpaquetes&amp;pagina_ed=2#historial-ediciones-titulo"
             in texto
         )
         assert 'action="/admin/historial#historial-ediciones-titulo"' in texto

@@ -163,9 +163,9 @@ Os formulários, passes, filtros e exportação de visitas usam os rótulos conf
 
 Detalhes técnicos para desenvolvimento: [`docs/roles-visitante-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/roles-visitante-pt.md), [`docs/codigos-generados-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/codigos-generados-pt.md), [`docs/escaneo-barras.md`](https://github.com/mapacho314/VIE/blob/main/docs/escaneo-barras.md) e [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
-![Histórico da administração com abas Entradas, Encomendas e Piscina, filtros e exportação para Excel.](admin-historial-pt.webp)
+![Histórico da administração com seletor de Entradas, Encomendas e Piscina com as três seções ativas, filtros e exportação para Excel.](admin-historial-pt.webp)
 
-*Exemplo do app: Histórico da administração com abas Entradas, Encomendas e Piscina, filtros e exportação para Excel.*
+*Exemplo do app: Histórico da administração com seletor de Entradas, Encomendas e Piscina com as três seções ativas, filtros e exportação para Excel.*
 
 ![Passe reemitido do histórico de administração com código, link de WhatsApp, download e reenvio por e-mail.](admin-pase-pt.webp)
 
