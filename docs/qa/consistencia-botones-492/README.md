@@ -72,9 +72,9 @@ página.
   en 22.02 s; incluye los saltos del índice en Historial y Paquetes de portería.
 - `bun run fmt:check`, `bun run lint`, `bun run check`, `bun test`: OK (59 archivos
   formateados, 0 problemas de lint/tipos, 19 pruebas JS).
-- Suite completa `uv run --frozen python -m pytest -q --durations=20 --durations-min=0.5`:
-  **1649 passed, 1 failed** en **107.21 s**. El único fallo es el preexistente
-  `tests/test_estaticos.py::test_librerias_qr_locales_se_sirven_con_la_version_fijada`
+- Suite completa `uv run --frozen python -m pytest -q --durations=20 --durations-min=0.5`
+  sobre el árbol final: **1649 passed, 1 failed** en **103.69 s**. El único fallo es el
+  preexistente `tests/test_estaticos.py::test_librerias_qr_locales_se_sirven_con_la_version_fijada`
   por CRLF de `jsQR.js` en Windows. Línea base de `main` de la sesión anterior:
   1649 passed, 1 failed en 97.79 s; esta PR no toca pruebas ni código Python, así que
   no se aplicó optimización de tests.
