@@ -10,6 +10,12 @@ implementación está en [`app/templates/_indice_secciones.html`](../../../app/t
 
 Fecha: 2027-01-01. Acta de la asamblea: comentario de #490.
 
+> Nota de vigencia (2027-01-02): la barra descrita aquí fue unificada con la de
+> Plataforma en #492. Los estilos actuales (barra blanca compartida, chips verde
+> suave, 28 px en escritorio y 44 px en móvil) y su QA están en
+> [`docs/qa/consistencia-botones-492/README.md`](../consistencia-botones-492/README.md).
+> Este documento conserva el registro de #490.
+
 ## Escenario y método
 
 - App local en `http://127.0.0.1:8765` con `tests/e2e/fixture_server.py` (SQLite aislada
