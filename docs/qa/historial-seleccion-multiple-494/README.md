@@ -85,10 +85,11 @@ Piscina con filas.
 
 ## Automatización ejecutada
 
-- `uv run --frozen python -m pytest -q tests/test_historial.py tests/test_indice_secciones.py tests/test_paginacion.py tests/test_idiomas.py tests/test_wiki.py`: 137 passed.
+- `uv run --frozen python -m pytest -q tests/test_historial.py tests/test_indice_secciones.py tests/test_paginacion.py tests/test_idiomas.py tests/test_wiki.py`: 139 passed.
 - `E2E_TELEMETRY_DISABLED=1 PYTHON=.venv/Scripts/python.exe bun run test:e2e`: 16 passed.
 - `bun run fmt:check`, `bun run lint`, `bun run check`, `bun test`: OK.
-- Suite completa y resultado final de OpenCodeReview en el cuerpo de la PR.
+- Suite completa `uv run --frozen python -m pytest -q --durations=20 --durations-min=0.5`: 1659 passed, 1 failed preexistente (CRLF de `jsQR.js` en Windows), 108.34 s.
+- OpenCodeReview: primera ronda con 9 hallazgos, corregidos o justificados en `773ecae9` con respuestas e hilos resueltos; segunda ronda con 0 hallazgos.
 
 ## Límites
 
