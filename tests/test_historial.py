@@ -251,7 +251,7 @@ def test_historial_aviso_de_estado_y_recuperacion(client):
     # estado de paquete con Ingresos seleccionado: antes dejaba la página sin tablas ni índice
     page = client.get("/admin/historial?tipo=ingresos&estado=entregado").text
     assert 'id="aviso-estado"' in page
-    assert "solo aplica a Paquetes" in page
+    assert "aplica a Paquetes, que no está activo" in page
     assert "Se ocultan: Ingresos" in page
     assert "Quitar filtro de estado" in page
     assert 'id="historial-ingresos-titulo"' not in page
@@ -260,12 +260,49 @@ def test_historial_aviso_de_estado_y_recuperacion(client):
     # Piscina no tiene estado: con estado activo se oculta con aviso
     page = client.get("/admin/historial?tipo=piscina&estado=pendiente").text
     assert 'id="historial-piscina-titulo"' not in page
+    assert "aplica a Ingresos, que no está activo" in page
     assert "Se ocultan: Piscina" in page
 
     # estado inválido se normaliza y no agrega aviso
     page = client.get("/admin/historial?tipo=ingresos&estado=inventado").text
     assert "Visita Filtrada" in page
     assert 'id="aviso-estado"' not in page
+
+
+def test_historial_alternar_seccion_conserva_estado(client):
+    login(client, "admin1")
+    page = client.get("/admin/historial?tipo=ingresos&estado=entregado").text
+    filtros = [
+        parse_qs(urlparse(unescape(href)).query)
+        for href in _enlaces_de_pestanas(page)
+    ]
+    assert filtros
+    assert all(filtros_estado["estado"] == ["entregado"] for filtros_estado in filtros)
+    assert {f["tipo"][0] for f in filtros} == {
+        "ingresos,paquetes",
+        "ingresos,piscina",
+    }
+
+
+def test_historial_tercero_visible_cuando_paquetes_esta_visible(client):
+    login(client, "admin1")
+    page = client.get(
+        "/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1"
+    ).text
+    assert 'name="tercero" value="1" checked' in page
+
+    # Con Paquetes oculto por un estado de otro dominio no hay filas filtradas en
+    # silencio; el filtro se conserva para recuperarlo al quitar el estado.
+    page = client.get(
+        "/admin/historial?tipo=paquetes,piscina&estado=pendiente&tercero=1"
+    ).text
+    assert 'id="historial-paquetes-titulo"' not in page
+    aviso = page.split('id="aviso-estado"', 1)[1].split("</p>", 1)[0]
+    href = re.search(r'href="([^"]+)"', aviso).group(1)
+    filtros = parse_qs(urlparse(unescape(href)).query)
+    assert filtros["tipo"] == ["paquetes,piscina"]
+    assert filtros["tercero"] == ["1"]
+    assert "estado" not in filtros
 
 
 def test_historial_selector_de_estado_segun_secciones(client):

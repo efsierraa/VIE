@@ -38,7 +38,7 @@
   </div>
   <p class="campo-ayuda tipo-links-ayuda" id="secciones-ayuda">{{ t('historial.secciones_ayuda') }}</p>
   {% if aviso_estado %}
-  <p class="alert alerta aviso-estado" role="status" id="aviso-estado">{{ t('historial.aviso_estado', estado=aviso_estado.estado, dominio=aviso_estado.dominio, ocultas=aviso_estado.ocultas) }} <a href="{{ aviso_estado.href_quitar }}">{{ t('historial.quitar_estado') }}</a></p>
+  <p class="alert alerta aviso-estado" role="status" id="aviso-estado">{% if aviso_estado.otro_dominio %}{{ t('historial.aviso_estado_otro', estado=aviso_estado.estado, dominio=aviso_estado.dominio, ocultas=aviso_estado.ocultas) }}{% else %}{{ t('historial.aviso_estado', estado=aviso_estado.estado, dominio=aviso_estado.dominio, ocultas=aviso_estado.ocultas) }}{% endif %} <a href="{{ aviso_estado.href_quitar }}">{{ t('historial.quitar_estado') }}</a></p>
   {% endif %}
 
   <form method="get" action="/admin/historial" class="form filters filtros-historial">

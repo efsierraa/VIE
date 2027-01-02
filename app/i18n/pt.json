@@ -758,6 +758,7 @@
   "historial.tab_piscina": "Piscina",
   "historial.secciones_ayuda": "Ative uma ou mais seções. Pelo menos uma deve permanecer ativa.",
   "historial.aviso_estado": "O status «{estado}» se aplica somente a {dominio}. Seções ocultas: {ocultas}.",
+  "historial.aviso_estado_otro": "O status «{estado}» se aplica a {dominio}, que não está ativo. Seções ocultas: {ocultas}.",
   "historial.quitar_estado": "Remover filtro de status",
   "historial.titulo_pagina": "Histórico — Administração — VIE",
   "identificacion.etiqueta": "Identificação",

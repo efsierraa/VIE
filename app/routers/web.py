@@ -6005,12 +6005,13 @@ def admin_historial_page(
             "estado": etiqueta_estado(estado),
             "dominio": etiquetas_seccion[dominio_estado],
             "ocultas": ", ".join(ocultas_por_estado),
+            "otro_dominio": estado_otro_dominio,
             "href_quitar": _url_seccion(seleccion, con_estado=False),
         }
     url_limpiar = (
         "/admin/historial"
         if seleccion == SECCIONES_HISTORIAL_DEFAULT
-        else "/admin/historial?" + urlencode({"tipo": tipo})
+        else _url_historial(seleccion)
     )
 
     fecha_dia = None

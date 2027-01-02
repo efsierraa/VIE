@@ -1466,6 +1466,7 @@
   "historial.tab_piscina": "Piscine",
   "historial.secciones_ayuda": "Activez une ou plusieurs sections. Au moins une doit rester active.",
   "historial.aviso_estado": "Le statut « {estado} » ne s’applique qu’à {dominio}. Sections masquées : {ocultas}.",
+  "historial.aviso_estado_otro": "Le statut « {estado} » s’applique à {dominio}, qui n’est pas actif. Sections masquées : {ocultas}.",
   "historial.quitar_estado": "Retirer le filtre de statut",
   "historial.fecha_entrada": "Date d’entrée",
   "historial.fecha_vencimiento": "Date d’expiration",

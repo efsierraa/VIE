@@ -1464,6 +1464,7 @@
   "historial.tab_piscina": "Pool",
   "historial.secciones_ayuda": "Turn one or more sections on or off. At least one must stay active.",
   "historial.aviso_estado": "The status «{estado}» applies only to {dominio}. Hidden: {ocultas}.",
+  "historial.aviso_estado_otro": "The status «{estado}» applies to {dominio}, which is not active. Hidden: {ocultas}.",
   "historial.quitar_estado": "Clear status filter",
   "historial.fecha_entrada": "Entry date",
   "historial.fecha_vencimiento": "Expiry date",
