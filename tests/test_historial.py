@@ -115,28 +115,244 @@ def test_historial_filtros_por_tipo(client):
     assert "Visita Filtrada" not in page.text
 
 
+def _bloque_de_pestanas(page):
+    bloque = page.split('<div class="tipo-links tipo-links-seleccion"', 1)[1]
+    return bloque.split("</div>", 1)[0]
+
+
 def _enlaces_de_pestanas(page):
-    bloque = page.split('<div class="tipo-links">', 1)[1].split("</div>", 1)[0]
-    return re.findall(r'href="([^"]+)"', bloque)
+    return re.findall(r'href="([^"]+)"', _bloque_de_pestanas(page))
 
 
 def test_pestanas_del_historial_codifican_los_filtros(client):
     login(client, "admin1")
     page = client.get(
-        "/admin/historial?tipo=ingresos&fecha=2026-01-01&estado=x%26y&q=a%26b&torre=1%262&apto=3%264"
+        "/admin/historial?tipo=ingresos,paquetes&fecha=2026-01-01&estado=pendiente&q=a%26b&torre=1%262&apto=3%264"
     ).text
 
     enlaces = _enlaces_de_pestanas(page)
-    assert len(enlaces) == 4
+    assert len(enlaces) == 3
     assert all("q=a%26b" in href for href in enlaces)
     assert all("tercero=1" not in href for href in enlaces)
     for href in enlaces:
         filtros = parse_qs(urlparse(unescape(href)).query)
         assert filtros["fecha"] == ["2026-01-01"]
-        assert filtros["estado"] == ["x&y"]
+        assert filtros["estado"] == ["pendiente"]
         assert filtros["q"] == ["a&b"]
         assert filtros["torre"] == ["1&2"]
         assert filtros["apto"] == ["3&4"]
+
+
+def test_historial_seleccion_multiple_y_alias(client):
+    _datos_de_prueba(client)
+    login(client, "admin1")
+
+    # por defecto: Ingresos y Paquetes, sin Piscina
+    page = client.get("/admin/historial").text
+    assert "Visita Filtrada" in page
+    assert "Paquete Filtrado" in page
+    assert 'id="historial-piscina-titulo"' not in page
+    assert '<input type="hidden" name="tipo" value="ingresos,paquetes">' in page
+
+    # alias legado ambos -> ingresos,paquetes
+    page = client.get("/admin/historial?tipo=ambos").text
+    assert "Visita Filtrada" in page
+    assert "Paquete Filtrado" in page
+    assert 'id="historial-piscina-titulo"' not in page
+
+    # combinaciones de dos y tres secciones
+    page = client.get("/admin/historial?tipo=ingresos,piscina").text
+    assert "Visita Filtrada" in page
+    assert "Paquete Filtrado" not in page
+    assert 'id="historial-piscina-titulo"' in page
+    page = client.get("/admin/historial?tipo=paquetes,piscina").text
+    assert "Visita Filtrada" not in page
+    assert "Paquete Filtrado" in page
+    assert 'id="historial-piscina-titulo"' in page
+    page = client.get("/admin/historial?tipo=ingresos,paquetes,piscina").text
+    assert "Visita Filtrada" in page
+    assert "Paquete Filtrado" in page
+    assert 'id="historial-piscina-titulo"' in page
+
+    # orden canónico, duplicados y valores desconocidos
+    page = client.get("/admin/historial?tipo=piscina,ingresos,ingresos,inventado").text
+    assert '<input type="hidden" name="tipo" value="ingresos,piscina">' in page
+    assert 'id="historial-paquetes-titulo"' not in page
+    assert 'id="historial-piscina-titulo"' in page
+    assert 'id="historial-ingresos-titulo"' in page
+
+    page = client.get("/admin/historial?tipo=inventado").text
+    assert '<input type="hidden" name="tipo" value="ingresos,paquetes">' in page
+
+
+def test_historial_pastillas_alternan_secciones(client):
+    login(client, "admin1")
+
+    # con dos secciones activas las tres pastillas son enlaces
+    page = client.get("/admin/historial?tipo=ingresos,paquetes").text
+    enlaces = _enlaces_de_pestanas(page)
+    assert len(enlaces) == 3
+    tipos = {
+        parse_qs(urlparse(unescape(href)).query)["tipo"][0] for href in enlaces
+    }
+    assert tipos == {"ingresos", "paquetes", "ingresos,paquetes,piscina"}
+    assert 'aria-current="true"' in _bloque_de_pestanas(page)
+
+    # con una sola sección activa su pastilla es inerte y no se puede apagar
+    page = client.get("/admin/historial?tipo=ingresos").text
+    bloque = _bloque_de_pestanas(page)
+    assert '<span class="small activa" aria-current="true">' in bloque
+    assert ">Ingresos</span>" in bloque
+    enlaces = _enlaces_de_pestanas(page)
+    assert len(enlaces) == 2
+    assert {
+        parse_qs(urlparse(unescape(href)).query)["tipo"][0] for href in enlaces
+    } == {"ingresos,paquetes", "ingresos,piscina"}
+
+
+def test_historial_limpiar_conserva_la_seleccion(client):
+    login(client, "admin1")
+    page = client.get("/admin/historial?tipo=ingresos,piscina&q=algo").text
+    match = re.search(
+        r'<a class="button secundario" href="([^"]+)">Limpiar</a>', page
+    )
+    assert match
+    assert parse_qs(urlparse(unescape(match.group(1))).query) == {
+        "tipo": ["ingresos,piscina"]
+    }
+    page = client.get("/admin/historial?tipo=ingresos,paquetes&q=algo").text
+    assert '<a class="button secundario" href="/admin/historial">Limpiar</a>' in page
+
+
+def test_historial_aviso_de_estado_y_recuperacion(client):
+    _datos_de_prueba(client)
+    login(client, "admin1")
+
+    # estado de visita con Paquetes seleccionado: la visita queda, Paquetes se oculta con aviso
+    page = client.get("/admin/historial?tipo=ingresos,paquetes&estado=pendiente").text
+    assert "Visita Filtrada" in page
+    assert "Paquete Filtrado" not in page
+    assert 'id="historial-paquetes-titulo"' not in page
+    assert 'role="status" id="aviso-estado"' in page
+    aviso = page.split('id="aviso-estado"', 1)[1].split("</p>", 1)[0]
+    assert "solo aplica a Ingresos" in aviso
+    assert "Se ocultan: Paquetes" in aviso
+    href = re.search(r'href="([^"]+)"', aviso).group(1)
+    filtros = parse_qs(urlparse(unescape(href)).query)
+    assert filtros["tipo"] == ["ingresos,paquetes"]
+    assert "estado" not in filtros
+
+    # estado de paquete con la selección por defecto: solo Paquetes visible y fecha de registro
+    page = client.get("/admin/historial?tipo=ingresos,paquetes&estado=entregado").text
+    assert "Fecha de registro" in page
+    assert "solo aplica a Paquetes" in page
+    assert "Se ocultan: Ingresos" in page
+
+    # estado de paquete con Ingresos seleccionado: antes dejaba la página sin tablas ni índice
+    page = client.get("/admin/historial?tipo=ingresos&estado=entregado").text
+    assert 'id="aviso-estado"' in page
+    assert "aplica a Paquetes, que no está activo" in page
+    assert "Se ocultan: Ingresos" in page
+    assert "Quitar filtro de estado" in page
+    assert 'id="historial-ingresos-titulo"' not in page
+    assert 'class="indice-secciones"' not in page
+
+    # Piscina no tiene estado: con estado activo se oculta con aviso
+    page = client.get("/admin/historial?tipo=piscina&estado=pendiente").text
+    assert 'id="historial-piscina-titulo"' not in page
+    assert "aplica a Ingresos, que no está activo" in page
+    assert "Se ocultan: Piscina" in page
+
+    # estado inválido se normaliza y no agrega aviso
+    page = client.get("/admin/historial?tipo=ingresos&estado=inventado").text
+    assert "Visita Filtrada" in page
+    assert 'id="aviso-estado"' not in page
+
+
+def test_historial_alternar_seccion_conserva_estado(client):
+    login(client, "admin1")
+    page = client.get("/admin/historial?tipo=ingresos&estado=entregado").text
+    filtros = [
+        parse_qs(urlparse(unescape(href)).query)
+        for href in _enlaces_de_pestanas(page)
+    ]
+    assert filtros
+    assert all(filtros_estado["estado"] == ["entregado"] for filtros_estado in filtros)
+    assert {f["tipo"][0] for f in filtros} == {
+        "ingresos,paquetes",
+        "ingresos,piscina",
+    }
+
+
+def test_historial_tercero_visible_cuando_paquetes_esta_visible(client):
+    login(client, "admin1")
+    page = client.get(
+        "/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1"
+    ).text
+    assert 'name="tercero" value="1" checked' in page
+
+    # Con Paquetes oculto por un estado de otro dominio no hay filas filtradas en
+    # silencio; el filtro se conserva para recuperarlo al quitar el estado.
+    page = client.get(
+        "/admin/historial?tipo=paquetes,piscina&estado=pendiente&tercero=1"
+    ).text
+    assert 'id="historial-paquetes-titulo"' not in page
+    aviso = page.split('id="aviso-estado"', 1)[1].split("</p>", 1)[0]
+    href = re.search(r'href="([^"]+)"', aviso).group(1)
+    filtros = parse_qs(urlparse(unescape(href)).query)
+    assert filtros["tipo"] == ["paquetes,piscina"]
+    assert filtros["tercero"] == ["1"]
+    assert "estado" not in filtros
+
+
+def test_historial_selector_de_estado_segun_secciones(client):
+    login(client, "admin1")
+
+    page = client.get("/admin/historial?tipo=ingresos").text
+    select = page.split('<select name="estado">', 1)[1].split("</select>", 1)[0]
+    assert 'value="pendiente"' in select
+    assert 'value="vencida"' in select
+    assert 'value="en_porteria"' not in select
+
+    page = client.get("/admin/historial?tipo=paquetes").text
+    select = page.split('<select name="estado">', 1)[1].split("</select>", 1)[0]
+    assert 'value="en_porteria"' in select
+    assert 'value="pendiente"' not in select
+
+    # un estado de otro dominio llega seleccionado desde la URL y el aviso explica
+    page = client.get("/admin/historial?tipo=ingresos&estado=entregado").text
+    select = page.split('<select name="estado">', 1)[1].split("</select>", 1)[0]
+    assert '<option value="entregado" selected>' in select
+    assert 'value="pendiente"' in select
+
+    page = client.get("/admin/historial?tipo=ingresos,paquetes").text
+    select = page.split('<select name="estado">', 1)[1].split("</select>", 1)[0]
+    assert '<optgroup label="Ingresos">' in select
+    assert '<optgroup label="Paquetes">' in select
+    assert 'value="pendiente"' in select
+    assert 'value="en_porteria"' in select
+
+    page = client.get("/admin/historial?tipo=piscina").text
+    assert '<select name="estado">' not in page
+
+
+def test_historial_exportacion_refleja_secciones_visibles(client):
+    login(client, "admin1")
+
+    page = client.get("/admin/historial?tipo=ingresos,paquetes,piscina").text
+    inicio = page.index('action="/admin/exportar"')
+    formulario = page[inicio:page.index("</form>", inicio)]
+    assert 'name="ingresos" value="1" checked' in formulario
+    assert 'name="paquetes" value="1" checked' in formulario
+    assert 'name="piscina" value="1" checked' in formulario
+
+    # Paquetes seleccionado pero oculto por estado: la exportación sigue lo visible
+    page = client.get("/admin/historial?tipo=ingresos,paquetes&estado=pendiente").text
+    inicio = page.index('action="/admin/exportar"')
+    formulario = page[inicio:page.index("</form>", inicio)]
+    assert 'name="ingresos" value="1" checked' in formulario
+    assert 'name="paquetes" value="1" checked' not in formulario
+    assert 'name="piscina" value="1" checked' not in formulario
 
 
 def test_q_con_tercero_no_inyecta_el_filtro_en_las_pestanas(client):
@@ -394,6 +610,18 @@ def test_paginacion_y_export_conservan_el_filtro(client, metricas_dashboard):
         assert filtros["fecha"] == [hoy]
         assert filtros["estado"] == ["en_porteria"]
         assert filtros["tercero"] == ["1"]
+
+        # la selección múltiple también viaja en el paginador
+        page = client.get(
+            "/admin/historial?tipo=ingresos,paquetes&pagina_p=2"
+        )
+        match = re.search(
+            r'href="(/admin/historial\?[^"]*pagina_p=1[^"]*#historial-paquetes-titulo)"',
+            page.text,
+        )
+        assert match, "la página 2 con selección múltiple conserva el tipo"
+        filtros = parse_qs(urlparse(unescape(match.group(1))).query)
+        assert filtros["tipo"] == ["ingresos,paquetes"]
 
         r = client.get(f"/admin/exportar?paquetes=1&tercero=1&desde={hoy}&hasta={hoy}")
         assert r.status_code == 200

@@ -173,6 +173,62 @@ test("admin usa el indice de secciones del historial", async ({
   ).toBeInViewport();
 });
 
+test("admin alterna secciones del historial y conserva la seleccion", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "admin");
+  await browser.goto("/admin/historial");
+
+  const secciones = screen.getByRole("group", "Secciones");
+  await expect(secciones).toBeVisible();
+  await expect(
+    screen.getByText(
+      "Activa una o varias secciones. Al menos una debe quedar activa.",
+    ),
+  ).toBeVisible();
+
+  // Ingresos y Paquetes activos por defecto; Piscina inactiva.
+  await expect(secciones.getByRole("link", "Ingresos")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(secciones.getByRole("link", "Paquetes")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(secciones.getByRole("link", "Piscina")).not.toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
+  // Activar Piscina conserva la selección y muestra su sección.
+  await secciones.getByRole("link", "Piscina").tap();
+  await expect(browser).toHaveURL(/tipo=ingresos%2Cpaquetes%2Cpiscina/);
+  await expect(
+    screen.getByRole("heading", "Piscina", { level: 2 }),
+  ).toBeVisible();
+
+  // La selección viaja en el formulario de filtros.
+  await screen.getByLabel("Buscar").fill("sin-coincidencias-e2e");
+  await screen.getByRole("button", "Filtrar").tap();
+  await expect(browser).toHaveURL(/tipo=ingresos%2Cpaquetes%2Cpiscina/);
+  await expect(browser).toHaveURL(/q=sin-coincidencias-e2e/);
+  await expect(secciones.getByRole("link", "Ingresos")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
+  // Con una sola sección activa su pastilla es inerte y no se puede apagar.
+  await secciones.getByRole("link", "Ingresos").tap();
+  await expect(browser).toHaveURL(/tipo=paquetes%2Cpiscina/);
+  await secciones.getByRole("link", "Paquetes").tap();
+  await expect(browser).toHaveURL(/tipo=piscina/);
+  await expect(secciones.getByRole("link", "Piscina")).toHaveCount(0);
+  await expect(secciones.getByText("Piscina", { exact: false })).toBeVisible();
+});
+
 test("guarda usa el indice de secciones de paquetes sin tapar el escaner", async ({
   app,
   screen,

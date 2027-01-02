@@ -97,9 +97,9 @@ Dans **Admin → Historique → Piscine**, l’administration voit toutes les li
 
 L’exportation vers Excel ajoute une feuille **Piscine** avec les mêmes colonnes et « Enregistré par » (qui a enregistré l’entrée). Le tableau de bord de l’administration montre le compteur de personnes actuellement à la piscine.
 
-![Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.](admin-historial-piscina-fr.webp)
+![Section Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.](admin-historial-piscina-fr.webp)
 
-*Exemple de l’application : Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.*
+*Exemple de l’application : Section Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.*
 
 ## Compte du rôle
 

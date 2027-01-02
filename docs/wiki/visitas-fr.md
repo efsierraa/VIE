@@ -163,9 +163,9 @@ Les formulaires de visite, laissez-passer, filtres et exportations utilisent les
 
 Détails techniques pour le développement : [`docs/roles-visitante-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/roles-visitante-fr.md), [`docs/codigos-generados-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/codigos-generados-fr.md), [`docs/escaneo-barras.md`](https://github.com/mapacho314/VIE/blob/main/docs/escaneo-barras.md) et [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
-![Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.](admin-historial-fr.webp)
+![Historique d’administration avec sélecteur Entrées, Colis et Piscine avec les trois sections actives, filtres et export Excel.](admin-historial-fr.webp)
 
-*Exemple de l’application : Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.*
+*Exemple de l’application : Historique d’administration avec sélecteur Entrées, Colis et Piscine avec les trois sections actives, filtres et export Excel.*
 
 ![Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.](admin-pase-fr.webp)
 

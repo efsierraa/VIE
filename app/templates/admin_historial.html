@@ -27,17 +27,24 @@
 {{ indice_secciones(secciones_historial) }}
 
 <section class="card">
-  <div class="tipo-links">
-    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ingresos') }}</a>
-    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_paquetes') }}</a>
-    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ambos') }}</a>
-    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_piscina') }}</a>
+  <div class="tipo-links tipo-links-seleccion" role="group" aria-label="{{ t('base.secciones') }}" aria-describedby="secciones-ayuda">
+    {% for pill in pills_secciones %}
+    {% if pill.href %}
+    <a class="small{{ ' activa' if pill.activa else '' }}" href="{{ pill.href }}"{% if pill.activa %} aria-current="true"{% endif %}>{% if pill.activa %}<span class="marca-activa" aria-hidden="true">✓</span>{% endif %}{{ pill.etiqueta }}</a>
+    {% else %}
+    <span class="small activa" aria-current="true"><span class="marca-activa" aria-hidden="true">✓</span>{{ pill.etiqueta }}</span>
+    {% endif %}
+    {% endfor %}
   </div>
+  <p class="campo-ayuda tipo-links-ayuda" id="secciones-ayuda">{{ t('historial.secciones_ayuda') }}</p>
+  {% if aviso_estado %}
+  <p class="alert alerta aviso-estado" role="status" id="aviso-estado">{% if aviso_estado.otro_dominio %}{{ t('historial.aviso_estado_otro', estado=aviso_estado.estado, dominio=aviso_estado.dominio, ocultas=aviso_estado.ocultas) }}{% else %}{{ t('historial.aviso_estado', estado=aviso_estado.estado, dominio=aviso_estado.dominio, ocultas=aviso_estado.ocultas) }}{% endif %} <a href="{{ aviso_estado.href_quitar }}">{{ t('historial.quitar_estado') }}</a></p>
+  {% endif %}
 
   <form method="get" action="/admin/historial" class="form filters filtros-historial">
     <input type="hidden" name="tipo" value="{{ tipo }}">
     <div class="row">
-      <label>{% if tipo != "paquetes" and f_estado == "vencida" %}{{ t('historial.fecha_vencimiento') }}{% else %}{{ t('historial.fecha_entrada') if tipo != "paquetes" else t('historial.fecha_registro') }}{% endif %}
+      <label>{% if ver_ingresos and f_estado == "vencida" %}{{ t('historial.fecha_vencimiento') }}{% elif ver_ingresos or ver_piscina %}{{ t('historial.fecha_entrada') }}{% elif ver_paquetes %}{{ t('historial.fecha_registro') }}{% else %}{{ t('historial.fecha_entrada') }}{% endif %}
         <input type="date" name="fecha" value="{{ f_fecha }}">
       </label>
       {% if cfg.usa_torre %}
@@ -46,32 +53,49 @@
       <label>{{ cfg.etiqueta_apartamento }} <input name="apto" value="{{ f_apto }}" size="5"></label>
     </div>
     <div class="row">
+      {% if sel_ingresos or sel_paquetes %}
       <label>{{ t('comun.estado') }}
         <select name="estado">
           <option value="">{{ t('cuentas.todos') }}</option>
-          {% if tipo != "paquetes" %}
+          {% if estado_otro_dominio %}
+          <option value="{{ f_estado }}" selected>{{ estado_label(f_estado) }}</option>
+          {% endif %}
+          {% if sel_ingresos and sel_paquetes %}
+          <optgroup label="{{ t('historial.tab_ingresos') }}">
+            {% for s in estados_visita_filtro %}
+            <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ estado_label(s) }}</option>
+            {% endfor %}
+          </optgroup>
+          <optgroup label="{{ t('historial.tab_paquetes') }}">
+            {% for s in ["en_porteria", "entregado", "confirmado", "disputa", "cancelado"] %}
+            <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ estado_label(s) }}</option>
+            {% endfor %}
+          </optgroup>
+          {% elif sel_ingresos %}
           {% for s in estados_visita_filtro %}
           <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ estado_label(s) }}</option>
           {% endfor %}
-          {% endif %}
-          {% if tipo != "ingresos" %}
+          {% else %}
           {% for s in ["en_porteria", "entregado", "confirmado", "disputa", "cancelado"] %}
           <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ estado_label(s) }}</option>
           {% endfor %}
           {% endif %}
         </select>
       </label>
+      {% endif %}
       <label><span id="filtro-q-label">{{ t('historial.q_label') }}</span>
         <input name="q" id="filtro-q" aria-labelledby="filtro-q-label" aria-describedby="filtro-q-ayuda" value="{{ f_q }}" placeholder="{{ t('historial.palabras_placeholder') }}">
         <span class="campo-ayuda" id="filtro-q-ayuda">{{ t('historial.q_ayuda') }}</span>
       </label>
     </div>
-    {% if tipo != "ingresos" and tipo != "piscina" %}
+    {% if ver_paquetes %}
     <label class="check"><input type="checkbox" name="tercero" value="1" {% if f_tercero == "1" %}checked{% endif %}> {{ t('historial.solo_terceros') }}</label>
+    {% elif sel_paquetes and f_tercero == "1" %}
+    <input type="hidden" name="tercero" value="1">
     {% endif %}
     <div class="row">
       <button type="submit">{{ t('historial.filtrar') }}</button>
-      <a class="button secundario" href="/admin/historial">{{ t('comun.limpiar') }}</a>
+      <a class="button secundario" href="{{ url_limpiar }}">{{ t('comun.limpiar') }}</a>
     </div>
   </form>
 
@@ -82,9 +106,9 @@
     <h2>{{ t('historial.exportar') }}</h2>
     <p class="hint">{{ t('historial.exportar_ayuda') }}</p>
     <input type="hidden" name="tercero" value="{{ f_tercero }}">
-    <label class="check"><input type="checkbox" name="ingresos" value="1" {% if tipo != "paquetes" and tipo != "piscina" %}checked{% endif %}> {{ t('historial.tab_ingresos') }}</label>
-    <label class="check"><input type="checkbox" name="paquetes" value="1" {% if tipo != "ingresos" and tipo != "piscina" %}checked{% endif %}> {{ t('historial.tab_paquetes') }}</label>
-    <label class="check"><input type="checkbox" name="piscina" value="1" {% if tipo == "piscina" %}checked{% endif %}> {{ t('historial.tab_piscina') }}</label>
+    <label class="check"><input type="checkbox" name="ingresos" value="1" {% if ver_ingresos %}checked{% endif %}> {{ t('historial.tab_ingresos') }}</label>
+    <label class="check"><input type="checkbox" name="paquetes" value="1" {% if ver_paquetes %}checked{% endif %}> {{ t('historial.tab_paquetes') }}</label>
+    <label class="check"><input type="checkbox" name="piscina" value="1" {% if ver_piscina %}checked{% endif %}> {{ t('historial.tab_piscina') }}</label>
     <label>{{ t('historial.desde') }} <input type="date" name="desde"></label>
     <label>{{ t('historial.hasta') }} <input type="date" name="hasta"></label>
     <button type="submit">{{ t('historial.exportar_btn') }}</button>

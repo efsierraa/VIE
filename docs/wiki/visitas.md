@@ -163,9 +163,9 @@ Los formularios, pases, filtros y exportación de visitas usan las etiquetas con
 
 Detalles técnicos para desarrollo: [`docs/roles-visitante.md`](https://github.com/mapacho314/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/mapacho314/VIE/blob/main/docs/codigos-generados.md), [`docs/escaneo-barras.md`](https://github.com/mapacho314/VIE/blob/main/docs/escaneo-barras.md) y [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
-![Historial de administración con pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.](admin-historial-es.webp)
+![Historial de administración con selector de Ingresos, Paquetes y Piscina con las tres secciones activas, filtros y exportación a Excel.](admin-historial-es.webp)
 
-*Ejemplo de la app: Historial de administración con pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.*
+*Ejemplo de la app: Historial de administración con selector de Ingresos, Paquetes y Piscina con las tres secciones activas, filtros y exportación a Excel.*
 
 ![Pase reemitido desde el historial de administración con código, enlace de WhatsApp, descarga y reenvío por correo.](admin-pase-es.webp)
 

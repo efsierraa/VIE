@@ -41,6 +41,23 @@ def _enlaces_del_indice(html: str) -> list[str]:
             ["historial-piscina-titulo", "historial-ediciones-titulo"],
         ),
         (
+            "tipo=ingresos,paquetes,piscina",
+            [
+                "historial-ingresos-titulo",
+                "historial-paquetes-titulo",
+                "historial-piscina-titulo",
+                "historial-ediciones-titulo",
+            ],
+        ),
+        (
+            "tipo=piscina,ingresos",
+            [
+                "historial-ingresos-titulo",
+                "historial-piscina-titulo",
+                "historial-ediciones-titulo",
+            ],
+        ),
+        (
             "tipo=ambos&estado=pendiente",
             ["historial-ingresos-titulo", "historial-ediciones-titulo"],
         ),

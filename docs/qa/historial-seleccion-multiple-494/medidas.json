@@ -1,0 +1,50 @@
+{
+  "issue": 494,
+  "fecha": "2027-01-02",
+  "entorno": "Chromium headless sobre fixture E2E aislado (SQLite en ignored/) con 3 paquetes y 3 registros de piscina sintéticos",
+  "escritorio": {
+    "viewports": ["1365x768", "1280x900"],
+    "pastillas": {
+      "alto_px": 44,
+      "radio_px": 999,
+      "activa_fondo": "rgb(46, 125, 50)",
+      "activa_texto": "rgb(255, 255, 255)",
+      "inactiva_fondo": "rgb(236, 239, 241)",
+      "inactiva_texto": "rgb(55, 71, 79)",
+      "aria_current_activas": true
+    },
+    "foco": {
+      "focus_visible": true,
+      "outline": "2px solid rgb(27, 94, 32)",
+      "outline_offset": "2px"
+    }
+  },
+  "movil": {
+    "390x844": {
+      "document_scroll_width": 390,
+      "inner_width": 390,
+      "alto_pastillas_px": [44, 44, 44],
+      "filas": 2,
+      "aviso_sin_desbordamiento": true
+    },
+    "320x720_fr": {
+      "document_scroll_width": 320,
+      "inner_width": 320,
+      "etiquetas": ["✓Entrées", "✓Colis", "✓Piscine"],
+      "alto_pastillas_px": [44, 44, 44],
+      "filas": 2,
+      "aviso_ancho_px": 254,
+      "aviso_scroll_width_px": 252
+    }
+  },
+  "disputas": {
+    "pastillas": 4,
+    "alto_px": 44,
+    "radio_px": 999,
+    "fondo_activa": "rgb(46, 125, 50)",
+    "selector_compartido": ".tipo-links a.small sin cambios; clases nuevas acotadas a .tipo-links-seleccion"
+  },
+  "consola": {
+    "errores_js": 0
+  }
+}

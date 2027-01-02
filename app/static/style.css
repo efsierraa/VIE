@@ -1096,7 +1096,8 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 
 /* Selector de tipo en el historial */
 .tipo-links { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }
-.tipo-links a.small {
+.tipo-links a.small,
+.tipo-links span.small {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1107,8 +1108,14 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   border-radius: 999px;
 }
 .tipo-links a.small:hover { background: #cfd8dc; color: #37474f; }
-.tipo-links a.small.activa { background: var(--verde); color: #fff; font-weight: 700; }
+.tipo-links a.small.activa,
+.tipo-links span.small.activa { background: var(--verde); color: #fff; font-weight: 700; }
 .tipo-links a.small.activa:hover { background: var(--verde-oscuro); color: #fff; }
+.tipo-links-seleccion { flex-wrap: wrap; }
+.tipo-links-seleccion .marca-activa { margin-right: 0.3rem; }
+.tipo-links-seleccion a.small:focus-visible { outline: 2px solid var(--verde-oscuro); outline-offset: 2px; }
+.tipo-links-ayuda { margin-bottom: 0.6rem; }
+.aviso-estado { margin: 0.3rem 0 0.6rem; }
 
 /* Paginación: Anterior · Página X de Y · Siguiente + salto directo (#466) */
 .paginador {
@@ -2265,7 +2272,8 @@ a.github:hover { background: #000; }
   }
 
   .tipo-links { flex-wrap: wrap; }
-  .tipo-links a.small {
+  .tipo-links a.small,
+  .tipo-links span.small {
     padding: 0 1rem;
   }
 

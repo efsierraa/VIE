@@ -5839,12 +5839,61 @@ def admin_cuentas_page(
 
 # --- Admin · Historial (unificado, con filtros adaptables) --------------------
 
+SECCIONES_HISTORIAL = ("ingresos", "paquetes", "piscina")
+SECCIONES_HISTORIAL_DEFAULT = ("ingresos", "paquetes")
+
+
+def _secciones_historial(tipo: str) -> tuple[str, ...]:
+    """Normaliza el filtro de secciones de `/admin/historial`.
+
+    Acepta la lista separada por comas y el alias histórico `ambos`. Descarta valores
+    desconocidos, deduplica, ordena según `SECCIONES_HISTORIAL` y cae al valor por
+    defecto si no queda ninguna sección válida.
+    """
+    tokens: set[str] = set()
+    for bruto in (tipo or "").split(","):
+        token = bruto.strip().lower()
+        if token == "ambos":
+            tokens.update(("ingresos", "paquetes"))
+        elif token in SECCIONES_HISTORIAL:
+            tokens.add(token)
+    seleccion = tuple(s for s in SECCIONES_HISTORIAL if s in tokens)
+    return seleccion or SECCIONES_HISTORIAL_DEFAULT
+
+
+def _url_historial(
+    secciones: tuple[str, ...],
+    *,
+    fecha: str = "",
+    estado: str = "",
+    tercero: str = "",
+    q: str = "",
+    torre: str = "",
+    apto: str = "",
+    usa_torre: bool = False,
+) -> str:
+    """URL de `/admin/historial` con la selección de secciones y los filtros dados."""
+    parametros = {"tipo": ",".join(secciones)}
+    if fecha:
+        parametros["fecha"] = fecha
+    if estado:
+        parametros["estado"] = estado
+    if tercero:
+        parametros["tercero"] = tercero
+    if q:
+        parametros["q"] = q
+    if usa_torre and torre:
+        parametros["torre"] = torre
+    if apto:
+        parametros["apto"] = apto
+    return "/admin/historial?" + urlencode(parametros)
+
 
 @router.get("/admin/historial", response_class=HTMLResponse)
 def admin_historial_page(
     request: Request,
     user: User = Depends(require_page("admin")),
-    tipo: str = "ambos",
+    tipo: str = "",
     fecha: str = "",
     estado: str = "",
     tercero: str = "",
@@ -5860,8 +5909,11 @@ def admin_historial_page(
 ):
     error = "exportacion_prueba" if error == "exportacion_prueba" else None
     zona = _zona_de_usuario(user)
-    if tipo not in ("ingresos", "paquetes", "ambos", "piscina"):
-        tipo = "ambos"
+    seleccion = _secciones_historial(tipo)
+    tipo = ",".join(seleccion)
+    sel_ingresos = "ingresos" in seleccion
+    sel_paquetes = "paquetes" in seleccion
+    sel_piscina = "piscina" in seleccion
     cfg = configuracion_ubicacion(user)
     q = q.strip()[:60]
     paginas_hist = {
@@ -5878,21 +5930,89 @@ def admin_historial_page(
     apto = apto.strip()[:10]
     if not cfg["usa_torre"]:
         torre = ""  # el filtro de torre no existe cuando el conjunto no usa torre
-    ver_ingresos = tipo in ("ingresos", "ambos")
-    ver_paquetes = tipo in ("paquetes", "ambos")
-    ver_piscina = tipo == "piscina"
+    estado = estado.strip()
+    if estado not in ESTADOS_VISITA_FILTRO and estado not in PACKAGE_STATUS:
+        estado = ""
+    es_estado_visita = estado in ESTADOS_VISITA_FILTRO
+    es_estado_paquete = estado in PACKAGE_STATUS
+    estado_otro_dominio = (es_estado_visita and not sel_ingresos) or (
+        es_estado_paquete and not sel_paquetes
+    )
 
-    # un estado pertenece a un solo dominio: si se filtra por él, el otro dominio no aplica
-    es_estado_visita = bool(estado) and estado in ESTADOS_VISITA_FILTRO
-    es_estado_paquete = bool(estado) and estado in PACKAGE_STATUS
-    if tipo == "paquetes" and es_estado_visita:
-        tipo = "ambos"
-    if es_estado_visita and not es_estado_paquete:
+    # un estado pertenece a un solo dominio: solo ese dominio aplica el filtro y las
+    # demás secciones seleccionadas se ocultan con aviso, nunca en silencio
+    if es_estado_visita:
+        ver_ingresos = sel_ingresos
         ver_paquetes = False
-    if es_estado_paquete and not es_estado_visita:
+        ver_piscina = False
+    elif es_estado_paquete:
         ver_ingresos = False
-    if not ver_paquetes:
-        tercero = ""  # sin bloque de paquetes el filtro no aplica ni debe viajar en la URL
+        ver_paquetes = sel_paquetes
+        ver_piscina = False
+    else:
+        ver_ingresos = sel_ingresos
+        ver_paquetes = sel_paquetes
+        ver_piscina = sel_piscina
+    if not sel_paquetes:
+        tercero = ""  # sin paquetes seleccionados el filtro no aplica ni debe viajar
+
+    etiquetas_seccion = {s: i18n.t(f"historial.tab_{s}") for s in SECCIONES_HISTORIAL}
+
+    def _url_seccion(nuevas: tuple[str, ...], *, con_estado: bool = True) -> str:
+        return _url_historial(
+            nuevas,
+            fecha=fecha,
+            estado=estado if con_estado else "",
+            tercero=tercero,
+            q=q,
+            torre=torre,
+            apto=apto,
+            usa_torre=cfg["usa_torre"],
+        )
+
+    pills_secciones = []
+    for sec in SECCIONES_HISTORIAL:
+        activa = sec in seleccion
+        if activa and len(seleccion) == 1:
+            href = None
+        elif activa:
+            href = _url_seccion(tuple(s for s in seleccion if s != sec))
+        else:
+            href = _url_seccion(
+                tuple(s for s in SECCIONES_HISTORIAL if s in seleccion or s == sec)
+            )
+        pills_secciones.append(
+            {
+                "clave": sec,
+                "etiqueta": etiquetas_seccion[sec],
+                "activa": activa,
+                "href": href,
+            }
+        )
+
+    visibles = {
+        "ingresos": ver_ingresos,
+        "paquetes": ver_paquetes,
+        "piscina": ver_piscina,
+    }
+    ocultas_por_estado = (
+        [etiquetas_seccion[s] for s in seleccion if not visibles[s]] if estado else []
+    )
+    aviso_estado = None
+    if ocultas_por_estado:
+        dominio_estado = "ingresos" if es_estado_visita else "paquetes"
+        aviso_estado = {
+            "estado": etiqueta_estado(estado),
+            "dominio": etiquetas_seccion[dominio_estado],
+            "ocultas": ", ".join(ocultas_por_estado),
+            "otro_dominio": estado_otro_dominio,
+            "href_quitar": _url_seccion(seleccion, con_estado=False),
+        }
+    url_limpiar = (
+        "/admin/historial"
+        if seleccion == SECCIONES_HISTORIAL_DEFAULT
+        else _url_historial(seleccion)
+    )
 
     fecha_dia = None
     if fecha:
@@ -6286,6 +6406,13 @@ def admin_historial_page(
             "exportacion_prueba": _suscripcion_en_prueba(db, cid_hist),
             "error": error,
             "tipo": tipo,
+            "pills_secciones": pills_secciones,
+            "aviso_estado": aviso_estado,
+            "url_limpiar": url_limpiar,
+            "sel_ingresos": sel_ingresos,
+            "sel_paquetes": sel_paquetes,
+            "sel_piscina": sel_piscina,
+            "estado_otro_dominio": estado_otro_dominio,
             "ver_ingresos": ver_ingresos,
             "ver_paquetes": ver_paquetes,
             "visits": visits,

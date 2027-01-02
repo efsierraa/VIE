@@ -97,9 +97,9 @@ In **Admin → History → Pool**, administration sees all rows with date, text,
 
 Export to Excel adds a **Piscina** sheet with the same columns and "Registró" (who recorded the entry). The administration dashboard shows the counter of people currently at the pool.
 
-![Pool tab of the history with person, type, link, destination, entry, exit and duration.](admin-historial-piscina-en.webp)
+![Pool section of the history with person, type, link, destination, entry, exit and duration.](admin-historial-piscina-en.webp)
 
-*App example: Pool tab of the history with person, type, link, destination, entry, exit and duration.*
+*App example: Pool section of the history with person, type, link, destination, entry, exit and duration.*
 
 ## Role account
 
